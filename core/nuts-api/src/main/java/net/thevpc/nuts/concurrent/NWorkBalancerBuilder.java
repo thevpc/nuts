@@ -55,6 +55,21 @@ public interface NWorkBalancerBuilder<T> {
     NWorkBalancerBuilder<T> setOption(String optionName, NElement optionValue);
 
     /**
+     * Shares the load of this balancer with the other nodes that use the same id and store: every
+     * heartbeat period (default 2 s, option {@code cluster.heartbeat-ms}) the node publishes how many jobs
+     * it runs on each worker and reads the other nodes' numbers, so least-load strategies see the whole
+     * fleet. Costs one read and one conditional write of the balancer row per node per period, nothing per
+     * job. The balancer must be {@code close()}d to stop publishing.
+     *
+     * @param enabled true to share the load
+     * @return this
+     * @since 1.2.0
+     */
+    default NWorkBalancerBuilder<T> cluster(boolean enabled) {
+        return setOption("cluster", NElement.ofBoolean(enabled));
+    }
+
+    /**
      * Worker-specific configuration builder.
      */
     interface WorkerBuilder<T> {

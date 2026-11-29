@@ -14,10 +14,9 @@ public class NWorkBalancerFactoryImpl implements NWorkBalancerFactory {
         if (strategies != null) {
             for (Map.Entry<String, NWorkBalancerStrategy> e : strategies.entrySet()) {
                 if (e.getKey() != null && e.getValue() != null) {
-                    strategies.put(e.getKey(), e.getValue());
+                    this.strategies.put(e.getKey(), e.getValue());
                 }
             }
-            this.strategies.putAll(strategies);
         }
     }
 

@@ -74,6 +74,15 @@ public class NWorkBalancerModel implements Serializable, Cloneable, NCopiable {
      *
      * @return n work balancer model result
      */
+    /**
+     * Load snapshots published by the nodes that balance over this model in cluster mode, one entry per
+     * (node, worker) with a timestamp. Opaque encoded text so every store keeps it as is; null when
+     * nobody publishes.
+     *
+     * @since 1.2.0
+     */
+    private String nodes;
+
     public NWorkBalancerModel() {
     }
 
@@ -183,6 +192,26 @@ public class NWorkBalancerModel implements Serializable, Cloneable, NCopiable {
     @NSetter
     public NWorkBalancerModel context(NWorkBalancerModelContext context) {
         this.context = context;
+        return this;
+    }
+
+    /**
+     * @return opaque encoding of the per-node load snapshots (cluster mode), or null
+     * @since 1.2.0
+     */
+    @NGetter
+    public String nodes() {
+        return nodes;
+    }
+
+    /**
+     * @param nodes opaque encoding of the per-node load snapshots
+     * @return this
+     * @since 1.2.0
+     */
+    @NSetter
+    public NWorkBalancerModel nodes(String nodes) {
+        this.nodes = nodes;
         return this;
     }
 

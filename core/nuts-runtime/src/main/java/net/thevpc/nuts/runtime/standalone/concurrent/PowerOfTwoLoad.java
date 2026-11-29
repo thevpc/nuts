@@ -60,14 +60,7 @@ class PowerOfTwoLoad implements NWorkBalancerStrategy {
     }
 
     private double resolveEffectiveLoad(NWorkBalancerWorker worker, NWorkBalancerStrategyContext context) {
-        double loadValue = 0.0;
-        NWorkBalancerWorkerLoad load = context.getWorkerLoad(worker.name()).orNull();
-        if (load != null) {
-            float hostLoad = load.hostLoadMetrics().get().hostLoadFactor();
-            if (!Float.isNaN(hostLoad)) {
-                loadValue = hostLoad;
-            }
-        }
+        double loadValue = NWorkBalancerLoads.load(context.getWorkerLoad(worker.name()).orNull());
         float weight = worker.weight() > 0 ? worker.weight() : 1.0f;
         return loadValue / weight;
     }

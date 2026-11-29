@@ -59,14 +59,6 @@ class LeastLoad implements NWorkBalancerStrategy {
     }
 
     private double resolveWorkerLoad(String workerId, NWorkBalancerStrategyContext context) {
-        NWorkBalancerWorkerLoad load = context.getWorkerLoad(workerId).orNull();
-        if (load != null) {
-            float hostLoad = load.hostLoadMetrics().get().hostLoadFactor();
-            if (!Float.isNaN(hostLoad)) {
-                return hostLoad;
-            }
-        }
-        // fallback: treat unknown load as 0.0 (idle)
-        return 0.0;
+        return NWorkBalancerLoads.load(context.getWorkerLoad(workerId).orNull());
     }
 }

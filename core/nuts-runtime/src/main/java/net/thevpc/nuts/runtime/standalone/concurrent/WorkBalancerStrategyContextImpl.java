@@ -45,29 +45,32 @@ public class WorkBalancerStrategyContextImpl implements NWorkBalancerStrategyCon
 
     @Override
     public NOptional<NElement> getWorkerVar(String workerName, String name) {
-        Map<String, Map<String, NElement>> v = model.context().variables();
-        Map<String, NElement> workerVars = v.get(workerName);
+        NWorkBalancerModelContext c = workBalancer.context();
+        Map<String, Map<String, NElement>> v = c == null ? null : c.variables();
+        Map<String, NElement> workerVars = v == null ? null : v.get(workerName);
         return NOptional.ofNamed(workerVars == null ? null : workerVars.get(name), name);
     }
 
     @Override
     public NOptional<NElement> getSharedVar(String name) {
-        if (model.context() != null && model.context().variables() != null) {
-            Map<String, NElement> globalVars = model.context().variables().getOrDefault("", Collections.emptyMap());
-            return NOptional.ofNullable(globalVars.get(name));
+        NWorkBalancerModelContext c = workBalancer.context();
+        if (c != null && c.variables() != null) {
+            Map<String, NElement> globalVars = c.variables().getOrDefault("", Collections.emptyMap());
+            // ofNullable(null) is a *present* null: a variable that was never set must read as absent
+            return NOptional.ofNamed(globalVars.get(name), name);
         }
         return NOptional.ofEmpty();
     }
 
     @Override
     public NWorkBalancerStrategyContext setWorkerVar(String workerName, String name, NElement value) {
-        model.context().variables().computeIfAbsent(workerName, k -> new HashMap<>()).put(name, value);
+        workBalancer.updateContext(c -> c.variables().computeIfAbsent(workerName, k -> new HashMap<>()).put(name, value));
         return this;
     }
 
     @Override
     public NWorkBalancerStrategyContext setSharedVar(String name, NElement value) {
-        model.context().variables().computeIfAbsent("", k -> new HashMap<>()).put(name, value);
+        workBalancer.updateContext(c -> c.variables().computeIfAbsent("", k -> new HashMap<>()).put(name, value));
         return this;
     }
 

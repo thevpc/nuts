@@ -42,6 +42,17 @@ class NWorkBalancerWorkerLoadImpl implements NWorkBalancerWorkerLoad {
         );
     }
 
+    /**
+     * cluster mode: jobs the other nodes run on this worker (null = not shared)
+     */
+    volatile java.util.function.LongSupplier othersActive;
+
+    @Override
+    public long clusterActiveJobsCount() {
+        java.util.function.LongSupplier o = othersActive;
+        return activeJobsCount.get() + (o == null ? 0 : o.getAsLong());
+    }
+
     public int getWorkerIndex() {
         return workerIndex;
     }

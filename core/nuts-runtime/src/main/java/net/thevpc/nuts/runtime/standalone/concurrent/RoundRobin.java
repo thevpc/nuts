@@ -9,7 +9,8 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 class RoundRobin implements NWorkBalancerStrategy {
-    private final AtomicInteger counter = new AtomicInteger(0);
+    // random start: nodes that all begin at 0 would send their first burst to the same worker
+    private final AtomicInteger counter = new AtomicInteger(new java.util.Random().nextInt(1 << 16));
 
     @Override
     public void onStartCall(NWorkBalancerStrategyEvent event) {
@@ -41,7 +42,7 @@ class RoundRobin implements NWorkBalancerStrategy {
         }
 
         // select worker based on weighted position
-        float position = counter.getAndIncrement() % totalWeight;
+        float position = (counter.getAndIncrement() & 0x7fffffff) % totalWeight;
         float cumulative = 0f;
         for (NWorkBalancerWorker w : workers) {
             cumulative += Math.max(0, w.weight());

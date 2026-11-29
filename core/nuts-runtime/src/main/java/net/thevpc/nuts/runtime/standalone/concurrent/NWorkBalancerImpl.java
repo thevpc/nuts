@@ -6,6 +6,7 @@ import net.thevpc.nuts.concurrent.NCallable;
 import net.thevpc.nuts.util.NOptional;
 
 import java.util.*;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 public class NWorkBalancerImpl<T> implements NWorkBalancer<T> {
@@ -18,6 +19,10 @@ public class NWorkBalancerImpl<T> implements NWorkBalancer<T> {
     final NWorkBalancerModel model;
     private final Map<String, NWorkBalancerWorkerLoadImpl> workBalancerWorkerLoadMap = new HashMap<>();
     private final Map<String, NWorkBalancerWorkerModel> workBalancerWorkerModelMap = new HashMap<>();
+    /**
+     * non null in cluster mode ({@code NWorkBalancerBuilder.cluster(true)}): the load is shared through the store
+     */
+    private final NWorkBalancerCluster cluster;
 
     public NWorkBalancerImpl(NWorkBalancerModel model, NWorkBalancerFactoryImpl factory) {
         this.model = model;
@@ -25,6 +30,82 @@ public class NWorkBalancerImpl<T> implements NWorkBalancer<T> {
         this.factory = factory;
         this.store = factory.store();
         _updateModel();
+        if (isClusterEnabled(model)) {
+            long interval = NWorkBalancerCluster.DEFAULT_INTERVAL_MS;
+            NElement o = model.options() == null ? null : model.options().get("cluster.heartbeat-ms");
+            if (o != null) {
+                interval = o.asLongValue().orElse(interval);
+            }
+            this.cluster = new NWorkBalancerCluster(store, model.id(), interval, this::localSnapshot, this::seed);
+            for (NWorkBalancerWorkerLoadImpl l : workBalancerWorkerLoadMap.values()) {
+                final String worker = l.worker.name();
+                l.othersActive = () -> cluster.othersActive(worker);
+            }
+            this.cluster.start();
+        } else {
+            this.cluster = null;
+        }
+    }
+
+    private static boolean isClusterEnabled(NWorkBalancerModel model) {
+        NElement o = model.options() == null ? null : model.options().get("cluster");
+        return o != null && o.asBooleanValue().orElse(false);
+    }
+
+    /**
+     * what a node writes when it creates the row: the identity of the balancer and its workers by name and
+     * weight. Options and metric providers stay local (they are code, and the strategy and workers of the
+     * running instance always win over what is stored).
+     */
+    private NWorkBalancerModel seed() {
+        NWorkBalancerModel s = new NWorkBalancerModel().id(model.id()).strategy(model.strategy());
+        List<NWorkBalancerWorkerModel> ws = new ArrayList<>();
+        if (model.workers() != null) {
+            for (NWorkBalancerWorkerModel w : model.workers()) {
+                ws.add(new NWorkBalancerWorkerModel().name(w.name()).weight(w.weight()));
+            }
+        }
+        s.workers(ws);
+        s.options(new HashMap<>());
+        return s;
+    }
+
+    private List<NWorkBalancerCluster.Entry> localSnapshot() {
+        List<NWorkBalancerCluster.Entry> all = new ArrayList<>();
+        for (NWorkBalancerWorkerLoadImpl l : workBalancerWorkerLoadMap.values()) {
+            all.add(new NWorkBalancerCluster.Entry(null, l.worker.name(), l.activeJobsCount.get(), l.totalJobsCount.get(),
+                    l.succeededJobCount.get(), l.failedJobsCount.get(), l.completedJobsTotalDurationNano.get(), 0));
+        }
+        return all;
+    }
+
+    /**
+     * the strategy variables: shared through the store in cluster mode, local otherwise
+     */
+    NWorkBalancerModelContext context() {
+        if (cluster != null) {
+            NWorkBalancerModelContext c = cluster.sharedContext();
+            if (c != null) {
+                return c;
+            }
+        }
+        return model.context();
+    }
+
+    void updateContext(Consumer<NWorkBalancerModelContext> change) {
+        if (cluster != null) {
+            cluster.updateContext(change);
+            return;
+        }
+        synchronized (model) {
+            if (model.context() == null) {
+                model.context(new NWorkBalancerModelContext());
+            }
+            if (model.context().variables() == null) {
+                model.context().variables(new HashMap<>());
+            }
+            change.accept(model.context());
+        }
     }
 
     private void _updateModel() {
@@ -101,8 +182,16 @@ public class NWorkBalancerImpl<T> implements NWorkBalancer<T> {
         return model.options() != null ? Collections.unmodifiableMap(model.options()) : Collections.emptyMap();
     }
 
+    /**
+     * Cluster mode: stops publishing and removes this node's entries; the row, shared by the other nodes,
+     * is left alone. Without cluster mode the stored state is deleted, as before.
+     */
     @Override
     public void close() {
+        if (cluster != null) {
+            cluster.stop();
+            return;
+        }
         synchronized (store) {
             store.delete(model.id());
         }

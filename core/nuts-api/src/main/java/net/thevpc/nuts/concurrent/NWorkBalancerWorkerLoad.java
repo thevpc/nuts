@@ -30,6 +30,18 @@ public interface NWorkBalancerWorkerLoad {
     long activeJobsCount();
 
     /**
+     * Jobs running on this worker across the whole cluster: the exact local count plus the counts the
+     * other nodes last published (stale by at most the heartbeat period; entries of a node that stopped
+     * publishing are ignored). Without cluster mode this is {@link #activeJobsCount()}.
+     *
+     * @return active jobs of the cluster on this worker
+     * @since 1.2.0
+     */
+    default long clusterActiveJobsCount() {
+        return activeJobsCount();
+    }
+
+    /**
      * Returns the total number of job starts on this worker since initialization.
      * This is a monotonic counter.
      *
