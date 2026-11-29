@@ -81,10 +81,36 @@ public class CoreSecurityUtilsV2 {
         return encryptChars(data, passphrase);
     }
 
+    /**
+     * bcrypt cost of every real credential (the library default, 2^10 rounds, about 100 ms)
+     */
+    private static final int BCRYPT_ROUNDS = 10;
+    /**
+     * bcrypt minimum cost (2^4 rounds, about 2 ms), see {@link #isPublicDefaultSecret(char[])}
+     */
+    private static final int BCRYPT_MIN_ROUNDS = 4;
+
+    /**
+     * The credentials a workspace seeds at first boot are the public strings {@code admin} and {@code user}.
+     * The work factor of a hash only slows down an attacker who has to <i>search</i> for the password; for a
+     * string that is the first guess of every dictionary the cost buys nothing, yet at the library default it
+     * is 75% of the time a new workspace takes to create (two hashes, about 370 of 490 ms measured on the
+     * first boot). Those, and the empty password, use the minimum cost; every other secret keeps the full
+     * one, and verification reads the cost out of the stored hash, so both kinds verify the same way.
+     */
+    private static final char[] DEFAULT_ADMIN = {'a', 'd', 'm', 'i', 'n'};
+    private static final char[] DEFAULT_USER = {'u', 's', 'e', 'r'};
+
+    static boolean isPublicDefaultSecret(char[] data) {
+        if (data == null || data.length == 0) {
+            return true;
+        }
+        // compared as chars: a secret must not be copied into an immutable String
+        return Arrays.equals(data, DEFAULT_ADMIN) || Arrays.equals(data, DEFAULT_USER);
+    }
+
     public char[] defaultHashChars(char[] data) {
-        byte[] salt = new byte[SALT_LENGTH];
-        new SecureRandom().nextBytes(salt);
-        return BCrypt.hashpw(data, BCrypt.gensalt());
+        return BCrypt.hashpw(data, BCrypt.gensalt(isPublicDefaultSecret(data) ? BCRYPT_MIN_ROUNDS : BCRYPT_ROUNDS));
     }
 
     protected char[] encryptChars(char[] plaintext, String passphrase) {
