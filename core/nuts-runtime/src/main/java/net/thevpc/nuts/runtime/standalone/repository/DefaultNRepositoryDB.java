@@ -8,62 +8,88 @@ import net.thevpc.nuts.runtime.standalone.util.NMapWithAlias;
 import net.thevpc.nuts.text.NMsg;
 
 import java.util.*;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 public class DefaultNRepositoryDB  {
-    private volatile AtomicBoolean valid=new AtomicBoolean(false);
-    private final NMapWithAlias<String, NRepositorySpec> optionByName = new NMapWithAlias<>();
-    private final NMapWithAlias<String, NRepositorySpec> optionByLocation = new NMapWithAlias<>();
+    /**
+     * Immutable once published: readers never see a half-filled index. (The previous version flipped its
+     * "valid" flag to true BEFORE clearing and refilling the two shared maps, so a second thread arriving
+     * in that window read a cleared or half-built database and answered "repository not found".)
+     */
+    private static final class Snapshot {
+        final NMapWithAlias<String, NRepositorySpec> byName = new NMapWithAlias<>();
+        final NMapWithAlias<String, NRepositorySpec> byLocation = new NMapWithAlias<>();
+    }
 
+    /**
+     * null = invalid, to be rebuilt by the next reader
+     */
+    private volatile Snapshot snapshot;
     public DefaultNRepositoryDB() {
 
     }
 
     public void invalidate(){
-        valid.set(false);
-    }
-
-    public void validate(){
-        if(valid.compareAndSet(false,true)){
-            synchronized (this) {
-                optionByName.clear();
-                optionByLocation.clear();
-                for (NRepositorySpec templateRepositoryDefinition : NWorkspaceExt.of().getConfigModel().getTemplateRepositoryDefinitions()) {
-                    reg(templateRepositoryDefinition);
-                }
-            }
+        // synchronized with the build: an invalidation can not be lost by publishing a snapshot that was
+        // being built from the state it just made obsolete
+        synchronized (this) {
+            snapshot = null;
         }
     }
 
+    public void validate(){
+        snapshot();
+    }
+
+    private Snapshot snapshot() {
+        Snapshot s = snapshot;
+        if (s != null) {
+            return s;
+        }
+        synchronized (this) {
+            s = snapshot;
+            if (s == null) {
+                s = build();
+                snapshot = s;
+            }
+            return s;
+        }
+    }
+
+    private static Snapshot build() {
+        Snapshot s = new Snapshot();
+        for (NRepositorySpec templateRepositoryDefinition : NWorkspaceExt.of().getConfigModel().getTemplateRepositoryDefinitions()) {
+            reg(s, templateRepositoryDefinition);
+        }
+        return s;
+    }
+
     public Set<String> findAllNamesByName(String name) {
-        return optionByName.keySetWithAlias(name);
+        return snapshot().byName.keySetWithAlias(name);
     }
 
     public NOptional<NRepositorySpec> getDefinitionByName(String name) {
-        validate();
-        return NOptional.of(optionByName.get(name), () -> NMsg.ofC("repository %s", name)).map(NRepositorySpec::copy);
+        return NOptional.of(snapshot().byName.get(name), () -> NMsg.ofC("repository %s", name)).map(NRepositorySpec::copy);
     }
 
     public NOptional<NRepositorySpec> getDefinitionByPath(String name) {
-        validate();
-        return NOptional.of(optionByLocation.get(name), () -> NMsg.ofC("repository %s", name)).map(NRepositorySpec::copy);
+        return NOptional.of(snapshot().byLocation.get(name), () -> NMsg.ofC("repository %s", name)).map(NRepositorySpec::copy);
     }
 
-    private void reg(NRepositorySpec options) {
+    private static void reg(Snapshot s, NRepositorySpec options) {
         options.create(true);
         String name = options.name();
         String location = options.sourceLocation().toString();
-        optionByName.put(name, options);
+        s.byName.put(name, options);
         String[] aliases = options.aliases();
         if (aliases != null) {
             for (String alias : aliases) {
                 alias=NStringUtils.stripToNull(alias);
                 if (alias != null) {
-                    optionByName.alias(alias, name);
+                    s.byName.alias(alias, name);
                 }
             }
         }
-        optionByLocation.put(location, options);
+        s.byLocation.put(location, options);
     }
 
 

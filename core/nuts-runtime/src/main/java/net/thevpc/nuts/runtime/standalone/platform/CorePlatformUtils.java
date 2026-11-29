@@ -66,7 +66,23 @@ public class CorePlatformUtils {
             System.getenv("MSYSTEM") != null
                     && System.getenv("MSYSTEM").startsWith("MINGW")
                     && "xterm".equals(System.getenv("TERM"));
-    private static Map<String, String> LOADED_OS_DIST_MAP = null;
+    /**
+     * The distribution probe reads files and may start processes: run it once, even when several threads ask at
+     * the same time, with a safe publication. (The previous lazy static was a plain unsynchronized field, copied
+     * in four branches.) The holder idiom is used rather than a Nuts once-value on purpose: this class is used
+     * while the workspace is still booting, when the concurrent primitives do not exist yet.
+     */
+    private static final class OsDistHolder {
+        static final Map<String, String> VALUE = probe();
+
+        private static Map<String, String> probe() {
+            try {
+                return getOsDistMapLinux();
+            } catch (RuntimeException ex) {
+                return new HashMap<>();
+            }
+        }
+    }
 
     public static class JdkVersionAndReleaseDate {
         private final int version;
@@ -133,28 +149,16 @@ public class CorePlatformUtils {
     public static Map<String, String> getOsDistMap() {
         String property = System.getProperty("os.name").toLowerCase();
         if (property.startsWith("linux")) {
-            if (LOADED_OS_DIST_MAP == null) {
-                LOADED_OS_DIST_MAP = getOsDistMapLinux();
-            }
-            return Collections.unmodifiableMap(LOADED_OS_DIST_MAP);
+            return Collections.unmodifiableMap(OsDistHolder.VALUE);
         }
         if (property.startsWith("mac")) {
-            if (LOADED_OS_DIST_MAP == null) {
-                LOADED_OS_DIST_MAP = getOsDistMapLinux();
-            }
-            return Collections.unmodifiableMap(LOADED_OS_DIST_MAP);
+            return Collections.unmodifiableMap(OsDistHolder.VALUE);
         }
         if (property.startsWith("sunos")) {
-            if (LOADED_OS_DIST_MAP == null) {
-                LOADED_OS_DIST_MAP = getOsDistMapLinux();
-            }
-            return Collections.unmodifiableMap(LOADED_OS_DIST_MAP);
+            return Collections.unmodifiableMap(OsDistHolder.VALUE);
         }
         if (property.startsWith("freebsd")) {
-            if (LOADED_OS_DIST_MAP == null) {
-                LOADED_OS_DIST_MAP = getOsDistMapLinux();
-            }
-            return Collections.unmodifiableMap(LOADED_OS_DIST_MAP);
+            return Collections.unmodifiableMap(OsDistHolder.VALUE);
         }
         return new HashMap<>();
     }

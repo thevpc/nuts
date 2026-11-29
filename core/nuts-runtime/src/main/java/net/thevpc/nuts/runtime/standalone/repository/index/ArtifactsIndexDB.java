@@ -26,14 +26,11 @@ public class ArtifactsIndexDB {
     }
 
     public static ArtifactsIndexDB of() {
-        synchronized (NWorkspace.of()) {
-            ArtifactsIndexDB o = (ArtifactsIndexDB) NWorkspace.of().properties().get(ArtifactsIndexDB.class.getName());
-            if (o == null) {
-                o = new ArtifactsIndexDB(DEFAULT_ARTIFACT_TABLE_NAME, NWorkspaceExt.of().store().cacheDB());
-                NWorkspace.of().properties().put(ArtifactsIndexDB.class.getName(), o);
-            }
-            return o;
-        }
+        // atomic and per-key (same property name as before: the class name); no lock on the workspace object
+        return NWorkspace.of().getOrComputeProperty(
+                ArtifactsIndexDB.class,
+                () -> new ArtifactsIndexDB(DEFAULT_ARTIFACT_TABLE_NAME, NWorkspaceExt.of().store().cacheDB())
+        );
     }
 
     private static NanoDBTableDefinition<NId> def(String name, NanoDB db) {

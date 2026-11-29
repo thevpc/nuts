@@ -16,12 +16,48 @@ import java.util.function.Supplier;
 /**
  * Node-local cached value, used for anonymous values (no explicit id, hence never shared):
  * the pre-1.2 behaviour, without any store access.
+ * <p>
+ * The evaluated state is an <b>immutable snapshot published through a volatile reference</b>; the fast path of
+ * {@link #get()} reads that one reference and never takes a lock, the slow path (compute, invalidate, set)
+ * replaces it under the monitor. Before, the same state lived in several plain fields written one by one:
+ * a reader that ran during {@link #invalidate()} or during a recomputation could see the new "evaluated, no
+ * error" flag together with the old (or cleared) value and return {@code null}, e.g. an unboxing
+ * {@code NullPointerException} on a {@code NCachedValue<Boolean>} such as a repository's accessibility.
+ * The configuration (expiry, retries) stays in the model: it is set once, before sharing.
  */
 public final class NCachedValueLocalImpl<T> implements NCachedValue<T> {
 
+    /**
+     * one consistent view of the evaluation: replaced as a whole, never mutated
+     */
+    private static final class State {
+        static final State EMPTY = new State(null, null, null, null, 0, 0, false);
+        final Object value;
+        final Object lastValidValue;
+        final Object error;
+        /**
+         * null = never evaluated, FALSE = last evaluation succeeded, TRUE = failed
+         */
+        final Boolean errorState;
+        final long lastEvalTimestamp;
+        final int failedAttempts;
+        final boolean invalidated;
+
+        State(Object value, Object lastValidValue, Object error, Boolean errorState, long lastEvalTimestamp, int failedAttempts, boolean invalidated) {
+            this.value = value;
+            this.lastValidValue = lastValidValue;
+            this.error = error;
+            this.errorState = errorState;
+            this.lastEvalTimestamp = lastEvalTimestamp;
+            this.failedAttempts = failedAttempts;
+            this.invalidated = invalidated;
+        }
+    }
+
     private final NCachedValueFactoryImpl factory;
     private final Supplier<T> supplier;
-    private NCachedValueModel model;
+    private volatile NCachedValueModel model;
+    private volatile State state = State.EMPTY;
 
     NCachedValueLocalImpl(String id, Supplier<T> supplier, NCachedValueFactoryImpl factory) {
         this.supplier = NAssert.requireNamedNonNull(supplier);
@@ -32,13 +68,10 @@ public final class NCachedValueLocalImpl<T> implements NCachedValue<T> {
 
     public void reload() {
         synchronized (this) {
-            NCachedValueModel m = null; // local: nothing to load
-            if (m == null) {
-                m = new NCachedValueModel(model.id());
-                m.expiry(NDuration.ofMillis(Long.MAX_VALUE));
-                m.retryPeriod(NDuration.ZERO);
-                // local: not stored
-            }
+            NCachedValueModel m = new NCachedValueModel(model.id());
+            m.expiry(NDuration.ofMillis(Long.MAX_VALUE));
+            m.retryPeriod(NDuration.ZERO);
+            // local: not stored
             model = m;
         }
     }
@@ -50,20 +83,17 @@ public final class NCachedValueLocalImpl<T> implements NCachedValue<T> {
 
     public NCachedValueLocalImpl<T> expiry(NDuration expiry) {
         model.expiry(NAssert.requireNamedNonNull(expiry));
-        // local: not stored
         return this;
     }
 
     public NCachedValueLocalImpl<T> maxRetries(int maxRetries) {
         if (maxRetries < 0) throw new IllegalArgumentException("maxRetries >= 0");
         model.maxRetries(maxRetries);
-        // local: not stored
         return this;
     }
 
     public NCachedValueLocalImpl<T> retryPeriod(NDuration retryPeriod) {
         model.retryPeriod(retryPeriod);
-        // local: not stored
         return this;
     }
 
@@ -73,118 +103,118 @@ public final class NCachedValueLocalImpl<T> implements NCachedValue<T> {
 
     public NCachedValueLocalImpl<T> retainLastOnFailure(boolean retain) {
         model.retainLastOnFailure(retain);
-        // local: not stored
         return this;
     }
 
     public NCachedValue<T> invalidate() {
-        model.errorState(false);
-        model.value(null);
-        model.invalidated(true);
-        // local: not stored
+        synchronized (this) {
+            State s = state;
+            // a reader sees either the state before or this one, never "evaluated, valid, value cleared"
+            state = new State(null, s.lastValidValue, s.error, Boolean.FALSE, s.lastEvalTimestamp, s.failedAttempts, true);
+        }
         return this;
     }
 
     public boolean isValid() {
-        if(model.isInvalidated()) {
+        State s = state;
+        if (s.invalidated) {
             return false;
         }
-        Boolean lastAttemptError = model.errorState();
+        Boolean lastAttemptError = s.errorState;
         if (lastAttemptError != null && lastAttemptError) {
             return false;
         }
-        if (model.expiry() == null) {
+        NDuration expiry = model.expiry();
+        if (expiry == null) {
             return true;
         }
         long now = System.currentTimeMillis();
-        return now - model.lastEvalTimestamp() <= model.expiry().toMillis(); // not expired
+        return now - s.lastEvalTimestamp <= expiry.toMillis(); // not expired
     }
 
     public boolean isError() {
-        Boolean lastAttemptError = model.errorState();
-        if (lastAttemptError != null && lastAttemptError) {
-            return true;
-        }
-        return false;
+        Boolean lastAttemptError = state.errorState;
+        return lastAttemptError != null && lastAttemptError;
     }
 
     public boolean isEvaluated() {
-        Boolean lastAttemptError = model.errorState();
-        return lastAttemptError != null;
+        return state.errorState != null;
     }
 
     public boolean isExpired() {
-        if (model.isInvalidated()) {
+        State s = state;
+        if (s.invalidated) {
             return true;
         }
-        if (model.expiry() == null) {
+        NDuration expiry = model.expiry();
+        if (expiry == null) {
             return false;
         }
-        return System.currentTimeMillis() - model.lastEvalTimestamp() >= model.expiry().toMillis();
+        return System.currentTimeMillis() - s.lastEvalTimestamp >= expiry.toMillis();
     }
 
+    private boolean expired(State s, long now) {
+        NDuration expiry = model.expiry();
+        return s.errorState == null || s.invalidated || (expiry != null && (now - s.lastEvalTimestamp >= expiry.toMillis()));
+    }
+
+    private boolean canRetry(State s, long now) {
+        NDuration rp = model.retryPeriod();
+        long effectiveRetryPeriod = rp != null ? rp.toMillis() : 0;
+        return s.errorState == null
+                || !s.errorState
+                || (s.failedAttempts < model.maxRetries() && (now - s.lastEvalTimestamp >= effectiveRetryPeriod));
+    }
+
+    @SuppressWarnings("unchecked")
+    private T failureResult(State s) {
+        if (model.isRetainLastOnFailure() && s.lastValidValue != null) {
+            return (T) s.lastValidValue;
+        }
+        throwAsRuntime(s.error);
+        return null; // unreachable
+    }
+
+    @SuppressWarnings("unchecked")
     public T get() {
+        // fast path: one volatile read, no lock
+        State s = state;
         long now = System.currentTimeMillis();
-        Boolean evb = model.errorState();
-
-        boolean expired = evb == null || model.isInvalidated() || (model.expiry() != null && (now - model.lastEvalTimestamp() >= model.expiry().toMillis()));
-        long effectiveRetryPeriod = (model.retryPeriod() != null ? model.retryPeriod().toMillis() : 0);
-
-        boolean canRetry = evb == null
-                || !evb
-                || (model.failedAttempts() < model.maxRetries() && (now - model.lastEvalTimestamp() >= effectiveRetryPeriod));
-
-        if (!expired && (evb == null || !evb)) {
-            return (T) model.value();
+        if (!expired(s, now) && (s.errorState == null || !s.errorState)) {
+            return (T) s.value;
         }
-
-        if (!canRetry) {
-            if (model.isRetainLastOnFailure() && model.lastValidValue() != null)
-                return (T) model.lastValidValue();
-            throwAsRuntime(model.error());
+        if (!canRetry(s, now)) {
+            return failureResult(s);
         }
-
         synchronized (this) {
-            evb = model.errorState();
+            s = state;
             now = System.currentTimeMillis();
-            expired = evb == null || model.isInvalidated() || (model.expiry() != null && (now - model.lastEvalTimestamp() >= model.expiry().toMillis()));
-            canRetry = evb == null
-                    || !evb
-                    || (model.failedAttempts() < model.maxRetries() && (now - model.lastEvalTimestamp() >= effectiveRetryPeriod));
-
-            if (!expired && evb != null && !evb) {
-                return (T) model.value();
+            if (!expired(s, now) && s.errorState != null && !s.errorState) {
+                return (T) s.value;
             }
-            if (!canRetry) {
-                if (model.isRetainLastOnFailure() && model.lastValidValue() != null)
-                    return (T) model.lastValidValue();
-                throwAsRuntime(model.error());
+            if (!canRetry(s, now)) {
+                return failureResult(s);
             }
             return _computeAndSet0(now, supplier);
         }
     }
 
+    /**
+     * computes with {@code supplier} and publishes the outcome as ONE state; the caller holds the monitor
+     */
+    @SuppressWarnings("unchecked")
     private T _computeAndSet0(long now, Supplier<T> supplier) {
-        model.invalidated(false);
+        State before = state;
         try {
             T value = supplier.get();
-            model.lastValidValue(value);
-            model.lastEvalTimestamp(now);
-            model.failedAttempts(0);
-            model.value(value);
-            model.error(null);
-            model.errorState(false);
-            // local: not stored
+            state = new State(value, value, null, Boolean.FALSE, now, 0, false);
             return value;
         } catch (Throwable ex) {
-            model.failedAttempts(Math.max(0, model.failedAttempts() + 1));
-            model.lastEvalTimestamp(now);
-            model.value(null);
-            model.error(ex);
-            model.errorState(true);
-            // local: not stored
-            if (model.isRetainLastOnFailure() && model.lastValidValue() != null)
-                return (T) model.lastValidValue();
+            State failed = new State(null, before.lastValidValue, ex, Boolean.TRUE, now, Math.max(0, before.failedAttempts + 1), false);
+            state = failed;
+            if (model.isRetainLastOnFailure() && failed.lastValidValue != null) {
+                return (T) failed.lastValidValue;
+            }
             throwAsRuntime(ex);
             return null; // unreachable
         }
@@ -194,7 +224,7 @@ public final class NCachedValueLocalImpl<T> implements NCachedValue<T> {
     public NCachedValue<T> update(Supplier<T> supplier) {
         long now = System.currentTimeMillis();
         synchronized (this) {
-            _computeAndSet0(now, supplier==null?this.supplier:supplier);
+            _computeAndSet0(now, supplier == null ? this.supplier : supplier);
         }
         return this;
     }
@@ -212,13 +242,7 @@ public final class NCachedValueLocalImpl<T> implements NCachedValue<T> {
     public NCachedValue<T> value(T value) {
         long now = System.currentTimeMillis();
         synchronized (this) {
-            model.lastValidValue(value);
-            model.lastEvalTimestamp(now);
-            model.failedAttempts(0);
-            model.value(value);
-            model.error(null);
-            model.errorState(false);
-            // local: not stored
+            state = new State(value, value, null, Boolean.FALSE, now, 0, false);
         }
         return this;
     }
@@ -228,7 +252,7 @@ public final class NCachedValueLocalImpl<T> implements NCachedValue<T> {
         long now = System.currentTimeMillis();
         synchronized (this) {
             if (!isValid()) {
-                _computeAndSet0(now, supplier==null?this.supplier:supplier);
+                _computeAndSet0(now, supplier == null ? this.supplier : supplier);
                 return true;
             }
             return false;
@@ -239,13 +263,7 @@ public final class NCachedValueLocalImpl<T> implements NCachedValue<T> {
         long now = System.currentTimeMillis();
         synchronized (this) {
             if (!isValid()) { // no valid value currently
-                model.lastValidValue(value);
-                model.lastEvalTimestamp(now);
-                model.failedAttempts(0);
-                model.value(value);
-                model.error(null);
-                model.errorState(false);
-                // local: not stored
+                state = new State(value, value, null, Boolean.FALSE, now, 0, false);
                 return true;
             }
             return false;
@@ -261,24 +279,26 @@ public final class NCachedValueLocalImpl<T> implements NCachedValue<T> {
 
     @Override
     public NElement describe() {
+        State s = state;
+        NCachedValueModel m = model;
         NTupleElementBuilder b = NElement.ofTupleBuilder("CachedValue")
                 .add("supplier", NDescribables.describeResolveOrSimplify(supplier));
 
-        if (model.expiry() != null) {
-            b.add("expiry", NDescribables.describeResolveOrSimplify(model.expiry().toMillis()));
+        if (m.expiry() != null) {
+            b.add("expiry", NDescribables.describeResolveOrSimplify(m.expiry().toMillis()));
         }
-        if (model.retryPeriod() != null) {
-            b.add("retryPeriod", NDescribables.describeResolveOrSimplify(model.retryPeriod().toMillis()));
+        if (m.retryPeriod() != null) {
+            b.add("retryPeriod", NDescribables.describeResolveOrSimplify(m.retryPeriod().toMillis()));
         }
-        b.add("maxRetries", NDescribables.describeResolveOrSimplify(model.maxRetries()));
-        Boolean ev = model.errorState();
+        b.add("maxRetries", NDescribables.describeResolveOrSimplify(m.maxRetries()));
+        Boolean ev = s.errorState;
         b.add("evaluated", ev != null);
         if (ev != null) {
             b.add("success", !ev);
             if (!ev) {
-                b.add("value", NDescribables.describeResolveOrSimplify(model.value()));
+                b.add("value", NDescribables.describeResolveOrSimplify(s.value));
             } else {
-                b.add("error", NDescribables.describeResolveOrSimplify(model.error()));
+                b.add("error", NDescribables.describeResolveOrSimplify(s.error));
             }
         }
         return b

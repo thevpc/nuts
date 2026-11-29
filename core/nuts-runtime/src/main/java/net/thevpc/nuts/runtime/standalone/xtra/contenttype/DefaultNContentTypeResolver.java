@@ -248,12 +248,12 @@ public class DefaultNContentTypeResolver implements NContentTypeResolver {
     }
 
     public DefaultNContentTypeResolverModel model() {
-        synchronized (NWorkspace.of()) {
-            return NWorkspace.of().getOrComputeProperty(
-                    DefaultNContentTypeResolverModel.class,
-                    DefaultNContentTypeResolverModel::new
-            );
-        }
+        // getOrComputeProperty is atomic; locking the whole workspace here put every content-type
+        // lookup behind any other code that synchronizes on the workspace
+        return NWorkspace.of().getOrComputeProperty(
+                DefaultNContentTypeResolverModel.class,
+                DefaultNContentTypeResolverModel::new
+        );
     }
 
     public static class DefaultNContentTypeResolverModel {

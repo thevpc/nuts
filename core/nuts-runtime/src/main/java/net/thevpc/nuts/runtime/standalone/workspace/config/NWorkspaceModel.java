@@ -178,7 +178,9 @@ public class NWorkspaceModel {
 
     public NWorkspaceModel(NWorkspace workspace, NBootOptions initialBootOptions) {
         this.workspace = workspace;
-        this.userProperties = new NDefaultObservableMap<>();
+        // the workspace property bag is read and written by every thread (config, extensions, caches):
+        // a plain HashMap here is a data race. Synchronized (not concurrent) keeps null keys/values legal.
+        this.userProperties = new NDefaultObservableMap<>(java.util.Collections.synchronizedMap(new java.util.HashMap<String, Object>()));
         this.logModel = new DefaultNLogModel(workspace);
         this.LOG = new DefaultNLog(DefaultNWorkspace.class.getName(), new NLogSPIJUL(DefaultNWorkspace.class.getName()), logModel, false);
         if (initialBootOptions.isolationLevel().orNull() == NIsolationLevel.MEMORY) {
@@ -456,14 +458,29 @@ public class NWorkspaceModel {
         return getOrCreateProperty(property.getName(), supplier);
     }
 
-    public synchronized <T> T getOrCreateProperty(String property, Supplier<T> supplier) {
+    /**
+     * one lock per property name: a computation of property A (a JDK scan, an index, a remote probe) must
+     * not block the computation or the read of property B, which the previous method-wide
+     * {@code synchronized} did for the whole workspace
+     */
+    private final java.util.concurrent.ConcurrentHashMap<String, Object> propertyComputeLocks = new java.util.concurrent.ConcurrentHashMap<>();
+
+    public <T> T getOrCreateProperty(String property, Supplier<T> supplier) {
         Object o = getProperty(property).orNull();
         if (o != null) {
             return (T) o;
         }
-        o = supplier.get();
-        setProperty(property, o);
-        return (T) o;
+        Object lock = propertyComputeLocks.computeIfAbsent(property, k -> new Object());
+        synchronized (lock) {
+            // single flight: the thread that waited finds the value the first one computed
+            o = getProperty(property).orNull();
+            if (o != null) {
+                return (T) o;
+            }
+            o = supplier.get();
+            setProperty(property, o);
+            return (T) o;
+        }
     }
 
     public void setProperty(String property, Object value) {

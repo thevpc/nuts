@@ -35,6 +35,7 @@ import java.util.stream.Stream;
 import java.util.regex.Pattern;
 
 public class NJavaSdkUtils {
+    private static final Object PROGRESS_LOCK = new Object();
 
     // PERF-14: provider detection runs for every discovered JDK path at startup
     private static final String[] JDK_PROVIDER_IDS = {
@@ -747,7 +748,9 @@ public class NJavaSdkUtils {
                                 r = resolveJdkLocation(d, null);
                                 if (r != null) {
                                     NWorkspace workspace = NWorkspace.of();
-                                    synchronized (workspace) {
+                                    // a private lock: progress lines must not interleave, but nothing else
+                                    // that synchronizes on the workspace object should wait for a terminal write
+                                    synchronized (PROGRESS_LOCK) {
                                         workspace.currentSession().terminal().printProgress(
                                                 NMsg.ofC("detected java %s %s at %s", r.product(),
                                                         NText.ofStyled(r.version(), NTextStyle.version()),

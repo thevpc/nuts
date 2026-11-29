@@ -8,6 +8,7 @@ net.thevpc.nuts.runtime.standalone.boot <-> net.thevpc.nuts.runtime.standalone.w
 net.thevpc.nuts.runtime.standalone.boot <-> net.thevpc.nuts.runtime.standalone.workspace.config
 net.thevpc.nuts.runtime.standalone.collections <-> net.thevpc.nuts.runtime.standalone.util.stream
 net.thevpc.nuts.runtime.standalone.collections <-> net.thevpc.nuts.runtime.standalone.workspace
+net.thevpc.nuts.runtime.standalone.concurrent <-> net.thevpc.nuts.runtime.standalone.workspace
 net.thevpc.nuts.runtime.standalone.definition <-> net.thevpc.nuts.runtime.standalone.util
 net.thevpc.nuts.runtime.standalone.definition.filter <-> net.thevpc.nuts.runtime.standalone.repository.impl.main
 net.thevpc.nuts.runtime.standalone.definition.filter <-> net.thevpc.nuts.runtime.standalone.util.filters
