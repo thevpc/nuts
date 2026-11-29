@@ -1,40 +1,32 @@
 package net.thevpc.nuts.runtime.standalone.concurrent;
 
-import net.thevpc.nuts.concurrent.NRetryCallStore;
 import net.thevpc.nuts.concurrent.NRetryCallModel;
-import net.thevpc.nuts.util.NAssert;
+import net.thevpc.nuts.concurrent.NRetryCallStore;
 
-import java.util.HashMap;
-import java.util.Map;
-
+/**
+ * In-memory reference store (node-local): copies in and out, atomic compare-and-save.
+ */
 public class NRetryCallStoreMemory implements NRetryCallStore {
-    private final Map<String, NRetryCallModel> map = new HashMap<>();
+    private final NCasMemoryMap<NRetryCallModel> values = new NCasMemoryMap<>(
+            NRetryCallModel::copy, NRetryCallModel::id, NRetryCallModel::version, (x, v) -> x.version(v));
 
     @Override
     public NRetryCallModel load(String id) {
-        NRetryCallModel d;
-        synchronized (map) {
-            d = map.get(id);
-            if (d != null) {
-                d = d.copy();
-            }
-        }
-        return d;
+        return values.load(id);
     }
 
     @Override
-    public void save(NRetryCallModel value) {
-        NAssert.requireNamedNonNull(value, "value");
-        value = value.copy();
-        synchronized (map) {
-            this.map.put(value.id(), value);
-        }
+    public void save(NRetryCallModel model) {
+        values.save(model);
+    }
+
+    @Override
+    public boolean compareAndSave(NRetryCallModel next, long expectedVersion) {
+        return values.compareAndSave(next, expectedVersion);
     }
 
     @Override
     public boolean delete(String id) {
-        synchronized (map) {
-            return map.remove(id) != null;
-        }
+        return values.delete(id);
     }
 }

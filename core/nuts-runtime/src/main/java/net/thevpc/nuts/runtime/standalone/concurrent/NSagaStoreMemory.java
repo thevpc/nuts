@@ -1,37 +1,32 @@
 package net.thevpc.nuts.runtime.standalone.concurrent;
 
-import net.thevpc.nuts.concurrent.*;
-import net.thevpc.nuts.util.NAssert;
+import net.thevpc.nuts.concurrent.NSagaModel;
+import net.thevpc.nuts.concurrent.NSagaStore;
 
-import java.util.HashMap;
-import java.util.Map;
-
+/**
+ * In-memory reference store (node-local): copies in and out, atomic compare-and-save.
+ */
 public class NSagaStoreMemory implements NSagaStore {
-    private final Map<String, NSagaModel> values = new HashMap<>();
+    private final NCasMemoryMap<NSagaModel> values = new NCasMemoryMap<>(
+            NSagaModel::copy, NSagaModel::id, NSagaModel::version, (x, v) -> x.version(v));
 
     @Override
     public NSagaModel load(String id) {
-        if (id == null) {
-            id = "";
-        }
-        synchronized (values) {
-            NSagaModel d = values.get(id);
-            return d==null?null:d.copy();
-        }
+        return values.load(id);
     }
 
     @Override
     public void save(NSagaModel model) {
-        NAssert.requireNamedNonNull(model, "model");
-        synchronized (values) {
-            values.put(model.id(), model.copy());
-        }
+        values.save(model);
+    }
+
+    @Override
+    public boolean compareAndSave(NSagaModel next, long expectedVersion) {
+        return values.compareAndSave(next, expectedVersion);
     }
 
     @Override
     public boolean delete(String id) {
-        synchronized (values) {
-            return values.remove(id)!=null;
-        }
+        return values.delete(id);
     }
 }

@@ -70,10 +70,24 @@ public class NRateLimitValueBuilderImpl implements NRateLimitValueBuilder {
                         x.getMax(), x.getDuration()==null?0:x.getDuration().toMillis(), 0, x.getStartDate()==null?0:x.getStartDate().toEpochMilli(),
                         new byte[0])).toArray(NRateLimitRuleModel[]::new)
         );
-        NRateLimitValueModel old = factory.load(newModel.id());
+        // CAS loop: another node may create or consume concurrently; a plain save here would
+        // overwrite its tokens with the (stale) state read below
+        final NRateLimitValueModel requested = newModel;
+        for (int attempt = 0; ; attempt++) {
+            NRateLimitValueModel old = factory.load(requested.id());
+            NRateLimitValueModel merged = merge(requested, old);
+            if (factory.store().compareAndSave(merged, old == null ? 0 : old.version())) {
+                return new NRateLimitValueImpl(merged, factory);
+            }
+            if (attempt + 1 >= NConcurrentCas.DEFAULT_ATTEMPTS * 10 || !NConcurrentCas.backoff(attempt)) {
+                throw new NIllegalArgumentException(NMsg.ofC("rate limit %s: could not store its configuration after %s attempts (concurrent updates)", requested.id(), attempt + 1));
+            }
+        }
+    }
+
+    private static NRateLimitValueModel merge(NRateLimitValueModel newModel, NRateLimitValueModel old) {
         if (old == null) {
-            factory.save(newModel);
-            return new NRateLimitValueImpl(newModel, factory);
+            return newModel;
         } else {
             List<NRateLimitRuleModel> okkay = new ArrayList<>();
             for (NCollectionDiffChange<NRateLimitRuleModel> d : NCollectionDiff.diffList(Arrays.asList(old.rules()), Arrays.asList(newModel.rules()), m -> m.id())) {
@@ -102,9 +116,7 @@ public class NRateLimitValueBuilderImpl implements NRateLimitValueBuilder {
                     }
                 }
             }
-            newModel = new NRateLimitValueModel(newModel.id(), old.lastAccess(), okkay.toArray(new NRateLimitRuleModel[0]));
-            factory.save(newModel);
-            return new NRateLimitValueImpl(newModel, factory);
+            return new NRateLimitValueModel(newModel.id(), old.lastAccess(), okkay.toArray(new NRateLimitRuleModel[0]));
         }
     }
 

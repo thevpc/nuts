@@ -247,6 +247,31 @@ public interface NConcurrentRPI extends NComponent {
      */
     NRateLimitValueFactory getRateLimitValueFactory();
 
+    /**
+     * @return the configured attempt guard factory, or the default one
+     * @since 1.2.0
+     */
+    NAttemptGuardFactory getAttemptGuardFactory();
+
+    /**
+     * @return the default attempt guard factory (in-memory)
+     * @since 1.2.0
+     */
+    NAttemptGuardFactory getDefaultAttemptGuardFactory();
+
+    /**
+     * @return the in-memory attempt guard factory
+     * @since 1.2.0
+     */
+    NAttemptGuardFactory getMemoryAttemptGuardFactory();
+
+    /**
+     * @param factory attempt guard factory (null restores the default)
+     * @since 1.2.0
+     */
+    @NSetter
+    void setAttemptGuardFactory(NAttemptGuardFactory factory);
+
 
     /**
      * @since 0.8.7

@@ -73,6 +73,8 @@ public class NSagaCallableBuilderImpl implements NSagaCallableBuilder {
             if (existing != null && existing.context() != null) {
                 saga.context(existing.context().clone());
                 restoreNodeStatuses(saga.node(), existing.node());
+                // keep the concurrency token and the execution lease of the stored state
+                saga.version(existing.version()).owner(existing.owner()).leaseUntil(existing.leaseUntil());
                 return new NSagaCallableImpl(saga, store);
             }
         }

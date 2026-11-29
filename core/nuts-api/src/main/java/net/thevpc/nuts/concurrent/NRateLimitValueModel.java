@@ -42,6 +42,15 @@ public class NRateLimitValueModel implements Serializable, NDescribable, NCopiab
      */
     private NRateLimitRuleModel[] rules;
 
+    /**
+     * Optimistic-concurrency version of the stored state (0 = never stored, or a legacy row
+     * written before versions existed). Maintained by the store: see
+     * {@link NRateLimitValueStore#compareAndSave(NRateLimitValueModel, long)}.
+     *
+     * @since 1.2.0
+     */
+    private long version;
+
 
     /**
      * Constructs an empty {@code NRateLimitValueModel}.
@@ -94,6 +103,30 @@ public class NRateLimitValueModel implements Serializable, NDescribable, NCopiab
     public NRateLimitValueModel rules(NRateLimitRuleModel[] rules) {
         this.rules = rules;
         return this;
+    }
+
+    /**
+     * Sets the optimistic-concurrency version (normally set by the store on load).
+     *
+     * @param version version
+     * @return this instance
+     * @since 1.2.0
+     */
+    public NRateLimitValueModel version(long version) {
+        this.version = version;
+        return this;
+    }
+
+    /**
+     * Returns the optimistic-concurrency version of the stored state
+     * (0 when never stored or loaded from a legacy row).
+     *
+     * @return version
+     * @since 1.2.0
+     */
+    @NGetter
+    public long version() {
+        return version;
     }
 
     /**
@@ -152,12 +185,12 @@ public class NRateLimitValueModel implements Serializable, NDescribable, NCopiab
     public boolean equals(Object o) {
         if (o == null || getClass() != o.getClass()) return false;
         NRateLimitValueModel that = (NRateLimitValueModel) o;
-        return Objects.equals(id, that.id) && Objects.equals(lastAccess, that.lastAccess) && Objects.deepEquals(rules, that.rules);
+        return Objects.equals(id, that.id) && Objects.equals(lastAccess, that.lastAccess) && version == that.version && Objects.deepEquals(rules, that.rules);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(id, lastAccess, Arrays.hashCode(rules));
+        return Objects.hash(id, lastAccess, version, Arrays.hashCode(rules));
     }
 
 
@@ -166,6 +199,7 @@ public class NRateLimitValueModel implements Serializable, NDescribable, NCopiab
         return NToStringBuilder.of(this).omitBlanks(true)
                 .add("id", id)
                 .add("lastAccess", lastAccess)
+                .add("version", version)
                 .add("rules", rules)
                 .build();
     }
@@ -182,6 +216,9 @@ public class NRateLimitValueModel implements Serializable, NDescribable, NCopiab
                 .add("id", id);
         if (lastAccess > 0) {
             b.add("lastAccess", lastAccess);
+        }
+        if (version > 0) {
+            b.add("version", version);
         }
         if (rules != null && rules.length > 0) {
             b.add("rules",

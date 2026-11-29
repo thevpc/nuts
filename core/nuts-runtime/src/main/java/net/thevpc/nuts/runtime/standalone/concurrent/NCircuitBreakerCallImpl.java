@@ -7,11 +7,25 @@ import net.thevpc.nuts.util.NAssert;
 import net.thevpc.nuts.concurrent.NCallable;
 import net.thevpc.nuts.util.NException;
 
+import java.util.function.Consumer;
 import java.util.function.IntFunction;
 
+/**
+ * Circuit breaker whose state (status, counters, open timestamp, last valid result) lives in
+ * the store. Since 1.2.0 every decision reads the stored state and every transition is a
+ * compare-and-save, so all nodes sharing the store see the same circuit and every failure is
+ * counted. Lambdas (caller, retry periods) are node-local and re-attached after each load.
+ */
 public class NCircuitBreakerCallImpl<T> implements NCircuitBreakerCall<T> {
+    /**
+     * cap of attempts when recording an outcome (contention is per id and short)
+     */
+    private static final int RECORD_MAX_ATTEMPTS = 200;
     private NBeanContainer beanContainer;
     private final NCircuitBreakerCallStore store;
+    /**
+     * local configuration holder (lambdas) + last known state
+     */
     private NCircuitBreakerCallModel model;
 
     public NCircuitBreakerCallImpl(String id, NCallable<T> callable, NBeanContainer beanContainer, NCircuitBreakerCallStore store) {
@@ -22,54 +36,104 @@ public class NCircuitBreakerCallImpl<T> implements NCircuitBreakerCall<T> {
         reload();
     }
 
+    private <V> V inContainer(NCallable<V> c) {
+        if (beanContainer != null && NBeanContainer.scopedStack() != null) {
+            return NBeanContainer.scopedStack().callWith(beanContainer, c);
+        }
+        return c.call();
+    }
+
+    private NCircuitBreakerCallModel loadAttached() {
+        NCircuitBreakerCallModel m = inContainer(() -> store.load(model.id()));
+        if (m != null) {
+            m.caller(model.caller());
+            m.successRetryPeriod(model.successRetryPeriod());
+            m.failureRetryPeriod(model.failureRetryPeriod());
+        }
+        return m;
+    }
+
+    private boolean cas(NCircuitBreakerCallModel m) {
+        return inContainer(() -> store.compareAndSave(m, m.version()));
+    }
+
     public void reload() {
         synchronized (this) {
-            String oldId=model.id();
-            NCallable<?> oldCaller = model.caller();
-            NCallable<NCircuitBreakerCallModel> cc = () -> {
-                NCircuitBreakerCallModel m = store.load(oldId);
-                if (m == null) {
-                    NAssert.requireNamedNonNull(oldCaller,"caller");
-                    m = new NCircuitBreakerCallModel(oldId);
-                    m.caller(oldCaller);
-                    store.save(m);
-                }else{
-                    if(oldCaller!=null) {
-                        m.caller(oldCaller);
-                        store.save(m);
-                    }
+            NAssert.requireNamedNonNull(model.caller(), "caller");
+            for (int attempt = 0; attempt < NConcurrentCas.DEFAULT_ATTEMPTS; attempt++) {
+                NCircuitBreakerCallModel m = loadAttached();
+                if (m != null) {
+                    model = m;
+                    return;
                 }
-                return m;
-            };
-            model = NBeanContainer.scopedStack().callWith(beanContainer, cc);
+                // create only if absent: never overwrite another node's state
+                NCircuitBreakerCallModel fresh = model;
+                if (inContainer(() -> store.compareAndSave(fresh, 0))) {
+                    model.version(1);
+                    return;
+                }
+                NConcurrentCas.backoff(attempt);
+            }
         }
+    }
+
+    /**
+     * CAS loop: applies {@code change} to the freshly loaded state and stores it.
+     *
+     * @return the stored state, or the last loaded one when the cap was reached
+     */
+    private NCircuitBreakerCallModel update(Consumer<NCircuitBreakerCallModel> change) {
+        NCircuitBreakerCallModel m = null;
+        for (int attempt = 0; attempt < RECORD_MAX_ATTEMPTS; attempt++) {
+            m = loadAttached();
+            if (m == null) {
+                reload();
+                continue;
+            }
+            change.accept(m);
+            if (cas(m)) {
+                m.version(m.version() + 1);
+                model = m;
+                return m;
+            }
+            NConcurrentCas.backoff(Math.min(attempt, 5));
+        }
+        return m;
     }
 
     @Override
     public NCircuitBreakerCall<T> failureThreshold(int failureThreshold) {
-        model.failureThreshold(failureThreshold);
-        store.save(model);
+        synchronized (this) {
+            model.failureThreshold(failureThreshold);
+            update(m -> m.failureThreshold(failureThreshold));
+        }
         return this;
     }
 
     @Override
     public NCircuitBreakerCall<T> successThreshold(int successThreshold) {
-        model.successThreshold(successThreshold);
-        store.save(model);
+        synchronized (this) {
+            model.successThreshold(successThreshold);
+            update(m -> m.successThreshold(successThreshold));
+        }
         return this;
     }
 
+    // retry periods are lambdas: node-local configuration, not persisted
+
     @Override
     public NCircuitBreakerCall<T> successRetryPeriod(IntFunction<NDuration> retryPeriod) {
-        model.successRetryPeriod(retryPeriod);
-        store.save(model);
+        synchronized (this) {
+            model.successRetryPeriod(retryPeriod);
+        }
         return this;
     }
 
     @Override
     public NCircuitBreakerCall<T> failureRetryPeriod(IntFunction<NDuration> retryPeriod) {
-        model.failureRetryPeriod(retryPeriod);
-        store.save(model);
+        synchronized (this) {
+            model.failureRetryPeriod(retryPeriod);
+        }
         return this;
     }
 
@@ -77,8 +141,8 @@ public class NCircuitBreakerCallImpl<T> implements NCircuitBreakerCall<T> {
     public T callOrElse(NCallable<T> recover) {
         try {
             return call();
-        }catch (Exception ex) {
-            if(recover!=null) {
+        } catch (Exception ex) {
+            if (recover != null) {
                 return recover.call();
             }
             return null;
@@ -95,32 +159,43 @@ public class NCircuitBreakerCallImpl<T> implements NCircuitBreakerCall<T> {
         return call(true);
     }
 
+    private static long openDelay(NCircuitBreakerCallModel m) {
+        return m.failureRetryPeriod() != null
+                ? m.failureRetryPeriod().apply(m.failureCount()).toMillis()
+                : 5000; // fallback default
+    }
+
     public T call(boolean useFallback) {
         synchronized (this) {
-            long now = System.currentTimeMillis();
-
-            switch (model.status()) {
-                case OPEN:
-                    long openDelay = model.failureRetryPeriod() != null
-                            ? model.failureRetryPeriod().apply(model.failureCount()).toMillis()
-                            : 5000; // fallback default
-
-                    if (now - model.openTimestamp() >= openDelay) {
-                        model.status(Status.HALF_OPEN);
-                        model.successCount(0);
-                    } else if(useFallback && model.lastValidResult() != null){
-                        return (T) model.lastValidResult();
+            // 1. admission, decided on the shared state
+            NCircuitBreakerCallModel m;
+            while (true) {
+                m = loadAttached();
+                if (m == null) {
+                    reload();
+                    continue;
+                }
+                long now = System.currentTimeMillis();
+                if (m.status() == Status.OPEN) {
+                    long openDelay = openDelay(m);
+                    if (now - m.openTimestamp() >= openDelay) {
+                        m.status(Status.HALF_OPEN);
+                        m.successCount(0);
+                        if (!cas(m)) {
+                            continue; // another node moved first: decide again
+                        }
+                        m.version(m.version() + 1);
+                    } else if (useFallback && m.lastValidResult() != null) {
+                        model = m;
+                        return (T) m.lastValidResult();
                     } else {
-                        // optionally return last valid result instead of throwing
-                        throw new IllegalStateException("Circuit is OPEN, wait " + (openDelay - (now - model.openTimestamp())) + "ms");
+                        model = m;
+                        throw new IllegalStateException("Circuit is OPEN, wait " + (openDelay - (now - m.openTimestamp())) + "ms");
                     }
-                    break;
-
-                case HALF_OPEN:
-                    long successDelay = model.successRetryPeriod() != null
-                            ? model.successRetryPeriod().apply(model.successCount()).toMillis()
+                } else if (m.status() == Status.HALF_OPEN) {
+                    long successDelay = m.successRetryPeriod() != null
+                            ? m.successRetryPeriod().apply(m.successCount()).toMillis()
                             : 0;
-
                     if (successDelay > 0) {
                         try {
                             Thread.sleep(successDelay); // synchronous wait
@@ -129,28 +204,27 @@ public class NCircuitBreakerCallImpl<T> implements NCircuitBreakerCall<T> {
                             throw NException.ofUncheckedException(e);
                         }
                     }
-                    break;
-
-                case CLOSED:
-                    // nothing special, proceed
-                    break;
+                }
+                break;
             }
-
+            model = m;
+            // 2. the call itself, then 3. the outcome recorded through CAS
+            T result;
             try {
-                T result = (T) model.caller().call();
-                onSuccess(result);
-                return result;
+                result = (T) m.caller().call();
             } catch (Exception ex) {
-                onFailure(ex);
-                if (useFallback && model.lastValidResult() != null) {
-                    return (T) model.lastValidResult();
+                NCircuitBreakerCallModel after = update(x -> onFailure(x, ex));
+                if (useFallback && after != null && after.lastValidResult() != null) {
+                    return (T) after.lastValidResult();
                 }
                 throw ex;
             }
+            update(x -> onSuccess(x, result));
+            return result;
         }
     }
 
-    private void onSuccess(Object result) {
+    private static void onSuccess(NCircuitBreakerCallModel model, Object result) {
         switch (model.status()) {
             case HALF_OPEN:
                 model.successCount(model.successCount() + 1);
@@ -166,7 +240,7 @@ public class NCircuitBreakerCallImpl<T> implements NCircuitBreakerCall<T> {
         model.lastValidResult(result);
     }
 
-    private void onFailure(Throwable ex) {
+    private static void onFailure(NCircuitBreakerCallModel model, Throwable ex) {
         model.error(ex);
         switch (model.status()) {
             case HALF_OPEN:
@@ -178,16 +252,15 @@ public class NCircuitBreakerCallImpl<T> implements NCircuitBreakerCall<T> {
                 }
                 break;
             case OPEN:
-                // already open, do nothing
+                // already open (another node opened it meanwhile), do nothing
                 break;
         }
     }
 
     @Override
     public void close() {
-        synchronized (store){
+        synchronized (store) {
             store.delete(model.id());
         }
     }
-
 }

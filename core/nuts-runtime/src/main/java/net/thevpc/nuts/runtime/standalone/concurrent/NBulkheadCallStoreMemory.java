@@ -1,37 +1,32 @@
 package net.thevpc.nuts.runtime.standalone.concurrent;
 
-import net.thevpc.nuts.concurrent.*;
-
-import java.util.concurrent.ConcurrentHashMap;
+import net.thevpc.nuts.concurrent.NBulkheadCallModel;
+import net.thevpc.nuts.concurrent.NBulkheadCallStore;
 
 /**
- * @since 0.8.8
+ * In-memory reference store (node-local): copies in and out, atomic compare-and-save.
  */
 public class NBulkheadCallStoreMemory implements NBulkheadCallStore {
-
-    // Map of bulkhead ID to its semaphore
-    private final ConcurrentHashMap<String, NBulkheadCallModel> values = new ConcurrentHashMap<>();
+    private final NCasMemoryMap<NBulkheadCallModel> values = new NCasMemoryMap<>(
+            NBulkheadCallModel::copy, NBulkheadCallModel::id, NBulkheadCallModel::version, (x, v) -> x.version(v));
 
     @Override
     public NBulkheadCallModel load(String id) {
-        return values.get(id);
+        return values.load(id);
     }
 
     @Override
-    public void save(NBulkheadCallModel value) {
-        synchronized (values) {
-            if (value.id() != null) {
-                values.put(value.id(), value.copy());
-            } else {
-                values.remove(value.id());
-            }
-        }
+    public void save(NBulkheadCallModel model) {
+        values.save(model);
+    }
+
+    @Override
+    public boolean compareAndSave(NBulkheadCallModel next, long expectedVersion) {
+        return values.compareAndSave(next, expectedVersion);
     }
 
     @Override
     public boolean delete(String id) {
-        synchronized (values) {
-            return values.remove(id) != null;
-        }
+        return values.delete(id);
     }
 }

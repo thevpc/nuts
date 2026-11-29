@@ -102,6 +102,9 @@ public class NWorkspaceModel {
     public final NRateLimitValueFactory memoryRateLimitValueFactory = new NRateLimitValueFactoryImpl(new NRateLimitValueStoreMemory(), null);
     public NRateLimitValueFactory rateLimitValueFactory;
 
+    public final net.thevpc.nuts.concurrent.NAttemptGuardFactory memoryAttemptGuardFactory = new net.thevpc.nuts.runtime.standalone.concurrent.NAttemptGuardFactoryImpl(new net.thevpc.nuts.runtime.standalone.concurrent.NAttemptGuardStoreMemory());
+    public net.thevpc.nuts.concurrent.NAttemptGuardFactory attemptGuardFactory;
+
     public final NSagaCallableFactory memorySagaFactory = new NSagaCallableFactoryImpl(new NSagaStoreMemory());
     public NSagaCallableFactory sagaFactory;
 

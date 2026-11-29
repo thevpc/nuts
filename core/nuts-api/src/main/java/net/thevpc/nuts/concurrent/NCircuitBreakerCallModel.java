@@ -62,6 +62,13 @@ public class NCircuitBreakerCallModel implements Cloneable, NCopiable {
     private String id;
 
     /**
+     * Optimistic-concurrency version maintained by the store (0 = never stored / legacy row).
+     *
+     * @since 1.2.0
+     */
+    private long version;
+
+    /**
      * Last exception thrown by the associated {@link NCallable}.
      * <p>
      * This field is used to determine the cause of failure and can influence
@@ -427,5 +434,24 @@ public class NCircuitBreakerCallModel implements Cloneable, NCopiable {
                 .add("lastValidResult", lastValidResult)
                 .add("caller", caller)
                 .build();
+    }
+
+    /**
+     * @param version optimistic-concurrency version (set by the store on load)
+     * @return this
+     * @since 1.2.0
+     */
+    public NCircuitBreakerCallModel version(long version) {
+        this.version = version;
+        return this;
+    }
+
+    /**
+     * @return optimistic-concurrency version (0 = never stored / legacy row)
+     * @since 1.2.0
+     */
+    @NGetter
+    public long version() {
+        return version;
     }
 }

@@ -20,8 +20,8 @@ for (int i = 0; i < 15; i++) {
     if (res.success()) {
         NOut.println("Action " + i + " allowed at " + Instant.now());
     } else {
-        NOut.println("Action " + i + " rejected. Retry after "
-                     + res.getRetryAfter().orElse(Duration.ZERO));
+        // retryAfter(): how long until the rejecting rules have enough tokens (null if unknown)
+        NOut.println("Action " + i + " rejected. Retry after " + res.retryAfter());
     }
 }
 ```
@@ -68,3 +68,8 @@ limiter.claimAndCall(() -> {
 * `NRateLimitValueResult` provides fluent callbacks for success/failure handling.
 * Multiple strategies can be defined via the factory.
 * Limits can be defined in duration units (`per(Duration)`).
+* With a shared store (for instance `NRateLimitValueStoreJdbc`) the limit holds across nodes: every
+  `take()` is an optimistic compare-and-save on the stored state. When the store stays
+  contended past 10 attempts the call **fails closed** (not allowed, `retryAfter() == null`).
+  See [Persistence and clustering](95-persistence-and-clustering.md).
+* `close()` deletes the stored state, and so resets the limiter for **every** node sharing the store.

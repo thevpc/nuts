@@ -26,13 +26,19 @@ public class NCachedValueFactoryImpl implements NCachedValueFactory {
 
     @Override
     public <T> NCachedValue<T> of(Supplier<T> supplier) {
-        return of(UUID.randomUUID().toString(), supplier);
+        return of(null, supplier);
     }
 
+    /**
+     * A blank id gives an anonymous, node-local value (it can never be shared, so it does not
+     * touch the store); an explicit id gives a store-backed, cluster-safe value.
+     */
     @Override
     public <T> NCachedValue<T> of(String id, Supplier<T> supplier) {
-        String nid = NBlankable.isBlank(id) ? UUID.randomUUID().toString() : id;
-        return new NCachedValueImpl<>(nid, NAssert.requireNamedNonNull(supplier, "supplier"), this);
+        if (NBlankable.isBlank(id)) {
+            return new NCachedValueLocalImpl<>(UUID.randomUUID().toString(), NAssert.requireNamedNonNull(supplier, "supplier"), this);
+        }
+        return new NCachedValueImpl<>(id, NAssert.requireNamedNonNull(supplier, "supplier"), this);
     }
 
     public NCachedValueModel load(String id) {

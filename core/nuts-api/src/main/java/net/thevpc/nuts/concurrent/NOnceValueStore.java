@@ -29,6 +29,24 @@ public interface NOnceValueStore {
     void save(NOnceValueModel value);
 
     /**
+     * Atomically stores {@code next} iff the stored version equals {@code expectedVersion}.
+     * Same contract as {@link NRateLimitValueStore#compareAndSave(NRateLimitValueModel, long)}:
+     * false on a version conflict (nothing written); on success the stored version becomes
+     * {@code expectedVersion + 1}; a missing entry has version 0 and of two concurrent
+     * creations exactly one succeeds. The default keeps the pre-1.2 behaviour for third-party
+     * stores ({@code save(next); return true}), correct only when a single JVM uses the store.
+     *
+     * @param next            state to store
+     * @param expectedVersion version {@code next} is based on
+     * @return true if stored
+     * @since 1.2.0
+     */
+    default boolean compareAndSave(NOnceValueModel next, long expectedVersion) {
+        save(next);
+        return true;
+    }
+
+    /**
      * delete its identifier.
      * @param id id
      * @return true if deleted

@@ -11,32 +11,90 @@ import net.thevpc.nuts.util.NAssert;
 import net.thevpc.nuts.util.NException;
 import net.thevpc.nuts.util.NIllegalStateException;
 
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
+/**
+ * Cached value with an explicit id, backed by the factory's store (since 1.2.0 cluster-safe):
+ * every read sees the shared state (so a refresh made by one node is visible to all), a
+ * refresh is claimed through compare-and-save (execution lease) so one node recomputes while
+ * the others wait for its result, and every write is a compare-and-save.
+ * Anonymous values (no id) use {@link NCachedValueLocalImpl} instead.
+ */
 public final class NCachedValueImpl<T> implements NCachedValue<T> {
-
+    private static final int UPDATE_MAX_ATTEMPTS = 200;
     private final NCachedValueFactoryImpl factory;
     private final Supplier<T> supplier;
-    private NCachedValueModel model;
+    private final String id;
+    private final String me = NExecutionLease.newOwnerId();
+    /**
+     * last known state (for describe/toString only)
+     */
+    private volatile NCachedValueModel model;
 
     NCachedValueImpl(String id, Supplier<T> supplier, NCachedValueFactoryImpl factory) {
         this.supplier = NAssert.requireNamedNonNull(supplier);
         this.factory = NAssert.requireNamedNonNull(factory);
-        this.model = new NCachedValueModel(NAssert.requireNamedNonNull(id, "id"));
+        this.id = NAssert.requireNamedNonNull(id, "id");
+        this.model = new NCachedValueModel(id);
         reload();
+    }
+
+    private NCachedValueModel load() {
+        NCachedValueModel m = factory.store().load(id);
+        if (m == null) {
+            reload();
+            m = factory.store().load(id);
+        }
+        if (m != null) {
+            model = m;
+        }
+        return m == null ? model : m;
+    }
+
+    private boolean cas(NCachedValueModel m) {
+        if (factory.store().compareAndSave(m, m.version())) {
+            m.version(m.version() + 1);
+            model = m;
+            return true;
+        }
+        return false;
     }
 
     public void reload() {
         synchronized (this) {
-            NCachedValueModel m = factory.load(model.id());
-            if (m == null) {
-                m = new NCachedValueModel(model.id());
-                m.expiry(NDuration.ofMillis(Long.MAX_VALUE));
-                m.retryPeriod(NDuration.ZERO);
-                factory.save(m);
+            for (int attempt = 0; attempt < NConcurrentCas.DEFAULT_ATTEMPTS; attempt++) {
+                NCachedValueModel m = factory.store().load(id);
+                if (m != null) {
+                    model = m;
+                    return;
+                }
+                // create only if absent: never overwrite another node's value
+                NCachedValueModel fresh = new NCachedValueModel(id);
+                fresh.expiry(NDuration.ofMillis(Long.MAX_VALUE));
+                fresh.retryPeriod(NDuration.ZERO);
+                if (factory.store().compareAndSave(fresh, 0)) {
+                    model = fresh.version(1);
+                    return;
+                }
+                NConcurrentCas.backoff(attempt);
             }
-            model = m;
         }
+    }
+
+    /**
+     * CAS loop applying {@code change} to the fresh state
+     */
+    private NCachedValueModel mutate(Consumer<NCachedValueModel> change) {
+        for (int attempt = 0; attempt < UPDATE_MAX_ATTEMPTS; attempt++) {
+            NCachedValueModel m = load();
+            change.accept(m);
+            if (cas(m)) {
+                return m;
+            }
+            NConcurrentCas.backoff(Math.min(attempt, 5));
+        }
+        throw new NIllegalStateException(NMsg.ofC("cached value %s: could not commit to the store after %s attempts (concurrent updates)", id, UPDATE_MAX_ATTEMPTS));
     }
 
     @Override
@@ -45,21 +103,19 @@ public final class NCachedValueImpl<T> implements NCachedValue<T> {
     }
 
     public NCachedValueImpl<T> expiry(NDuration expiry) {
-        model.expiry(NAssert.requireNamedNonNull(expiry));
-        factory.save(model);
+        NAssert.requireNamedNonNull(expiry);
+        mutate(m -> m.expiry(expiry));
         return this;
     }
 
     public NCachedValueImpl<T> maxRetries(int maxRetries) {
         if (maxRetries < 0) throw new IllegalArgumentException("maxRetries >= 0");
-        model.maxRetries(maxRetries);
-        factory.save(model);
+        mutate(m -> m.maxRetries(maxRetries));
         return this;
     }
 
     public NCachedValueImpl<T> retryPeriod(NDuration retryPeriod) {
-        model.retryPeriod(retryPeriod);
-        factory.save(model);
+        mutate(m -> m.retryPeriod(retryPeriod));
         return this;
     }
 
@@ -68,216 +124,234 @@ public final class NCachedValueImpl<T> implements NCachedValue<T> {
     }
 
     public NCachedValueImpl<T> retainLastOnFailure(boolean retain) {
-        model.retainLastOnFailure(retain);
-        factory.save(model);
+        mutate(m -> m.retainLastOnFailure(retain));
         return this;
     }
 
     public NCachedValue<T> invalidate() {
-        model.errorState(false);
-        model.value(null);
-        model.invalidated(true);
-        factory.save(model);
+        mutate(m -> {
+            m.errorState(false);
+            m.value(null);
+            m.invalidated(true);
+        });
         return this;
     }
 
-    public boolean isValid() {
-        if(model.isInvalidated()) {
+    private static boolean isValid(NCachedValueModel m, long now) {
+        if (m.isInvalidated()) {
             return false;
         }
-        Boolean lastAttemptError = model.errorState();
-        if (lastAttemptError != null && lastAttemptError) {
+        Boolean lastAttemptError = m.errorState();
+        if (lastAttemptError == null || lastAttemptError) {
             return false;
         }
-        if (model.expiry() == null) {
+        if (m.expiry() == null) {
             return true;
         }
-        long now = System.currentTimeMillis();
-        return now - model.lastEvalTimestamp() <= model.expiry().toMillis(); // not expired
+        return now - m.lastEvalTimestamp() < m.expiry().toMillis(); // not expired
+    }
+
+    public boolean isValid() {
+        return isValid(load(), System.currentTimeMillis());
     }
 
     public boolean isError() {
-        Boolean lastAttemptError = model.errorState();
-        if (lastAttemptError != null && lastAttemptError) {
-            return true;
-        }
-        return false;
+        Boolean lastAttemptError = load().errorState();
+        return lastAttemptError != null && lastAttemptError;
     }
 
     public boolean isEvaluated() {
-        Boolean lastAttemptError = model.errorState();
-        return lastAttemptError != null;
+        return load().errorState() != null;
     }
 
     public boolean isExpired() {
-        if (model.isInvalidated()) {
+        NCachedValueModel m = load();
+        if (m.isInvalidated()) {
             return true;
         }
-        if (model.expiry() == null) {
+        if (m.expiry() == null) {
             return false;
         }
-        return System.currentTimeMillis() - model.lastEvalTimestamp() >= model.expiry().toMillis();
+        return System.currentTimeMillis() - m.lastEvalTimestamp() >= m.expiry().toMillis();
+    }
+
+    private T failureResult(NCachedValueModel m) {
+        if (m.isRetainLastOnFailure() && m.lastValidValue() != null) {
+            return (T) m.lastValidValue();
+        }
+        Throwable e = m.error();
+        if (e == null) {
+            throw new NIllegalStateException(NMsg.ofC("cached value %s: last evaluation failed (on another node or before a restart)", id));
+        }
+        throw NException.ofUncheckedException(e);
     }
 
     public T get() {
-        long now = System.currentTimeMillis();
-        Boolean evb = model.errorState();
-
-        boolean expired = evb == null || model.isInvalidated() || (model.expiry() != null && (now - model.lastEvalTimestamp() >= model.expiry().toMillis()));
-        long effectiveRetryPeriod = (model.retryPeriod() != null ? model.retryPeriod().toMillis() : 0);
-
-        boolean canRetry = evb == null
-                || !evb
-                || (model.failedAttempts() < model.maxRetries() && (now - model.lastEvalTimestamp() >= effectiveRetryPeriod));
-
-        if (!expired && (evb == null || !evb)) {
-            return (T) model.value();
-        }
-
-        if (!canRetry) {
-            if (model.isRetainLastOnFailure() && model.lastValidValue() != null)
-                return (T) model.lastValidValue();
-            throwAsRuntime(model.error());
-        }
-
         synchronized (this) {
-            evb = model.errorState();
-            now = System.currentTimeMillis();
-            expired = evb == null || model.isInvalidated() || (model.expiry() != null && (now - model.lastEvalTimestamp() >= model.expiry().toMillis()));
-            canRetry = evb == null
-                    || !evb
-                    || (model.failedAttempts() < model.maxRetries() && (now - model.lastEvalTimestamp() >= effectiveRetryPeriod));
-
-            if (!expired && evb != null && !evb) {
-                return (T) model.value();
+            while (true) {
+                NCachedValueModel m = load();
+                long now = System.currentTimeMillis();
+                if (isValid(m, now)) {
+                    return (T) m.value();
+                }
+                Boolean evb = m.errorState();
+                long effectiveRetryPeriod = (m.retryPeriod() != null ? m.retryPeriod().toMillis() : 0);
+                boolean canRetry = evb == null
+                        || !evb
+                        || m.isInvalidated()
+                        || (m.failedAttempts() < m.maxRetries() && (now - m.lastEvalTimestamp() >= effectiveRetryPeriod));
+                if (!canRetry) {
+                    return failureResult(m);
+                }
+                if (NExecutionLease.heldByOther(m.owner(), m.leaseUntil(), me, now)) {
+                    NExecutionLease.pause(); // another node is refreshing it
+                    continue;
+                }
+                return refresh(m, supplier, now);
             }
-            if (!canRetry) {
-                if (model.isRetainLastOnFailure() && model.lastValidValue() != null)
-                    return (T) model.lastValidValue();
-                throwAsRuntime(model.error());
-            }
-            return _computeAndSet0(now, supplier);
         }
     }
 
-    private T _computeAndSet0(long now, Supplier<T> supplier) {
-        model.invalidated(false);
-        try {
-            T value = supplier.get();
-            model.lastValidValue(value);
-            model.lastEvalTimestamp(now);
-            model.failedAttempts(0);
-            model.value(value);
-            model.error(null);
-            model.errorState(false);
-            factory.save(model);
-            return value;
-        } catch (Throwable ex) {
-            model.failedAttempts(Math.max(0, model.failedAttempts() + 1));
-            model.lastEvalTimestamp(now);
-            model.value(null);
-            model.error(ex);
-            model.errorState(true);
-            factory.save(model);
-            if (model.isRetainLastOnFailure() && model.lastValidValue() != null)
-                return (T) model.lastValidValue();
-            throwAsRuntime(ex);
-            return null; // unreachable
+    /**
+     * claims the refresh on the loaded state {@code m}, computes, publishes; when the claim is
+     * lost, re-reads (the caller loop decides again)
+     */
+    private T refresh(NCachedValueModel m, Supplier<T> s, long now) {
+        m.owner(me).leaseUntil(now + NExecutionLease.DEFAULT_LEASE_MS);
+        if (!cas(m)) {
+            return get();
         }
+        T value = null;
+        Throwable error = null;
+        try {
+            value = s.get();
+        } catch (Throwable ex) {
+            error = ex;
+        }
+        final T fv = value;
+        final Throwable fe = error;
+        NCachedValueModel published = mutate(x -> {
+            x.invalidated(false);
+            x.lastEvalTimestamp(now);
+            x.owner(null).leaseUntil(0);
+            if (fe == null) {
+                x.lastValidValue(fv);
+                x.failedAttempts(0);
+                x.value(fv);
+                x.error(null);
+                x.errorState(false);
+            } else {
+                x.failedAttempts(Math.max(0, x.failedAttempts() + 1));
+                x.value(null);
+                x.error(fe);
+                x.errorState(true);
+            }
+        });
+        if (fe != null) {
+            return failureResult(published);
+        }
+        return fv;
     }
 
     @Override
     public NCachedValue<T> update(Supplier<T> supplier) {
-        long now = System.currentTimeMillis();
         synchronized (this) {
-            _computeAndSet0(now, supplier==null?this.supplier:supplier);
+            Supplier<T> s = supplier == null ? this.supplier : supplier;
+            while (true) {
+                NCachedValueModel m = load();
+                long now = System.currentTimeMillis();
+                if (NExecutionLease.heldByOther(m.owner(), m.leaseUntil(), me, now)) {
+                    NExecutionLease.pause();
+                    continue;
+                }
+                try {
+                    refresh(m, s, now);
+                } catch (RuntimeException e) {
+                    // the failure is recorded in the state, like the pre-1.2 behaviour
+                    if (!m.isRetainLastOnFailure()) {
+                        throw e;
+                    }
+                }
+                return this;
+            }
         }
-        return this;
     }
 
     @Override
     public NCachedValue<T> update() {
-        long now = System.currentTimeMillis();
-        synchronized (this) {
-            _computeAndSet0(now, supplier);
-        }
-        return this;
+        return update(null);
     }
 
     @Override
     public NCachedValue<T> value(T value) {
         long now = System.currentTimeMillis();
-        synchronized (this) {
-            model.lastValidValue(value);
-            model.lastEvalTimestamp(now);
-            model.failedAttempts(0);
-            model.value(value);
-            model.error(null);
-            model.errorState(false);
-            factory.save(model);
-        }
+        mutate(m -> {
+            m.lastValidValue(value);
+            m.lastEvalTimestamp(now);
+            m.failedAttempts(0);
+            m.value(value);
+            m.error(null);
+            m.errorState(false);
+            m.invalidated(false);
+        });
         return this;
     }
 
     @Override
     public boolean computeAndSetIfInvalid(Supplier<T> supplier) {
-        long now = System.currentTimeMillis();
         synchronized (this) {
-            if (!isValid()) {
-                _computeAndSet0(now, supplier==null?this.supplier:supplier);
-                return true;
+            NCachedValueModel m = load();
+            long now = System.currentTimeMillis();
+            if (isValid(m, now)) {
+                return false;
             }
-            return false;
+            refresh(m, supplier == null ? this.supplier : supplier, now);
+            return true;
         }
     }
 
     public boolean setValueIfInvalid(T value) {
         long now = System.currentTimeMillis();
-        synchronized (this) {
-            if (!isValid()) { // no valid value currently
-                model.lastValidValue(value);
-                model.lastEvalTimestamp(now);
-                model.failedAttempts(0);
-                model.value(value);
-                model.error(null);
-                model.errorState(false);
-                factory.save(model);
-                return true;
+        boolean[] set = new boolean[1];
+        mutate(m -> {
+            set[0] = false;
+            if (!isValid(m, now)) {
+                m.lastValidValue(value);
+                m.lastEvalTimestamp(now);
+                m.failedAttempts(0);
+                m.value(value);
+                m.error(null);
+                m.errorState(false);
+                m.invalidated(false);
+                set[0] = true;
             }
-            return false;
-        }
-    }
-
-    private static void throwAsRuntime(Object ex) {
-        if (ex instanceof Throwable) {
-            throw NException.ofUncheckedException((Throwable) ex);
-        }
-        throw new NIllegalStateException(NMsg.ofC("unexpected exception : %s", ex));
+        });
+        return set[0];
     }
 
     @Override
     public NElement describe() {
+        NCachedValueModel m = model;
         NTupleElementBuilder b = NElement.ofTupleBuilder("CachedValue")
+                .add("id", id)
                 .add("supplier", NDescribables.describeResolveOrSimplify(supplier));
-
-        if (model.expiry() != null) {
-            b.add("expiry", NDescribables.describeResolveOrSimplify(model.expiry().toMillis()));
+        if (m.expiry() != null) {
+            b.add("expiry", NDescribables.describeResolveOrSimplify(m.expiry().toMillis()));
         }
-        if (model.retryPeriod() != null) {
-            b.add("retryPeriod", NDescribables.describeResolveOrSimplify(model.retryPeriod().toMillis()));
+        if (m.retryPeriod() != null) {
+            b.add("retryPeriod", NDescribables.describeResolveOrSimplify(m.retryPeriod().toMillis()));
         }
-        b.add("maxRetries", NDescribables.describeResolveOrSimplify(model.maxRetries()));
-        Boolean ev = model.errorState();
+        b.add("maxRetries", NDescribables.describeResolveOrSimplify(m.maxRetries()));
+        Boolean ev = m.errorState();
         b.add("evaluated", ev != null);
         if (ev != null) {
             b.add("success", !ev);
             if (!ev) {
-                b.add("value", NDescribables.describeResolveOrSimplify(model.value()));
+                b.add("value", NDescribables.describeResolveOrSimplify(m.value()));
             } else {
-                b.add("error", NDescribables.describeResolveOrSimplify(model.error()));
+                b.add("error", NDescribables.describeResolveOrSimplify(m.error()));
             }
         }
-        return b
-                .build();
+        return b.build();
     }
 }

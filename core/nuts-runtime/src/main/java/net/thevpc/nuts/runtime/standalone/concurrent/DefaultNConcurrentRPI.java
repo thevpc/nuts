@@ -133,6 +133,27 @@ public class DefaultNConcurrentRPI implements NConcurrentRPI {
 
 
     @Override
+    public NAttemptGuardFactory getAttemptGuardFactory() {
+        NAttemptGuardFactory f = NWorkspaceExt.of().getModel().attemptGuardFactory;
+        return f == null ? getDefaultAttemptGuardFactory() : f;
+    }
+
+    @Override
+    public NAttemptGuardFactory getDefaultAttemptGuardFactory() {
+        return getMemoryAttemptGuardFactory();
+    }
+
+    @Override
+    public NAttemptGuardFactory getMemoryAttemptGuardFactory() {
+        return NWorkspaceExt.of().getModel().memoryAttemptGuardFactory;
+    }
+
+    @Override
+    public void setAttemptGuardFactory(NAttemptGuardFactory factory) {
+        NWorkspaceExt.of().getModel().attemptGuardFactory = factory;
+    }
+
+    @Override
     public NSagaCallableFactory getSagaFactory() {
         return NWorkspaceExt.of().getModel().sagaFactory == null ? getDefaultSagaFactory() : NWorkspaceExt.of().getModel().sagaFactory;
     }

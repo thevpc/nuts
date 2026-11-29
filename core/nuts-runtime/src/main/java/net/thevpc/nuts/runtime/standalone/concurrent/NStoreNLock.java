@@ -149,16 +149,23 @@ public class NStoreNLock implements NLock {
 
     @Override
     public boolean tryLock() {
-        if (isHeldByCurrentThread()) {
-            holdCount.incrementAndGet();
-            return true;
+        synchronized (this) {
+            if (isHeldByCurrentThread()) {
+                holdCount.incrementAndGet();
+                return true;
+            }
+            // another thread of this JVM holds this instance: the store would accept the
+            // request (same ownerId = lease renewal), so exclusion must be enforced here
+            if (ownerThread != null) {
+                return false;
+            }
+            if (store.tryAcquire(lockId, ownerId, leaseDuration)) {
+                ownerThread = Thread.currentThread();
+                holdCount.set(1);
+                return true;
+            }
+            return false;
         }
-        if (store.tryAcquire(lockId, ownerId, leaseDuration)) {
-            ownerThread = Thread.currentThread();
-            holdCount.set(1);
-            return true;
-        }
-        return false;
     }
 
     @Override
@@ -198,10 +205,13 @@ public class NStoreNLock implements NLock {
         if (!isHeldByCurrentThread()) {
             throw new NLockReleaseException(NMsg.ofP("Lock is not held by current thread"), lockId, this);
         }
-        int count = holdCount.decrementAndGet();
-        if (count == 0) {
-            ownerThread = null;
-            store.release(lockId, ownerId);
+        synchronized (this) {
+            int count = holdCount.decrementAndGet();
+            if (count == 0) {
+                // release in the store first, then let local threads in
+                store.release(lockId, ownerId);
+                ownerThread = null;
+            }
         }
     }
 

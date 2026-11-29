@@ -3,34 +3,30 @@ package net.thevpc.nuts.runtime.standalone.concurrent;
 import net.thevpc.nuts.concurrent.NCachedValueModel;
 import net.thevpc.nuts.concurrent.NCachedValueStore;
 
-import java.util.HashMap;
-import java.util.Map;
-
+/**
+ * In-memory reference store (node-local): copies in and out, atomic compare-and-save.
+ */
 public class NCachedValueStoreMemory implements NCachedValueStore {
-    private final Map<String, NCachedValueModel> values = new HashMap<>();
+    private final NCasMemoryMap<NCachedValueModel> values = new NCasMemoryMap<>(
+            NCachedValueModel::copy, NCachedValueModel::id, NCachedValueModel::version, (x, v) -> x.version(v));
 
     @Override
     public NCachedValueModel load(String id) {
-        NCachedValueModel c = values.get(id);
-        return c == null ? null : c.copy();
+        return values.load(id);
     }
 
     @Override
-    public void save(NCachedValueModel value) {
-        synchronized (values) {
-            if (value != null) {
-                values.put(value.id(), value.copy());
-            } else {
-                values.remove(value.id());
-            }
-        }
+    public void save(NCachedValueModel model) {
+        values.save(model);
     }
 
+    @Override
+    public boolean compareAndSave(NCachedValueModel next, long expectedVersion) {
+        return values.compareAndSave(next, expectedVersion);
+    }
 
     @Override
     public boolean delete(String id) {
-        synchronized (values) {
-            return values.remove(id) != null;
-        }
+        return values.delete(id);
     }
 }

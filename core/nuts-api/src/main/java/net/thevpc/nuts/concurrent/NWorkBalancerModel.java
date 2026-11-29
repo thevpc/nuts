@@ -1,5 +1,7 @@
 package net.thevpc.nuts.concurrent;
 
+import net.thevpc.nuts.util.NGetter;
+
 import net.thevpc.nuts.elem.NElement;
 import net.thevpc.nuts.text.NMsg;
 import net.thevpc.nuts.util.*;
@@ -34,6 +36,13 @@ public class NWorkBalancerModel implements Serializable, Cloneable, NCopiable {
      * Used for persistence and retrieval from a store.
      */
     private String id;
+
+    /**
+     * Optimistic-concurrency version maintained by the store (0 = never stored / legacy row).
+     *
+     * @since 1.2.0
+     */
+    private long version;
 
     /**
      * Arbitrary key/value options for this work balancer.
@@ -218,5 +227,24 @@ public class NWorkBalancerModel implements Serializable, Cloneable, NCopiable {
                 .add("options", options)
                 .add("workers", workers)
                 .build();
+    }
+
+    /**
+     * @param version optimistic-concurrency version (set by the store on load)
+     * @return this
+     * @since 1.2.0
+     */
+    public NWorkBalancerModel version(long version) {
+        this.version = version;
+        return this;
+    }
+
+    /**
+     * @return optimistic-concurrency version (0 = never stored / legacy row)
+     * @since 1.2.0
+     */
+    @NGetter
+    public long version() {
+        return version;
     }
 }

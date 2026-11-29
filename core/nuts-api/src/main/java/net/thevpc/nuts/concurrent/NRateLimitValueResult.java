@@ -1,6 +1,7 @@
 package net.thevpc.nuts.concurrent;
 
 import net.thevpc.nuts.text.NMsg;
+import net.thevpc.nuts.time.NDuration;
 
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -88,4 +89,17 @@ public interface NRateLimitValueResult {
      * @throws RuntimeException if the attempt was not successful
      */
     <T> T get();
+
+    /**
+     * When the attempt was rejected, how long the caller should wait before enough permits
+     * are expected to be available (the longest wait among the rules that rejected it), in
+     * the spirit of the HTTP {@code Retry-After} field.
+     *
+     * @return the wait duration, or {@code null} when the attempt succeeded or the wait is
+     * unknown (for instance when the rejection is due to store contention)
+     * @since 1.2.0
+     */
+    default NDuration retryAfter() {
+        return null;
+    }
 }

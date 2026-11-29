@@ -1,36 +1,32 @@
 package net.thevpc.nuts.runtime.standalone.concurrent;
 
-import net.thevpc.nuts.concurrent.NWorkBalancerStore;
 import net.thevpc.nuts.concurrent.NWorkBalancerModel;
+import net.thevpc.nuts.concurrent.NWorkBalancerStore;
 
-import java.util.HashMap;
-import java.util.Map;
-
+/**
+ * In-memory reference store (node-local): copies in and out, atomic compare-and-save.
+ */
 public class NWorkBalancerStoreMemory implements NWorkBalancerStore {
-    private final Map<String, NWorkBalancerModel> values = new HashMap<>();
+    private final NCasMemoryMap<NWorkBalancerModel> values = new NCasMemoryMap<>(
+            NWorkBalancerModel::copy, NWorkBalancerModel::id, NWorkBalancerModel::version, (x, v) -> x.version(v));
 
     @Override
     public NWorkBalancerModel load(String id) {
-        if (id == null) {
-            id = "";
-        }
-        NWorkBalancerModel v = values.get(id);
-        return v == null ? null : v.copy();
+        return values.load(id);
     }
 
     @Override
     public void save(NWorkBalancerModel model) {
-        synchronized (values) {
-            model = model.copy();
-            values.put(model.id(), model);
-        }
+        values.save(model);
+    }
+
+    @Override
+    public boolean compareAndSave(NWorkBalancerModel next, long expectedVersion) {
+        return values.compareAndSave(next, expectedVersion);
     }
 
     @Override
     public boolean delete(String id) {
-        synchronized (values) {
-            return values.remove(id) != null;
-        }
+        return values.delete(id);
     }
-
 }

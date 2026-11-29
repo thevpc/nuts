@@ -1,5 +1,7 @@
 package net.thevpc.nuts.concurrent;
 
+import net.thevpc.nuts.util.NGetter;
+
 import net.thevpc.nuts.text.NMsg;
 import net.thevpc.nuts.time.NDuration;
 import net.thevpc.nuts.util.*;
@@ -20,6 +22,28 @@ public class NRetryCallModel implements Cloneable, NCopiable {
      * Unique identifier for this retry call.
      */
     private String id;
+
+    /**
+     * Optimistic-concurrency version maintained by the store (0 = never stored / legacy row).
+     *
+     * @since 1.2.0
+     */
+    private long version;
+
+    /**
+     * Execution lease: id of the node/instance currently executing (computing, running,
+     * refreshing) this entry, or null. Written through compare-and-save so that exactly one
+     * node executes; another node may take over once {@link #leaseUntil()} has passed.
+     *
+     * @since 1.2.0
+     */
+    private String owner;
+    /**
+     * Execution lease deadline (epoch millis), 0 when none.
+     *
+     * @since 1.2.0
+     */
+    private long leaseUntil;
     /**
      * Last throwable encountered during a failed attempt, if any.
      */
@@ -369,4 +393,61 @@ public class NRetryCallModel implements Cloneable, NCopiable {
                 .build();
     }
 
+
+    /**
+     * @param version optimistic-concurrency version (set by the store on load)
+     * @return this
+     * @since 1.2.0
+     */
+    public NRetryCallModel version(long version) {
+        this.version = version;
+        return this;
+    }
+
+    /**
+     * @return optimistic-concurrency version (0 = never stored / legacy row)
+     * @since 1.2.0
+     */
+    @NGetter
+    public long version() {
+        return version;
+    }
+
+    /**
+     * @param owner execution lease owner, null when none
+     * @return this
+     * @since 1.2.0
+     */
+    public NRetryCallModel owner(String owner) {
+        this.owner = owner;
+        return this;
+    }
+
+    /**
+     * @return execution lease owner, null when none
+     * @since 1.2.0
+     */
+    @NGetter
+    public String owner() {
+        return owner;
+    }
+
+    /**
+     * @param leaseUntil execution lease deadline (epoch millis), 0 when none
+     * @return this
+     * @since 1.2.0
+     */
+    public NRetryCallModel leaseUntil(long leaseUntil) {
+        this.leaseUntil = leaseUntil;
+        return this;
+    }
+
+    /**
+     * @return execution lease deadline (epoch millis), 0 when none
+     * @since 1.2.0
+     */
+    @NGetter
+    public long leaseUntil() {
+        return leaseUntil;
+    }
 }

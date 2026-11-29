@@ -2,35 +2,31 @@ package net.thevpc.nuts.runtime.standalone.concurrent;
 
 import net.thevpc.nuts.concurrent.NCircuitBreakerCallModel;
 import net.thevpc.nuts.concurrent.NCircuitBreakerCallStore;
-import net.thevpc.nuts.util.NAssert;
 
-import java.util.HashMap;
-import java.util.Map;
-
+/**
+ * In-memory reference store (node-local): copies in and out, atomic compare-and-save.
+ */
 public class NCircuitBreakerCallStoreMemory implements NCircuitBreakerCallStore {
-    private final Map<String, NCircuitBreakerCallModel> values = new HashMap<>();
+    private final NCasMemoryMap<NCircuitBreakerCallModel> values = new NCasMemoryMap<>(
+            NCircuitBreakerCallModel::copy, NCircuitBreakerCallModel::id, NCircuitBreakerCallModel::version, (x, v) -> x.version(v));
+
     @Override
     public NCircuitBreakerCallModel load(String id) {
-        NCircuitBreakerCallModel d;
-        synchronized (values) {
-            d = values.get(id);
-        }
-        return d==null?null:d.copy();
+        return values.load(id);
     }
 
     @Override
-    public void save(NCircuitBreakerCallModel value) {
-        NAssert.requireNamedNonNull(value, "value");
-        synchronized (values) {
-            this.values.put(value.id(), value.copy());
-        }
+    public void save(NCircuitBreakerCallModel model) {
+        values.save(model);
+    }
+
+    @Override
+    public boolean compareAndSave(NCircuitBreakerCallModel next, long expectedVersion) {
+        return values.compareAndSave(next, expectedVersion);
     }
 
     @Override
     public boolean delete(String id) {
-        synchronized (values) {
-            return values.remove(id) != null;
-        }
+        return values.delete(id);
     }
-
 }

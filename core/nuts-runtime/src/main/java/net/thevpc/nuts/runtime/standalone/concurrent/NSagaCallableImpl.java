@@ -26,11 +26,122 @@ public class NSagaCallableImpl<T> implements NSagaCallable<T> {
         }
     };
 
+    private final String me = NExecutionLease.newOwnerId();
+    /**
+     * true while this instance holds the execution lease (inside call())
+     */
+    private boolean owning;
+
     public NSagaCallableImpl(NSagaModel model, NSagaStore store) {
         this.model = model;
         this.store = store;
         _prepareModel();
-        _store(model);
+        _init();
+    }
+
+    /**
+     * creates the stored state if absent; never overwrites another node's state
+     */
+    private void _init() {
+        if (store == null || model.version() > 0) {
+            return;
+        }
+        if (_cas(model)) {
+            return;
+        }
+        NSagaModel stored = _load();
+        if (stored != null) {
+            _adopt(stored);
+        }
+    }
+
+    private <V> V _inContainer(NCallable<V> c) {
+        if (NBeanContainer.scopedStack() != null) {
+            return NBeanContainer.scopedStack().callWith(NBeanContainer.current(), c);
+        }
+        return c.call();
+    }
+
+    private NSagaModel _load() {
+        return _inContainer(() -> store.load(model.id()));
+    }
+
+    private boolean _cas(NSagaModel m) {
+        if (_inContainer(() -> store.compareAndSave(m, m.version()))) {
+            m.version(m.version() + 1);
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * takes the stored progress (context, node statuses, version, lease) over this definition
+     */
+    private void _adopt(NSagaModel stored) {
+        if (stored.context() != null) {
+            model.context(stored.context().clone());
+            _prepareModel();
+        }
+        Map<String, NSagaNodeModel> byId = new HashMap<>();
+        _collectNodes(stored.node(), byId);
+        _applyStatuses(model.node(), byId);
+        model.version(stored.version()).owner(stored.owner()).leaseUntil(stored.leaseUntil());
+    }
+
+    private static void _collectNodes(NSagaNodeModel node, Map<String, NSagaNodeModel> map) {
+        if (node == null) return;
+        if (node.id() != null) map.put(node.id(), node);
+        if (node.children() != null) for (NSagaNodeModel c : node.children()) _collectNodes(c, map);
+        if (node.elseIfBranches() != null) for (NSagaNodeModel c : node.elseIfBranches()) _collectNodes(c, map);
+        if (node.otherwiseBranch() != null) for (NSagaNodeModel c : node.otherwiseBranch()) _collectNodes(c, map);
+    }
+
+    private static void _applyStatuses(NSagaNodeModel node, Map<String, NSagaNodeModel> map) {
+        if (node == null) return;
+        NSagaNodeModel existing = map.get(node.id());
+        if (existing != null && existing.status() != null) node.status(existing.status());
+        if (node.children() != null) for (NSagaNodeModel c : node.children()) _applyStatuses(c, map);
+        if (node.elseIfBranches() != null) for (NSagaNodeModel c : node.elseIfBranches()) _applyStatuses(c, map);
+        if (node.otherwiseBranch() != null) for (NSagaNodeModel c : node.otherwiseBranch()) _applyStatuses(c, map);
+    }
+
+    /**
+     * claims the execution lease (atomic across nodes) after adopting the stored progress
+     */
+    private void _claim() {
+        if (store == null) {
+            return;
+        }
+        for (int attempt = 0; ; attempt++) {
+            NSagaModel stored = _load();
+            if (stored != null) {
+                _adopt(stored);
+            } else {
+                model.version(0);
+            }
+            long now = System.currentTimeMillis();
+            if (NExecutionLease.heldByOther(model.owner(), model.leaseUntil(), me, now)) {
+                throw new NIllegalStateException(NMsg.ofC("saga %s is already running on another node", model.id()));
+            }
+            model.owner(me).leaseUntil(now + NExecutionLease.DEFAULT_LEASE_MS);
+            if (_cas(model)) {
+                owning = true;
+                return;
+            }
+            if (attempt + 1 >= NConcurrentCas.DEFAULT_ATTEMPTS) {
+                throw new NIllegalStateException(NMsg.ofC("saga %s: could not claim the execution (concurrent updates)", model.id()));
+            }
+            NConcurrentCas.backoff(attempt);
+        }
+    }
+
+    private void _release() {
+        if (store == null || !owning) {
+            return;
+        }
+        owning = false;
+        model.owner(null).leaseUntil(0);
+        _cas(model);
     }
 
     private void _prepareModel() {
@@ -244,11 +355,16 @@ public class NSagaCallableImpl<T> implements NSagaCallable<T> {
     }
 
     @Override
-    public T call() {
-        while (true) {
-            if (!runStep()) {
-                break;
+    public synchronized T call() {
+        _claim();
+        try {
+            while (true) {
+                if (!runStep()) {
+                    break;
+                }
             }
+        } finally {
+            _release();
         }
         if (model.context().firstFailStepError() != null) {
             throw NException.ofUncheckedException(model.context().firstFailStepError());
@@ -268,19 +384,18 @@ public class NSagaCallableImpl<T> implements NSagaCallable<T> {
         }
     }
 
+    /**
+     * owner-checked write (compare-and-save on the version this instance holds)
+     */
     private void _store(NSagaModel model) {
         if (store != null) {
-            NRunnable cc = () -> {
-                store.save(model);
-            };
-            try {
-                if (NBeanContainer.scopedStack() != null) {
-                    NBeanContainer.scopedStack().runWith(NBeanContainer.current(), cc);
-                } else {
-                    cc.run();
-                }
-            } catch (Throwable e) {
-                cc.run();
+            if (owning) {
+                model.leaseUntil(System.currentTimeMillis() + NExecutionLease.DEFAULT_LEASE_MS);
+            }
+            if (!_cas(model)) {
+                throw new NIllegalStateException(NMsg.ofC(owning
+                        ? "saga %s: lost ownership (lease expired and taken over by another node)"
+                        : "saga %s was modified concurrently by another node", model.id()));
             }
         }
     }

@@ -4,6 +4,7 @@ import net.thevpc.nuts.concurrent.NRateLimitExceededException;
 import net.thevpc.nuts.concurrent.NRateLimitValueResult;
 import net.thevpc.nuts.concurrent.NCallable;
 import net.thevpc.nuts.text.NMsg;
+import net.thevpc.nuts.time.NDuration;
 
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -14,10 +15,22 @@ class NRateLimitValueResultImpl implements NRateLimitValueResult {
     private NMsg errorMessage;
     private Object result;
 
+    private NDuration retryAfter;
+
     public NRateLimitValueResultImpl(boolean success, Object result,NMsg errorMessage) {
         this.success = success;
         this.errorMessage = errorMessage;
         this.result = result;
+    }
+
+    public NRateLimitValueResultImpl(boolean success, Object result, NMsg errorMessage, NDuration retryAfter) {
+        this(success, result, errorMessage);
+        this.retryAfter = success ? null : retryAfter;
+    }
+
+    @Override
+    public NDuration retryAfter() {
+        return retryAfter;
     }
 
     @Override

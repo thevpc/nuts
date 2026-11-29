@@ -1,5 +1,7 @@
 package net.thevpc.nuts.concurrent;
 
+import net.thevpc.nuts.util.NGetter;
+
 import net.thevpc.nuts.text.NMsg;
 import net.thevpc.nuts.time.NDuration;
 import net.thevpc.nuts.util.*;
@@ -18,6 +20,13 @@ public class NBulkheadCallModel implements Cloneable, NCopiable {
      * Identifier of the bulkhead call.
      */
     private String id;
+
+    /**
+     * Optimistic-concurrency version maintained by the store (0 = never stored / legacy row).
+     *
+     * @since 1.2.0
+     */
+    private long version;
 
     /**
      * Maximum number of concurrent executions allowed within this bulkhead.
@@ -182,5 +191,24 @@ public class NBulkheadCallModel implements Cloneable, NCopiable {
                 .add("permitExpiry", permitExpiry)
                 .add("caller", caller)
                 .build();
+    }
+
+    /**
+     * @param version optimistic-concurrency version (set by the store on load)
+     * @return this
+     * @since 1.2.0
+     */
+    public NBulkheadCallModel version(long version) {
+        this.version = version;
+        return this;
+    }
+
+    /**
+     * @return optimistic-concurrency version (0 = never stored / legacy row)
+     * @since 1.2.0
+     */
+    @NGetter
+    public long version() {
+        return version;
     }
 }

@@ -29,13 +29,17 @@ public class NOnceValueFactoryImpl implements NOnceValueFactory {
 
     @Override
     public <T> NOnceValue<T> of(Supplier<T> supplier) {
-        return of(UUID.randomUUID().toString(), supplier);
+        return of(null, supplier);
     }
 
     @Override
     public <T> NOnceValue<T> of(String id, Supplier<T> supplier) {
-        String nid = NBlankable.isBlank(id) ? UUID.randomUUID().toString() : id;
-        return new NOnceValueImpl<>(nid, NAssert.requireNamedNonNull(supplier, "supplier"), store);
+        // a blank id gives an anonymous, node-local value (never shared: no store access);
+        // an explicit id gives a store-backed, cluster-safe value
+        if (NBlankable.isBlank(id)) {
+            return new NOnceValueLocalImpl<>(UUID.randomUUID().toString(), NAssert.requireNamedNonNull(supplier, "supplier"), store);
+        }
+        return new NOnceValueImpl<>(id, NAssert.requireNamedNonNull(supplier, "supplier"), store);
     }
 
     public NOnceValueModel load(String id) {
