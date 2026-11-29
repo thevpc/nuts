@@ -48,6 +48,7 @@ public abstract class AbstractNExec extends NWorkspaceCmdBase<NExec> implements 
     protected NRunAs runAs = NRunAs.CURRENT_USER;
     protected Boolean dry = null;
     protected boolean failFast;
+    protected boolean detach;
     protected Boolean bot;
     private NDuration sleepMillis = NDuration.ofSeconds(1);
     private int maxLines = -1;
@@ -90,6 +91,17 @@ public abstract class AbstractNExec extends NWorkspaceCmdBase<NExec> implements 
     @Override
     public NExec failFast(boolean failFast) {
         this.failFast = failFast;
+        return this;
+    }
+
+    @Override
+    public boolean isDetach() {
+        return detach;
+    }
+
+    @Override
+    public NExec detach(boolean detach) {
+        this.detach = detach;
         return this;
     }
 
@@ -490,6 +502,7 @@ public abstract class AbstractNExec extends NWorkspaceCmdBase<NExec> implements 
         this.out(other.out());
         this.err(other.err());
         this.failFast(other.isFailFast());
+        this.detach(other.isDetach());
         this.executionType(other.executionType());
         this.runAs(other.runAs());
         this.connectionString(other.connectionString());
@@ -591,6 +604,9 @@ public abstract class AbstractNExec extends NWorkspaceCmdBase<NExec> implements 
                     executionType(NExecutionType.SPAWN);
                 }
                 return true;
+            }
+            case "--detach": {
+                return cmdLine.matcher().whenAny().asFlag((v) -> detach(v.booleanValue())).anyMatch();
             }
             case "--embedded":
             case "-b": {

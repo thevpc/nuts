@@ -57,7 +57,11 @@ public class ProcessExecutorComponent implements NExecutorComponent {
 
     @Override
     public int exec(NExecutionContext executionContext) {
-        return execHelper(executionContext).exec();
+        IProcessExecHelper h = execHelper(executionContext);
+        if (h instanceof ProcessExecHelper) {
+            ((ProcessExecHelper) h).detach(executionContext.isDetach());
+        }
+        return h.exec();
     }
 
     public IProcessExecHelper execHelper(NExecutionContext executionContext) {

@@ -888,6 +888,7 @@ public class DefaultNExec extends AbstractNExec {
                     .env(env)
                     .directory(dir)
                     .failFast(failFast)
+                    .detach(isDetach())
                     .temporary(temporary)
                     .executionType(executionType)
                     .runAs(runAs)

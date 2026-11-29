@@ -223,6 +223,33 @@ public class ProcessExecHelper extends AbstractSyncIProcessExecHelper {
                 dry,xargs);
     }
 
+    private boolean detach;
+
+    /**
+     * Start the process and return at once instead of waiting for it (see {@code NExec.detach}).
+     *
+     * @param detach true to leave the process running
+     * @return this
+     */
+    public ProcessExecHelper detach(boolean detach) {
+        this.detach = detach;
+        return this;
+    }
+
+    /**
+     * a detached process outlives this one, so it can only use the real terminal/files of this process: a stream
+     * that this process would have to serve (grab, pipe, redirected through the session) dies with it
+     */
+    private void requireDetachable() {
+        boolean ok = in != null && in.type() == NRedirectType.INHERIT
+                && out != null && out.type() == NRedirectType.INHERIT
+                && err != null && err.type() == NRedirectType.INHERIT;
+        if (!ok) {
+            throw new NExecutionException(NMsg.ofP("detach cannot be combined with redirected, grabbed or piped input/output/error: "
+                    + "the started process would lose them when this process exits"), NExecutionException.ERROR_1);
+        }
+    }
+
     public int exec() {
         if (showCommand || CoreNUtils.isShowCommand()) {
             if(!xargs.isEmpty()) {
@@ -255,7 +282,14 @@ public class ProcessExecHelper extends AbstractSyncIProcessExecHelper {
                 if (trace != null) {
                     trace.flush();//.run(NutsTerminalCommand.MOVE_LINE_START);
                 }
+                if (detach) {
+                    requireDetachable();
+                }
                 ProcessBuilder2 p = pb.start();
+                if (detach) {
+                    // all three streams are inherited, so nothing here has to stay alive for the process
+                    return NExecutionException.SUCCESS;
+                }
                 return waitResult(p);
             } catch (IOException ex) {
                 throw new NIOException(ex);
@@ -292,7 +326,7 @@ public class ProcessExecHelper extends AbstractSyncIProcessExecHelper {
         } finally {
             if (err != null) {
                 if (definition != null) {
-                    NWorkspaceExt.of().getModel().recomm.getRecommendations(new RequestQueryInfo(definition.id().toString(), err), NRecommendationPhase.EXEC, false);
+                    NWorkspaceExt.of().getModel().recomm.trackRecommendationsAsync(new RequestQueryInfo(definition.id().toString(), err), NRecommendationPhase.EXEC, false);
                 }
             }
         }

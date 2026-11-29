@@ -110,6 +110,8 @@ public interface NExecutionContextBuilder {
      */
     boolean isFailFast();
 
+    boolean isDetach();
+
     /**
      * when true, the package is temporary and is not registered withing the
      * workspace
@@ -154,6 +156,8 @@ public interface NExecutionContextBuilder {
     NExecutionContextBuilder commandName(String commandName);
 
     NExecutionContextBuilder failFast(boolean failFast);
+
+    NExecutionContextBuilder detach(boolean detach);
 
     NExecutionContextBuilder temporary(boolean temporary);
 

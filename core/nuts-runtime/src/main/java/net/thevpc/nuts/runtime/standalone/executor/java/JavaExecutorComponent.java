@@ -62,6 +62,7 @@ import net.thevpc.nuts.spi.NExecutorComponent;
 import net.thevpc.nuts.log.NLogConfig;
 import net.thevpc.nuts.util.*;
 
+import net.thevpc.nuts.command.NExecutionType;
 import java.io.File;
 import java.lang.reflect.InvocationTargetException;
 import java.net.MalformedURLException;
@@ -203,7 +204,20 @@ public class JavaExecutorComponent implements NExecutorComponent {
                         NPath.ofUserDirectory()
                         : executionContext.directory()
         );
-        switch (executionContext.executionType()) {
+        NExecutionType effectiveType = executionContext.executionType();
+        boolean autoDetach = false;
+        if (executionContext.isDetach() && effectiveType == NExecutionType.EMBEDDED) {
+            throw new NExecutionException(NMsg.ofP("detach needs a separate process: it cannot be combined with embedded execution"), NExecutionException.ERROR_1);
+        }
+        if (effectiveType == NExecutionType.SPAWN && !executionContext.isDetach()) {
+            EmbeddedExecPolicy.Mode mode = EmbeddedExecPolicy.consumeAndDecide(executionContext, joptions);
+            if (mode == EmbeddedExecPolicy.Mode.EMBEDDED) {
+                effectiveType = NExecutionType.EMBEDDED;
+            } else if (mode == EmbeddedExecPolicy.Mode.DETACH) {
+                autoDetach = true;
+            }
+        }
+        switch (effectiveType) {
             case EMBEDDED: {
                 return new EmbeddedProcessExecHelper(def, joptions, session.out(), executionContext);
             }
@@ -378,7 +392,7 @@ public class JavaExecutorComponent implements NExecutorComponent {
                 args.addAll(joptions.getAppArgs());
 
 
-                return new JavaProcessExecHelper(xargs, joptions, executionContext, def, args, osEnv);
+                return new JavaProcessExecHelper(xargs, joptions, executionContext, def, args, osEnv).autoDetach(autoDetach);
 
             }
 
@@ -468,7 +482,7 @@ public class JavaExecutorComponent implements NExecutorComponent {
             }
             if (th != null) {
                 if (!(th instanceof NExecutionException)) {
-                    NWorkspaceExt.of().getModel().recomm.getRecommendations(new RequestQueryInfo(def.id().toString(), th), NRecommendationPhase.EXEC, false);
+                    NWorkspaceExt.of().getModel().recomm.trackRecommendationsAsync(new RequestQueryInfo(def.id().toString(), th), NRecommendationPhase.EXEC, false);
                     // keep the exit code carried by the application's exception, if any
                     throw new NExecutionException(
                             NMsg.ofC("error executing %s : %s", def.id(), th)
@@ -477,7 +491,7 @@ public class JavaExecutorComponent implements NExecutorComponent {
                 NExecutionException nex = (NExecutionException) th;
                 if (nex.exitCode() != NExecutionException.SUCCESS) {
                     if (def != null) {
-                        NWorkspaceExt.of().getModel().recomm.getRecommendations(new RequestQueryInfo(def.id().toString(), nex), NRecommendationPhase.EXEC, false);
+                        NWorkspaceExt.of().getModel().recomm.trackRecommendationsAsync(new RequestQueryInfo(def.id().toString(), nex), NRecommendationPhase.EXEC, false);
                     }
                     // was rewrapped with the default code (255), losing the application's exit code
                     throw new NExecutionException(NMsg.ofC("error executing %s : %s", def == null ? null : def.id(), th), th, nex.exitCode());

@@ -26,6 +26,7 @@ class JavaProcessExecHelper extends AbstractSyncIProcessExecHelper {
     private final NDefinition def;
     private final List<String> args;
     private final HashMap<String, String> osEnv;
+    private boolean autoDetach;
 
     public JavaProcessExecHelper(List<NText> xargs, JavaExecutorOptions joptions, NExecutionContext executionContext, NDefinition def, List<String> args, HashMap<String, String> osEnv) {
         super();
@@ -35,6 +36,11 @@ class JavaProcessExecHelper extends AbstractSyncIProcessExecHelper {
         this.def = def;
         this.args = args;
         this.osEnv = osEnv;
+    }
+
+    JavaProcessExecHelper autoDetach(boolean autoDetach) {
+        this.autoDetach = autoDetach;
+        return this;
     }
 
     @Override
@@ -59,7 +65,7 @@ class JavaProcessExecHelper extends AbstractSyncIProcessExecHelper {
                     executionContext.isDry(),xargs
             ).exec();
         }
-        return preExec().exec();
+        return preExec().detach(executionContext.isDetach() || autoDetach).exec();
     }
 
     private ProcessExecHelper preExec() {
@@ -72,7 +78,9 @@ class JavaProcessExecHelper extends AbstractSyncIProcessExecHelper {
             }
         }
         String directory = NBlankable.isBlank(joptions.getDir()) ? null : joptions.getDir().toAbsolute().toString();
-        NWorkspaceExt.of().getModel().recomm.getRecommendations(new RequestQueryInfo(def.id().toString(), ""), NRecommendationPhase.EXEC, false);
+        // the recommendation request is kept, but never blocks the launch on a network round trip; the answer
+        // (the future) is available to a feature that wants to show it
+        NWorkspaceExt.of().getModel().recomm.requestRecommendationsAsync(new RequestQueryInfo(def.id().toString(), ""), NRecommendationPhase.EXEC, false);
         return ProcessExecHelper.ofDefinition(def,
                 args.toArray(new String[0]), osEnv, directory,
                 joptions.isShowCommand(),

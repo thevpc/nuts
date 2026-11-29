@@ -54,6 +54,7 @@ public class DefaultNExecutionContextBuilder implements NExecutionContextBuilder
     private NPath cwd;
     private String commandName;
     private boolean failFast;
+    private boolean detach;
     private boolean temporary;
     private NDuration sleepDuration = NDuration.ofSeconds(1);
     private NExecutionType executionType;
@@ -115,6 +116,7 @@ public class DefaultNExecutionContextBuilder implements NExecutionContextBuilder
         this.cwd = other.directory();
         this.env = other.env();
         this.failFast = other.isFailFast();
+        this.detach = other.isDetach();
         this.temporary = other.isTemporary();
         this.executionType = other.executionType();
         this.executorDescriptor = other.executorDescriptor();
@@ -199,6 +201,17 @@ public class DefaultNExecutionContextBuilder implements NExecutionContextBuilder
 
     public boolean isFailFast() {
         return failFast;
+    }
+
+    @Override
+    public boolean isDetach() {
+        return detach;
+    }
+
+    @Override
+    public NExecutionContextBuilder detach(boolean detach) {
+        this.detach = detach;
+        return this;
     }
 
     @Override
@@ -341,7 +354,7 @@ public class DefaultNExecutionContextBuilder implements NExecutionContextBuilder
                 definition, arguments, executorOptions, workspaceOptions, env, cwd,
                 failFast, temporary, executionType,
                 commandName, sleepDuration, in, out, err,dry,bot,runner,runAs, session
-        );
+        ).detach(detach);
     }
 
     public NExecutionContextBuilder copyFrom(NExecutionContext other) {
@@ -355,6 +368,7 @@ public class DefaultNExecutionContextBuilder implements NExecutionContextBuilder
         this.cwd = other.directory();
         this.env = other.env();
         this.failFast = other.isFailFast();
+        this.detach = other.isDetach();
         this.temporary = other.isTemporary();
         this.executionType = other.executionType();
         this.executorDescriptor = other.executorDescriptor();

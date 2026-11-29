@@ -128,6 +128,16 @@ public interface NExecutionContext extends NSessionProvider {
     boolean isFailFast();
 
     /**
+     * Returns {@code true} if the process must be started and left running (see {@link NExec#detach(boolean)}).
+     *
+     * @since 1.2.0
+     */
+    @NGetter
+    default boolean isDetach() {
+        return false;
+    }
+
+    /**
      * Returns {@code true} if the execution is temporary and should not be
      * registered with the workspace.
      */

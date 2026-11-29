@@ -56,6 +56,7 @@ public class DefaultNExecutionContext implements NExecutionContext {
     private final NPath cwd;
     private final String commandName;
     private final boolean failFast;
+    private boolean detach;
     private final boolean temporary;
     private final NDuration sleepDuration;
     private final NExecutionType executionType;
@@ -117,6 +118,7 @@ public class DefaultNExecutionContext implements NExecutionContext {
         this.cwd = other.directory();
         this.env = other.env();
         this.failFast = other.isFailFast();
+        this.detach = other.isDetach();
         this.temporary = other.isTemporary();
         this.executionType = other.executionType();
         this.executorDescriptor = other.executorDescriptor();
@@ -228,6 +230,16 @@ public class DefaultNExecutionContext implements NExecutionContext {
 
     public boolean isFailFast() {
         return failFast;
+    }
+
+    @Override
+    public boolean isDetach() {
+        return detach;
+    }
+
+    public DefaultNExecutionContext detach(boolean detach) {
+        this.detach = detach;
+        return this;
     }
 
     @Override

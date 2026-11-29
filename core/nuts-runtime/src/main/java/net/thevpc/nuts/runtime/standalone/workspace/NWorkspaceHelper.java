@@ -107,7 +107,24 @@ public class NWorkspaceHelper {
             } else {
                 execCmd.command(info2.applicationArguments().get());
             }
-            execCmd.run();
+            // the command line entry point only: let the java executor run a compatible Nuts application inside
+            // this JVM unless the user chose spawn/embedded explicitly (see EmbeddedExecPolicy)
+            net.thevpc.nuts.util.NLiteral detachOpt = ((NWorkspaceExt) workspace).getModel().bootModel.getCustomBootOptions().get("---detach");
+            // a bare ---detach is a flag (no value): on; ---detach=false is off
+            if (detachOpt != null && (net.thevpc.nuts.util.NBlankable.isBlank(detachOpt.asString().orNull()) || detachOpt.asBoolean().orElse(true))) {
+                execCmd.detach(true);
+            }
+            boolean auto = info2.executionType().isEmpty();
+            if (auto) {
+                workspace.setProperty("nuts.exec.auto-embedded.armed", Boolean.TRUE);
+            }
+            try {
+                execCmd.run();
+            } finally {
+                if (auto) {
+                    workspace.setProperty("nuts.exec.auto-embedded.armed", null);
+                }
+            }
         });
     }
 

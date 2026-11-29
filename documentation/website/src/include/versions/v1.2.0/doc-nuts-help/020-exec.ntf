@@ -20,7 +20,23 @@ execute a command
 
     ```sh --external | --spawn or -x```
         when invoking a nuts artifact, it will always be executed in a newly created
-        process (this is the default)
+        process. From the command line, when neither --embedded nor --spawn is given, a nuts
+        application built against the same nuts API version, with no executor option or JVM
+        argument and a java version the running JVM satisfies, is run embedded (one process, no second
+        JVM and no second nuts boot: about twice as fast to start); anything else is spawned.
+        Disable with ```sh ---auto-embedded=false``` or ```sh -Dnuts.exec.auto-embedded=false```.
+
+    ```sh --detach```
+        start the command as a separate process and return immediately (exit code 0) without waiting for
+        it: it keeps running after nuts exits. It needs the real input/output/error of nuts (it cannot be
+        combined with --grab* or a redirection) and a separate process (not --embedded).
+        Note what is given up: the exit code of the application, the sequencing of a shell
+        (```sh nuts exec --detach app; next``` runs 'next' at once) and, on a terminal, the keyboard
+        (the shell takes the terminal back when nuts exits). It suits graphical applications, servers
+        and daemons. ```sh ---detach``` on the nuts command line is the same switch. A javaw launch, or
+        an application whose descriptor declares the property nuts.exec.detach=true, is detached
+        automatically from the command line when all streams are inherited; ```sh ---detach=false```
+        turns that off. The api equivalent is NExec.detach(boolean).
 
     ```sh --system```
         the command is considered as a native command (not a nuts) and will be passed

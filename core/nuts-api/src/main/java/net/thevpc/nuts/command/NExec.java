@@ -162,6 +162,38 @@ public interface NExec extends NWorkspaceCmd, NConnectionStringAware {
     NExec failFast(boolean failFast);
 
     /**
+     * @return true if the command is started and left running: this call returns as soon as the process is
+     * started, without waiting for it
+     * @since 1.2.0
+     */
+    @NGetter
+    default boolean isDetach() {
+        return false;
+    }
+
+    /**
+     * Starts the command as a separate process and returns immediately, with exit code 0, without waiting for
+     * it: the process keeps running after this one exits. It needs the real input/output/error of this process
+     * (no grabbed, redirected or piped stream, which could not be served once this process is gone) and a
+     * separate process (not {@code EMBEDDED}); otherwise running the command fails with an explanatory error.
+     * Be aware of what a caller gives up: the exit code of the application, the sequencing of a shell
+     * ({@code nuts --detach app; next} runs {@code next} at once) and, on a terminal, the keyboard (the shell takes
+     * the terminal back when this process exits), so it suits graphical applications, servers and daemons.
+     *
+     * @param detach true to start and leave running
+     * @return {@code this} instance
+     * @since 1.2.0
+     */
+    @NSetter
+    default NExec detach(boolean detach) {
+        if (detach) {
+            throw new net.thevpc.nuts.util.NUnsupportedOperationException(
+                    net.thevpc.nuts.text.NMsg.ofC("%s does not support detach", getClass().getSimpleName()));
+        }
+        return this;
+    }
+
+    /**
      * Enables or disables "bot mode" for this command.
      * When bot mode is enabled, all user-oriented printing, interactive prompts,
      * traces, and logging are suppressed to make the command output clean
