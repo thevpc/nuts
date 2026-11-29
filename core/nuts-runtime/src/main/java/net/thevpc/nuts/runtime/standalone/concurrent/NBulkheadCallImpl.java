@@ -24,52 +24,63 @@ public class NBulkheadCallImpl<T> implements NBulkheadCall<T> {
 
     public void reload() {
         synchronized (this) {
-            String oldId = model.id();
             NCallable<?> oldCaller = model.caller();
-
-
-            NBulkheadCallModel m = store.load(oldId);
-            if (m == null) {
-                NAssert.requireNamedNonNull(oldCaller, "caller");
-                m = new NBulkheadCallModel(oldId);
-                m.maxConcurrent(1);
+            NAssert.requireNamedNonNull(oldCaller, "caller");
+            NBulkheadCallModel m = store.load(model.id());
+            if (m != null && m.maxConcurrent() > 0) {
+                // nothing to write: a write here would bump the version under every holder
                 m.caller(oldCaller);
-                store.save(m);
-            } else {
-                if (oldCaller != null) {
-                    m.caller(oldCaller);
-                    if(m.maxConcurrent()<=0){
-                        m.maxConcurrent(1);
-                    }
-                    store.save(m);
-                }else{
-                    if(m.maxConcurrent()<=0){
-                        m.maxConcurrent(1);
-                        store.save(m);
-                    }
-                }
+                model = m;
+                return;
             }
-            model= m;
+            update(x -> {
+                if (x.maxConcurrent() <= 0) {
+                    x.maxConcurrent(1);
+                }
+            });
+        }
+    }
+
+    /**
+     * CAS loop applying {@code change} to the freshly stored row. Configuration writes must never
+     * overwrite the permits a store-backed backend keeps in the same row, hence no plain save.
+     */
+    private NBulkheadCallModel update(java.util.function.Consumer<NBulkheadCallModel> change) {
+        synchronized (this) {
+            NCallable<?> caller = model.caller();
+            String id = model.id();
+            for (int attempt = 0; attempt < 200; attempt++) {
+                NBulkheadCallModel m = store.load(id);
+                long expected = m == null ? 0 : m.version();
+                if (m == null) {
+                    m = new NBulkheadCallModel(id).maxConcurrent(1);
+                }
+                m.caller(caller);
+                change.accept(m);
+                if (store.compareAndSave(m, expected)) {
+                    m.version(expected + 1);
+                    model = m;
+                    return m;
+                }
+                NConcurrentCas.backoff(Math.min(attempt, 5));
+            }
+            throw new net.thevpc.nuts.util.NIllegalStateException(NMsg.ofC("bulkhead %s: could not store its configuration after 200 attempts (concurrent updates)", id));
         }
     }
 
     @Override
     public NBulkheadCall<T> maxConcurrent(int maxConcurrent) {
-        maxConcurrent=Math.max(1, maxConcurrent);
-        int old = model.maxConcurrent();
-        if(old!=maxConcurrent) {
-            model.maxConcurrent(maxConcurrent);
-            store.save(model);
+        int mc = Math.max(1, maxConcurrent);
+        if (mc != model.maxConcurrent()) {
+            update(x -> x.maxConcurrent(mc));
         }
         return this;
     }
 
     @Override
     public NBulkheadCall<T> permitExpiry(NDuration expiry) {
-        NDuration old = model.permitExpiry();
-        if(Objects.equals(old,expiry)){
-            model.permitExpiry(expiry);
-            store.save(model);
+        if (!Objects.equals(model.permitExpiry(), expiry)) {
+            update(x -> x.permitExpiry(expiry));
         }
         return this;
     }

@@ -18,11 +18,11 @@ public class NRateLimitLeakyBucketRule implements NRateLimitRule {
     public NRateLimitLeakyBucketRule(NRateLimitRuleModel model) {
         this.id = model.id();
         this.capacity = model.capacity();
-        this.leakIntervalMillis = model.duration() / capacity;
-        this.available = model.available();
-
+        this.leakIntervalMillis = capacity <= 0 ? Long.MAX_VALUE : Math.max(1, model.duration() / capacity);
         this.duration = model.duration() == 0 ? null : Duration.ofMillis(model.duration());
         this.lastRefill = model.lastRefill() == 0 ? null : Instant.ofEpochMilli(model.lastRefill());
+        // a never-used bucket starts full, like the plain bucket
+        this.available = this.lastRefill == null ? capacity : model.available();
     }
 
     @Override
@@ -36,7 +36,7 @@ public class NRateLimitLeakyBucketRule implements NRateLimitRule {
     }
 
     @Override
-    public long nextAvailableMillis(int count) {
+    public synchronized long nextAvailableMillis(int count) {
         refill();
         if (available >= count) {
             return 0;
@@ -46,7 +46,12 @@ public class NRateLimitLeakyBucketRule implements NRateLimitRule {
 
     private void refill() {
         Instant now = Instant.now();
-        long elapsed = Duration.between(lastRefill, now).toMillis();
+        if (lastRefill == null) {
+            lastRefill = now;
+            return;
+        }
+        // a clock that went backwards (another node, NTP step) must not remove tokens
+        long elapsed = Math.max(0, Duration.between(lastRefill, now).toMillis());
         double newTokens = elapsed / (double) leakIntervalMillis;
         available = Math.min(capacity, available + newTokens);
         lastRefill = now;

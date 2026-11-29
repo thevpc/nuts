@@ -26,7 +26,7 @@ public class NCircuitBreakerCallImpl<T> implements NCircuitBreakerCall<T> {
     /**
      * local configuration holder (lambdas) + last known state
      */
-    private NCircuitBreakerCallModel model;
+    private volatile NCircuitBreakerCallModel model;
 
     public NCircuitBreakerCallImpl(String id, NCallable<T> callable, NBeanContainer beanContainer, NCircuitBreakerCallStore store) {
         this.beanContainer = beanContainer;
@@ -166,7 +166,10 @@ public class NCircuitBreakerCallImpl<T> implements NCircuitBreakerCall<T> {
     }
 
     public T call(boolean useFallback) {
-        synchronized (this) {
+        // No monitor here: the protected call itself must run concurrently (a breaker guards a
+        // dependency, it is not a mutex), and the admission/outcome writes are compare-and-save,
+        // so they need no node-local exclusion to be correct.
+        {
             // 1. admission, decided on the shared state
             NCircuitBreakerCallModel m;
             while (true) {

@@ -80,7 +80,7 @@ public class NCircuitBreakerCallModel implements Cloneable, NCopiable {
     private Throwable error;
 
     /** Current state of the circuit breaker. Defaults to OPEN. */
-    private NCircuitBreakerCall.Status status = NCircuitBreakerCall.Status.OPEN;
+    private NCircuitBreakerCall.Status status = NCircuitBreakerCall.Status.CLOSED;
 
     /** Maximum consecutive failures before opening the circuit. */
     private int failureThreshold = 5;

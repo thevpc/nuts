@@ -25,9 +25,14 @@ public class NRateLimitFixedWindowRule implements NRateLimitRule {
     @Override
     public synchronized boolean tryConsume(int n) {
         Instant now = Instant.now();
+        if (lastRefill == null) {
+            // first use: the window starts now
+            lastRefill = now;
+            available = 0;
+        }
         long elapsed = Duration.between(lastRefill, now).toMillis();
 
-        if (elapsed >= duration.toMillis()) {
+        if (duration != null && elapsed >= duration.toMillis()) {
             // Reset window
             available = 0;
             lastRefill = now;
@@ -42,6 +47,9 @@ public class NRateLimitFixedWindowRule implements NRateLimitRule {
     @Override
     public synchronized long nextAvailableMillis(int n) {
         Instant now = Instant.now();
+        if (lastRefill == null || duration == null) {
+            return 0;
+        }
         long elapsed = Duration.between(lastRefill, now).toMillis();
         if (elapsed >= duration.toMillis()) {
             return 0; // window reset, available immediately

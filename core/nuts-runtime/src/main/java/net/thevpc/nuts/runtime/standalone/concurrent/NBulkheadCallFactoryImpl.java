@@ -30,7 +30,16 @@ public class NBulkheadCallFactoryImpl implements NBulkheadCallFactory {
 
     @Override
     public NBulkheadCallFactory withStore(NBulkheadCallStore store) {
-        return new NBulkheadCallFactoryImpl(backend, store == null ? this.store : store);
+        if (store == null || store == this.store) {
+            return this;
+        }
+        // The default backend is a JVM semaphore, which cannot be shared. A caller that gives a store
+        // wants its state shared too, so the permits move into that store; an explicit
+        // withBackend(...) is never replaced.
+        NBulkheadCallBackend b = backend instanceof NBulkheadCallBackendAsSemaphore
+                ? new NBulkheadCallBackendAsStore(store)
+                : backend;
+        return new NBulkheadCallFactoryImpl(b, store);
     }
 
     @Override

@@ -35,15 +35,26 @@ public class NRateLimitBucketRule implements NRateLimitRule {
 
     @Override
     public synchronized long nextAvailableMillis(int count) {
+        refill();
         if (available >= count) return 0;
-        long periodMs = duration.toMillis();
-        long neededTokens = count - available;
-        double msPerToken = (double) periodMs / capacity;
-        long elapsed = Duration.between(lastRefill, Instant.now()).toMillis();
-        return Math.max((long)(neededTokens * msPerToken - elapsed), 0);
+        if (duration == null || lastRefill == null || count > capacity) {
+            return -1; // never available (or unknown): the caller must not promise a retry time
+        }
+        // tokens come back in whole periods (see refill), so the earliest moment where the bucket
+        // can hold the requested count again is the end of the current period, not "a fraction of
+        // a period per missing token": telling a client to retry earlier would only get it rejected again
+        long elapsed = Math.max(0, Duration.between(lastRefill, Instant.now()).toMillis());
+        return Math.max(duration.toMillis() - elapsed, 0);
     }
 
     public synchronized void refill() {
+        if (duration == null) {
+            if (lastRefill == null) {
+                lastRefill = Instant.now();
+                available = capacity;
+            }
+            return;
+        }
         if (lastRefill == null) {
             // First time refill, assume bucket fully available
             lastRefill = Instant.now();

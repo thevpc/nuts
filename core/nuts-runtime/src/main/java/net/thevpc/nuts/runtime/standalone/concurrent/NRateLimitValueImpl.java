@@ -81,12 +81,13 @@ class NRateLimitValueImpl implements NRateLimitValue {
      * {@code load -> tryConsume on every rule -> compareAndSave(next, loadedVersion)}, retried
      * on version conflicts (bounded), then fail closed. A rejected attempt writes nothing,
      * so tokens consumed on the rules that accepted it are not lost.
-     * The {@code synchronized(store)} is only a node-local fast path that keeps this JVM's
-     * threads from conflicting with each other; cross-node correctness comes from the CAS.
+     * The per-id local lock is only a node-local fast path that keeps this JVM's threads from
+     * conflicting with each other (and does not serialise other ids); cross-node correctness
+     * comes from the CAS.
      */
     private Consumed consume(int count) {
         for (int attempt = 0; attempt < NConcurrentCas.DEFAULT_ATTEMPTS; attempt++) {
-            synchronized (store) {
+            synchronized (NConcurrentCas.localLock(store, id)) {
                 NRateLimitValueModel model = model();
                 if (model == null) {
                     return new Consumed(false, null, -1, false, true);
@@ -95,6 +96,7 @@ class NRateLimitValueImpl implements NRateLimitValue {
                 NRateLimitRule[] rules = new NRateLimitRule[ruleModels.length];
                 String faulty = null;
                 long waitMs = 0;
+                boolean unknownWait = false;
                 for (int i = 0; i < ruleModels.length; i++) {
                     NRateLimitRule rule = factory.createRule(ruleModels[i]);
                     rules[i] = rule;
@@ -102,11 +104,16 @@ class NRateLimitValueImpl implements NRateLimitValue {
                         if (faulty == null) {
                             faulty = ruleModels[i].id();
                         }
-                        waitMs = Math.max(waitMs, rule.nextAvailableMillis(count));
+                        long w = rule.nextAvailableMillis(count);
+                        if (w < 0) {
+                            unknownWait = true; // a rule that cannot say when: do not promise a retry time
+                        } else {
+                            waitMs = Math.max(waitMs, w);
+                        }
                     }
                 }
                 if (faulty != null) {
-                    return new Consumed(false, faulty, waitMs, false, false);
+                    return new Consumed(false, faulty, unknownWait ? -1 : waitMs, false, false);
                 }
                 NRateLimitValueModel next = new NRateLimitValueModel(
                         id, System.currentTimeMillis(),
@@ -236,7 +243,7 @@ class NRateLimitValueImpl implements NRateLimitValue {
      */
     @Override
     public void close() {
-        synchronized (store){
+        synchronized (NConcurrentCas.localLock(store, id)) {
             store.delete(id);
         }
     }

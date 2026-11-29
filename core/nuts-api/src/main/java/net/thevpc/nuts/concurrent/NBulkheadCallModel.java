@@ -48,6 +48,15 @@ public class NBulkheadCallModel implements Cloneable, NCopiable {
     /**
      * Creates an empty bulkhead call model.
      */
+    /**
+     * Permits currently held, written by a store-backed bulkhead backend (one entry per live
+     * permit, with its lease). Opaque encoded text so every store can keep it as is; null when
+     * nobody holds a permit or when the backend is node-local.
+     *
+     * @since 1.2.0
+     */
+    private String permits;
+
     public NBulkheadCallModel() {
     }
 
@@ -154,6 +163,26 @@ public class NBulkheadCallModel implements Cloneable, NCopiable {
      *
      * @return copied model
      */
+    /**
+     * @return opaque encoding of the permits currently held (store-backed backend), or null
+     * @since 1.2.0
+     */
+    @NGetter
+    public String permits() {
+        return permits;
+    }
+
+    /**
+     * @param permits opaque encoding of the permits currently held
+     * @return this
+     * @since 1.2.0
+     */
+    @NSetter
+    public NBulkheadCallModel permits(String permits) {
+        this.permits = permits;
+        return this;
+    }
+
     public NBulkheadCallModel copy() {
         return clone();
     }

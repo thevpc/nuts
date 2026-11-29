@@ -13,6 +13,9 @@ import net.thevpc.nuts.util.NAssert;
 import net.thevpc.nuts.util.NUnsupportedOperationException;
 
 import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.Condition;
@@ -162,9 +165,49 @@ public class NStoreNLock implements NLock {
             if (store.tryAcquire(lockId, ownerId, leaseDuration)) {
                 ownerThread = Thread.currentThread();
                 holdCount.set(1);
+                startRenewer();
                 return true;
             }
             return false;
+        }
+    }
+
+    // ---- automatic lease renewal (autoRenew) ----
+
+    private volatile ScheduledFuture<?> renewer;
+    private static final ScheduledExecutorService RENEWERS = Executors.newSingleThreadScheduledExecutor(r -> {
+        Thread t = new Thread(r, "nuts-lock-renewer");
+        t.setDaemon(true);
+        return t;
+    });
+
+    /**
+     * With {@code autoRenew}, the lease is extended every third of its duration for as long as
+     * the lock is held, so a critical section longer than the lease keeps its exclusivity. A
+     * failed renewal (lease already lost) stops the renewer; the holder is not interrupted:
+     * without fencing tokens a long pause can still lose the lock (documented limitation).
+     */
+    private void startRenewer() {
+        if (!autoRenew) {
+            return;
+        }
+        long period = Math.max(10, leaseDuration.toMillis() / 3);
+        renewer = RENEWERS.scheduleWithFixedDelay(() -> {
+            try {
+                if (holdCount.get() <= 0 || !store.renew(lockId, ownerId, leaseDuration)) {
+                    stopRenewer();
+                }
+            } catch (RuntimeException e) {
+                // a transient store error: the next tick tries again, the lease is 3 periods long
+            }
+        }, period, period, TimeUnit.MILLISECONDS);
+    }
+
+    private void stopRenewer() {
+        ScheduledFuture<?> r = renewer;
+        renewer = null;
+        if (r != null) {
+            r.cancel(false);
         }
     }
 
@@ -208,9 +251,16 @@ public class NStoreNLock implements NLock {
         synchronized (this) {
             int count = holdCount.decrementAndGet();
             if (count == 0) {
-                // release in the store first, then let local threads in
-                store.release(lockId, ownerId);
-                ownerThread = null;
+                stopRenewer();
+                try {
+                    // release in the store first, then let local threads in
+                    store.release(lockId, ownerId);
+                } finally {
+                    // even when the store failed: a lock instance whose owner thread is never
+                    // cleared would refuse every later tryLock of this JVM; the lease expires on
+                    // its own in the store
+                    ownerThread = null;
+                }
             }
         }
     }

@@ -38,7 +38,12 @@ public class NRateLimitValueFactoryImpl implements NRateLimitValueFactory {
     }
 
     public NRateLimitRule createRule(NRateLimitRuleModel model) {
-        String strategyId = model.id();
+        // dispatch on the rule's strategy, not on its id (the id is the user's name for the rule,
+        // e.g. "OTP-1"); a rule without strategy is a plain bucket
+        String strategyId = model.strategy();
+        if (strategyId == null || strategyId.trim().isEmpty()) {
+            return new NRateLimitBucketRule(model);
+        }
         NRateLimitStrategy d = strategies.get(strategyId);
         if (d != null) {
             NRateLimitRule s = d.fromModel(model);
@@ -47,13 +52,15 @@ public class NRateLimitValueFactoryImpl implements NRateLimitValueFactory {
             }
         }
         switch (NNameFormat.LOWER_KEBAB_CASE.format(NStringUtils.strip(strategyId))) {
-            case "bucket": {
+            case "bucket":
+            case "token-bucket": {
                 return new NRateLimitBucketRule(model);
             }
             case "sliding-window": {
                 return new NRateLimitSlidingWindowRule(model);
             }
-            case "lecky-bucket": {
+            case "leaky-bucket":
+            case "lecky-bucket": { // historical misspelling kept readable
                 return new NRateLimitLeakyBucketRule(model);
             }
             case "fixed-window": {
