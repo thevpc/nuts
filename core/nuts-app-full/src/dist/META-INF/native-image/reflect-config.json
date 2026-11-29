@@ -270,7 +270,10 @@
   "name":"net.thevpc.nuts.runtime.standalone.concurrent.DefaultNConcurrentRPI"
 },
 {
-  "name":"net.thevpc.nuts.runtime.standalone.concurrent.DefaultNLockBuilder"
+  "name":"net.thevpc.nuts.runtime.standalone.concurrent.DefaultNLockBuilder",
+  "queryAllDeclaredMethods":true,
+  "queryAllDeclaredConstructors":true,
+  "methods":[{"name":"<init>","parameterTypes":[] }]
 },
 {
   "name":"net.thevpc.nuts.runtime.standalone.concurrent.NConcurrentImpl",
@@ -650,16 +653,46 @@
   "methods":[{"name":"<init>","parameterTypes":[] }, {"name":"getScore","parameterTypes":["net.thevpc.nuts.reflect.NScorableContext"] }, {"name":"getScore","parameterTypes":["net.thevpc.nuts.util.NScorableContext"] }]
 },
 {
+  "name":"net.thevpc.nuts.runtime.standalone.text.highlighter.CssCodeHighlighter",
+  "queryAllDeclaredMethods":true,
+  "queryAllDeclaredConstructors":true,
+  "methods":[{"name":"<init>","parameterTypes":[] }, {"name":"getScore","parameterTypes":["net.thevpc.nuts.reflect.NScorableContext"] }]
+},
+{
+  "name":"net.thevpc.nuts.runtime.standalone.text.highlighter.DockerfileCodeHighlighter",
+  "queryAllDeclaredMethods":true,
+  "queryAllDeclaredConstructors":true,
+  "methods":[{"name":"<init>","parameterTypes":[] }, {"name":"getScore","parameterTypes":["net.thevpc.nuts.reflect.NScorableContext"] }]
+},
+{
   "name":"net.thevpc.nuts.runtime.standalone.text.highlighter.FishCodeHighlighter",
   "queryAllDeclaredMethods":true,
   "queryAllDeclaredConstructors":true,
   "methods":[{"name":"<init>","parameterTypes":[] }, {"name":"getScore","parameterTypes":["net.thevpc.nuts.reflect.NScorableContext"] }, {"name":"getScore","parameterTypes":["net.thevpc.nuts.util.NScorableContext"] }]
 },
 {
+  "name":"net.thevpc.nuts.runtime.standalone.text.highlighter.GoCodeHighlighter",
+  "queryAllDeclaredMethods":true,
+  "queryAllDeclaredConstructors":true,
+  "methods":[{"name":"<init>","parameterTypes":[] }, {"name":"getScore","parameterTypes":["net.thevpc.nuts.reflect.NScorableContext"] }]
+},
+{
   "name":"net.thevpc.nuts.runtime.standalone.text.highlighter.HadraCodeHighlighter",
   "queryAllDeclaredMethods":true,
   "queryAllDeclaredConstructors":true,
   "methods":[{"name":"<init>","parameterTypes":[] }, {"name":"getScore","parameterTypes":["net.thevpc.nuts.reflect.NScorableContext"] }, {"name":"getScore","parameterTypes":["net.thevpc.nuts.util.NScorableContext"] }]
+},
+{
+  "name":"net.thevpc.nuts.runtime.standalone.text.highlighter.HclCodeHighlighter",
+  "queryAllDeclaredMethods":true,
+  "queryAllDeclaredConstructors":true,
+  "methods":[{"name":"<init>","parameterTypes":[] }, {"name":"getScore","parameterTypes":["net.thevpc.nuts.reflect.NScorableContext"] }]
+},
+{
+  "name":"net.thevpc.nuts.runtime.standalone.text.highlighter.IniCodeHighlighter",
+  "queryAllDeclaredMethods":true,
+  "queryAllDeclaredConstructors":true,
+  "methods":[{"name":"<init>","parameterTypes":[] }, {"name":"getScore","parameterTypes":["net.thevpc.nuts.reflect.NScorableContext"] }]
 },
 {
   "name":"net.thevpc.nuts.runtime.standalone.text.highlighter.JavaCodeHighlighter",
@@ -678,6 +711,18 @@
   "queryAllDeclaredMethods":true,
   "queryAllDeclaredConstructors":true,
   "methods":[{"name":"<init>","parameterTypes":[] }, {"name":"getScore","parameterTypes":["net.thevpc.nuts.reflect.NScorableContext"] }, {"name":"getScore","parameterTypes":["net.thevpc.nuts.util.NScorableContext"] }]
+},
+{
+  "name":"net.thevpc.nuts.runtime.standalone.text.highlighter.KotlinCodeHighlighter",
+  "queryAllDeclaredMethods":true,
+  "queryAllDeclaredConstructors":true,
+  "methods":[{"name":"<init>","parameterTypes":[] }, {"name":"getScore","parameterTypes":["net.thevpc.nuts.reflect.NScorableContext"] }]
+},
+{
+  "name":"net.thevpc.nuts.runtime.standalone.text.highlighter.MakefileCodeHighlighter",
+  "queryAllDeclaredMethods":true,
+  "queryAllDeclaredConstructors":true,
+  "methods":[{"name":"<init>","parameterTypes":[] }, {"name":"getScore","parameterTypes":["net.thevpc.nuts.reflect.NScorableContext"] }]
 },
 {
   "name":"net.thevpc.nuts.runtime.standalone.text.highlighter.MarkdownCodeHighlighter",
@@ -710,6 +755,18 @@
   "methods":[{"name":"<init>","parameterTypes":[] }, {"name":"getScore","parameterTypes":["net.thevpc.nuts.reflect.NScorableContext"] }, {"name":"getScore","parameterTypes":["net.thevpc.nuts.util.NScorableContext"] }]
 },
 {
+  "name":"net.thevpc.nuts.runtime.standalone.text.highlighter.NtxCodeHighlighter",
+  "queryAllDeclaredMethods":true,
+  "queryAllDeclaredConstructors":true,
+  "methods":[{"name":"<init>","parameterTypes":[] }, {"name":"getScore","parameterTypes":["net.thevpc.nuts.reflect.NScorableContext"] }]
+},
+{
+  "name":"net.thevpc.nuts.runtime.standalone.text.highlighter.PhpCodeHighlighter",
+  "queryAllDeclaredMethods":true,
+  "queryAllDeclaredConstructors":true,
+  "methods":[{"name":"<init>","parameterTypes":[] }, {"name":"getScore","parameterTypes":["net.thevpc.nuts.reflect.NScorableContext"] }]
+},
+{
   "name":"net.thevpc.nuts.runtime.standalone.text.highlighter.PlainCodeHighlighter",
   "queryAllDeclaredMethods":true,
   "queryAllDeclaredConstructors":true,
@@ -722,10 +779,22 @@
   "methods":[{"name":"<init>","parameterTypes":[] }, {"name":"getScore","parameterTypes":["net.thevpc.nuts.reflect.NScorableContext"] }, {"name":"getScore","parameterTypes":["net.thevpc.nuts.util.NScorableContext"] }]
 },
 {
+  "name":"net.thevpc.nuts.runtime.standalone.text.highlighter.RubyCodeHighlighter",
+  "queryAllDeclaredMethods":true,
+  "queryAllDeclaredConstructors":true,
+  "methods":[{"name":"<init>","parameterTypes":[] }, {"name":"getScore","parameterTypes":["net.thevpc.nuts.reflect.NScorableContext"] }]
+},
+{
   "name":"net.thevpc.nuts.runtime.standalone.text.highlighter.RustCodeHighlighter",
   "queryAllDeclaredMethods":true,
   "queryAllDeclaredConstructors":true,
   "methods":[{"name":"<init>","parameterTypes":[] }, {"name":"getScore","parameterTypes":["net.thevpc.nuts.reflect.NScorableContext"] }, {"name":"getScore","parameterTypes":["net.thevpc.nuts.util.NScorableContext"] }]
+},
+{
+  "name":"net.thevpc.nuts.runtime.standalone.text.highlighter.ScalaCodeHighlighter",
+  "queryAllDeclaredMethods":true,
+  "queryAllDeclaredConstructors":true,
+  "methods":[{"name":"<init>","parameterTypes":[] }, {"name":"getScore","parameterTypes":["net.thevpc.nuts.reflect.NScorableContext"] }]
 },
 {
   "name":"net.thevpc.nuts.runtime.standalone.text.highlighter.ShCodeHighlighter",
@@ -744,6 +813,18 @@
   "queryAllDeclaredMethods":true,
   "queryAllDeclaredConstructors":true,
   "methods":[{"name":"<init>","parameterTypes":[] }, {"name":"getScore","parameterTypes":["net.thevpc.nuts.reflect.NScorableContext"] }, {"name":"getScore","parameterTypes":["net.thevpc.nuts.util.NScorableContext"] }]
+},
+{
+  "name":"net.thevpc.nuts.runtime.standalone.text.highlighter.SwiftCodeHighlighter",
+  "queryAllDeclaredMethods":true,
+  "queryAllDeclaredConstructors":true,
+  "methods":[{"name":"<init>","parameterTypes":[] }, {"name":"getScore","parameterTypes":["net.thevpc.nuts.reflect.NScorableContext"] }]
+},
+{
+  "name":"net.thevpc.nuts.runtime.standalone.text.highlighter.TomlCodeHighlighter",
+  "queryAllDeclaredMethods":true,
+  "queryAllDeclaredConstructors":true,
+  "methods":[{"name":"<init>","parameterTypes":[] }, {"name":"getScore","parameterTypes":["net.thevpc.nuts.reflect.NScorableContext"] }]
 },
 {
   "name":"net.thevpc.nuts.runtime.standalone.text.highlighter.TsCodeHighlighter",

@@ -508,8 +508,16 @@
                         </li>
                         
                         <li class="nav-item">
+                            <a class="nav-link" href="#U25f28bddf6399dc8563e57d90007471095484759">
+                                9.5 Attempt Guard
+                            </a>
+                            
+                            
+                        </li>
+                        
+                        <li class="nav-item">
                             <a class="nav-link" href="#U258de439239df03f1a8d3f080b3bb0d7e0d693ed">
-                                9.5 NRetryCall
+                                9.6 NRetryCall
                             </a>
                             
                             
@@ -517,7 +525,7 @@
                         
                         <li class="nav-item">
                             <a class="nav-link" href="#U6a50b71b66d97a2ccbabab9c258d4fa2940c0909">
-                                9.6 Load Balancer
+                                9.7 Load Balancer
                             </a>
                             
                             
@@ -525,7 +533,7 @@
                         
                         <li class="nav-item">
                             <a class="nav-link" href="#U9a547d94cfea4098059f857204fccd5ab0c3302f">
-                                9.7 Saga
+                                9.8 Saga
                             </a>
                             
                             
@@ -533,7 +541,15 @@
                         
                         <li class="nav-item">
                             <a class="nav-link" href="#U9de8a2165d6acf190ee7eb7172fa22d9f3fc4dcf">
-                                9.8 Persistent Locks
+                                9.9 Persistent Locks
+                            </a>
+                            
+                            
+                        </li>
+                        
+                        <li class="nav-item">
+                            <a class="nav-link" href="#Ua76ac40abd2b01b8c16258d9c6c4404895b0c5fe">
+                                9.10 Persistence and Clustering
                             </a>
                             
                             
@@ -2963,8 +2979,8 @@ for (int i = 0; i &lt; 15; i++) {
     if (res.success()) {
         NOut.println(&quot;Action &quot; + i + &quot; allowed at &quot; + Instant.now());
     } else {
-        NOut.println(&quot;Action &quot; + i + &quot; rejected. Retry after &quot;
-                     + res.getRetryAfter().orElse(Duration.ZERO));
+        // retryAfter(): how long until the rejecting rules have enough tokens (null if unknown)
+        NOut.println(&quot;Action &quot; + i + &quot; rejected. Retry after &quot; + res.retryAfter());
     }
 }
 </code></pre><H4 class="md-title-3"><p class="md-phrase">Example 2: Using <mark class="md-code md-code-ac1">claimAndRun</mark></p></H4><pre><code class="language-java">limiter.claimAndRun(() -&gt; {
@@ -2983,7 +2999,41 @@ limiter2.claimAndRun(() -&gt; {
 </code></pre><H4 class="md-title-3"><p class="md-phrase">Example 3: Using <mark class="md-code md-code-ac1">claimAndCall</mark></p></H4><pre><code class="language-java">limiter.claimAndCall(() -&gt; {
     return expensiveOperation();
 });
-</code></pre><H4 class="md-title-3">Features</H4><ul class="md-ul"><li class="md-uli"><p class="md-phrase">Immediate vs Deferred Execution: <code class="md-code md-code-ac1">take()</code> vs <code class="md-code md-code-ac1">claim()</code></p></li><li class="md-uli">Fluent builder for limits</li><li class="md-uli">Multiple independent limits per value</li><li class="md-uli">Optional persistence via store</li><li class="md-uli">Strategy-based control (sliding window, custom)</li><li class="md-uli">Thread-safe and suitable for concurrent environments</li></ul><H4 class="md-title-3">Notes</H4><ul class="md-ul"><li class="md-uli"><p class="md-phrase"><mark class="md-code md-code-ac1">claimAndRun</mark> blocks until a permit is available and then executes the runnable.</p></li><li class="md-uli"><p class="md-phrase"><code class="md-code md-code-ac1">take()</code> or <mark class="md-code md-code-ac1">takeAndCall</mark> try to acquire permits immediately.</p></li><li class="md-uli"><p class="md-phrase"><mark class="md-code md-code-ac1">NRateLimitValueResult</mark> provides fluent callbacks for success/failure handling.</p></li><li class="md-uli">Multiple strategies can be defined via the factory.</li><li class="md-uli"><p class="md-phrase">Limits can be defined in duration units (<code class="md-code md-code-ac1">per(Duration)</code>).</p></li></ul>
+</code></pre><H4 class="md-title-3">Features</H4><ul class="md-ul"><li class="md-uli"><p class="md-phrase">Immediate vs Deferred Execution: <code class="md-code md-code-ac1">take()</code> vs <code class="md-code md-code-ac1">claim()</code></p></li><li class="md-uli">Fluent builder for limits</li><li class="md-uli">Multiple independent limits per value</li><li class="md-uli">Optional persistence via store</li><li class="md-uli">Strategy-based control (sliding window, custom)</li><li class="md-uli">Thread-safe and suitable for concurrent environments</li></ul><H4 class="md-title-3">Notes</H4><ul class="md-ul"><li class="md-uli"><p class="md-phrase"><mark class="md-code md-code-ac1">claimAndRun</mark> blocks until a permit is available and then executes the runnable.</p></li><li class="md-uli"><p class="md-phrase"><code class="md-code md-code-ac1">take()</code> or <mark class="md-code md-code-ac1">takeAndCall</mark> try to acquire permits immediately.</p></li><li class="md-uli"><p class="md-phrase"><mark class="md-code md-code-ac1">NRateLimitValueResult</mark> provides fluent callbacks for success/failure handling.</p></li><li class="md-uli">Multiple strategies can be defined via the factory.</li><li class="md-uli"><p class="md-phrase">Limits can be defined in duration units (<code class="md-code md-code-ac1">per(Duration)</code>).</p></li><li class="md-uli"><p class="md-phrase">With a shared store (for instance <mark class="md-code md-code-ac1">NRateLimitValueStoreJdbc</mark>) the limit holds across nodes: every   <code class="md-code md-code-ac1">take()</code> is an optimistic compare-and-save on the stored state. When the store stays   contended past 10 attempts the call <b class="md-bold">fails closed</b> (not allowed, <code class="md-code md-code-ac1">retryAfter() == null</code>).   See <a href="95-persistence-and-clustering.md" class="md-link">Persistence and clustering</a>.</p></li><li class="md-uli"><p class="md-phrase"><code class="md-code md-code-ac1">close()</code> deletes the stored state, and so resets the limiter for <b class="md-bold">every</b> node sharing the store.</p></li></ul>
+                        </div>
+
+                        
+
+                    </section>
+                    <hr class="divider">
+                    
+                    <section id="U25f28bddf6399dc8563e57d90007471095484759">
+
+                        <h3 class="main-section2">
+                            <a href="#U25f28bddf6399dc8563e57d90007471095484759">
+                                9.5 Attempt Guard
+                            </a>
+                        </h3>
+
+                        <div class="text-card">
+                            <p class="md-phrase"><mark class="md-code md-code-ac1">NAttemptGuard</mark> (since 1.2.0) locks an operation after <b class="md-bold">N consecutive failures</b>, with an</p><p class="md-phrase"><b class="md-bold">exponential, capped</b> lock duration. Use it for brute-force protection of logins, 2FA codes, PINs and similar checks. It is the "temporary lockout" model of Keycloak or ASP.NET Identity. A rate limit does not fit this case: it refills over time, and it does not reset on success.</p><H4 class="md-title-3">Example</H4><pre><code class="language-java">NAttemptGuard guard = NAttemptGuardFactory.of()          // or NAttemptGuardFactory.of(store)
+        .ofBuilder(&quot;2fa:&quot; + userId)
+        .maxFailures(5)                                  // lock after 5 consecutive failures
+        .baseLock(NDuration.ofSeconds(30))               // first lock: 30s
+        .multiplier(2)                                   // then 60s, 120s, ...
+        .maxLock(NDuration.ofMinutes(30))                // ... up to 30 min
+        .failureWindow(NDuration.ofHours(1))             // forget after 1h without failure (optional)
+        .build();
+
+NAttemptGuardState s = guard.check();
+if (s.locked()) {
+    // refuse, e.g. HTTP 429 with &quot;Retry-After: &quot; + s.retryAfter().toSeconds()
+} else if (verify(code)) {
+    guard.recordSuccess();
+} else {
+    s = guard.recordFailure();   // s.locked() becomes true on the 5th failure
+}
+</code></pre><H4 class="md-title-3">Semantics</H4><ul class="md-ul"><li class="md-uli"><p class="md-phrase">The guard locks once <code class="md-code md-code-ac1">failures &gt;= maxFailures</code>. The n-th lock lasts <code class="md-code md-code-ac1">min(baseLock * multiplier^(n-1), maxLock)</code>.</p></li><li class="md-uli"><p class="md-phrase"><b class="md-bold">Failures recorded while locked are ignored</b>: they neither extend nor escalate the lock and are not counted. Hammering a victim's account therefore cannot keep it locked forever.</p></li><li class="md-uli"><p class="md-phrase">When a lock expires the failure count restarts at 0 and the escalation level is kept, so the next <mark class="md-code md-code-ac1">maxFailures</mark> failures lock again, for longer.</p></li><li class="md-uli"><p class="md-phrase"><code class="md-code md-code-ac1">recordSuccess()</code> and <code class="md-code md-code-ac1">reset()</code> clear failures, level and any active lock.</p></li><li class="md-uli"><p class="md-phrase">With a <mark class="md-code md-code-ac1">failureWindow</mark>, a quiet period of that length clears failures and level. The period counts from the last failure or from the end of the last lock, whichever is later.</p></li><li class="md-uli"><p class="md-phrase"><code class="md-code md-code-ac1">close()</code> does <b class="md-bold">not</b> delete the stored state.</p></li><li class="md-uli"><p class="md-phrase"><code class="md-code md-code-ac1">check()</code> is read-only. <mark class="md-code md-code-ac1">NAttemptGuardState</mark> exposes <code class="md-code md-code-ac1">locked()</code>, <code class="md-code md-code-ac1">retryAfter()</code>, <code class="md-code md-code-ac1">lockedUntil()</code>, <code class="md-code md-code-ac1">failures()</code> and <code class="md-code md-code-ac1">level()</code>.</p></li><li class="md-uli">The configuration is not persisted: every node builds the guard with its own settings over the shared state.</li><li class="md-uli"><p class="md-phrase"><code class="md-code md-code-ac1">clock(Clock)</code> injects a time source for tests.</p></li></ul><H4 class="md-title-3">Persistence and clusters</H4><p class="md-phrase">The state lives in the factory's <mark class="md-code md-code-ac1">NAttemptGuardStore</mark>. The default store is in memory and node-local. <mark class="md-code md-code-ac1">NAttemptGuardStoreJdbc</mark> (module <mark class="md-code md-code-ac1">nuts-concurrent-jdbc</mark>, table <mark class="md-code md-code-ac1">attempt_guard</mark>) makes the guard survive restarts and hold across nodes. Every mutation is a compare-and-save, so concurrent failures on several nodes are all counted. A failure is never silently dropped: if the store stays contended, <code class="md-code md-code-ac1">recordFailure()</code> reports the guard as locked (fail closed). Nodes must have synchronised clocks (NTP), because lock deadlines are absolute.</p>
                         </div>
 
                         
@@ -2995,7 +3045,7 @@ limiter2.claimAndRun(() -&gt; {
 
                         <h3 class="main-section2">
                             <a href="#U258de439239df03f1a8d3f080b3bb0d7e0d693ed">
-                                9.5 NRetryCall
+                                9.6 NRetryCall
                             </a>
                         </h3>
 
@@ -3075,7 +3125,7 @@ try(NRetryCall&lt;String&gt; retryCallWithId = factory.of(&quot;myCallId-&quot;+
 
                         <h3 class="main-section2">
                             <a href="#U6a50b71b66d97a2ccbabab9c258d4fa2940c0909">
-                                9.6 Load Balancer
+                                9.7 Load Balancer
                             </a>
                         </h3>
 
@@ -3156,7 +3206,7 @@ NWorkBalancer&lt;MyResult&gt; balancer2 = factory.ofBuilder(&quot;callId&quot;)
 
                         <h3 class="main-section2">
                             <a href="#U9a547d94cfea4098059f857204fccd5ab0c3302f">
-                                9.7 Saga
+                                9.8 Saga
                             </a>
                         </h3>
 
@@ -3253,7 +3303,7 @@ loopSaga.call();
 
                         <h3 class="main-section2">
                             <a href="#U9de8a2165d6acf190ee7eb7172fa22d9f3fc4dcf">
-                                9.8 Persistent Locks
+                                9.9 Persistent Locks
                             </a>
                         </h3>
 
@@ -3291,6 +3341,23 @@ boolean executed = idLock.runWithImmediately(() -&gt; {
 });
 NOut.println(&quot;Was executed? &quot; + executed);
 </code></pre>
+                        </div>
+
+                        
+
+                    </section>
+                    <hr class="divider">
+                    
+                    <section id="Ua76ac40abd2b01b8c16258d9c6c4404895b0c5fe">
+
+                        <h3 class="main-section2">
+                            <a href="#Ua76ac40abd2b01b8c16258d9c6c4404895b0c5fe">
+                                9.10 Persistence and Clustering
+                            </a>
+                        </h3>
+
+                        <div class="text-card">
+                            <p class="md-phrase">Every stateful concurrent tool keeps its state in a pluggable <b class="md-bold">store</b>. The default stores are in memory, so they are node-local and lost on restart. The <mark class="md-code md-code-ac1">nuts-concurrent-jdbc</mark> module ships a JDBC store for each tool (PostgreSQL, MySQL, Oracle, SQL Server, generic SQL/H2). With a JDBC store the tool survives restarts and stays correct when several nodes share the same database. No Redis is needed.</p><H4 class="md-title-3">How it works (since 1.2.0)</H4><p class="md-phrase">Load/save stores carry a <mark class="md-code md-code-ac1">version</mark> and expose <code class="md-code md-code-ac1">compareAndSave(next, expectedVersion)</code>. The tools run <code class="md-code md-code-ac1">load → compute → compareAndSave</code> and retry on conflict. In SQL that is a single conditional statement: <code class="md-code md-code-ac1">UPDATE … SET …, version = version + 1 WHERE id = ? AND version = ?</code>. Tools that execute work (once value, cached value refresh, retry call, saga) also write an</p><p class="md-phrase"><b class="md-bold">execution lease</b> (owner + deadline) through the same compare-and-save, so exactly one node executes. A crashed owner's lease is taken over once it expires (default 5 minutes, extended on every state write). <mark class="md-code md-code-ac1">NLockStore</mark> is operation-based (<mark class="md-code md-code-ac1">tryAcquire</mark>, <mark class="md-code md-code-ac1">renew</mark>, <mark class="md-code md-code-ac1">release</mark>), and each operation is a single conditional statement.</p><p class="md-phrase">Third-party stores that do not implement <mark class="md-code md-code-ac1">compareAndSave</mark> keep the pre-1.2 behaviour: an unconditional save, which is correct only when a single JVM uses the store. Existing tables need the <mark class="md-code md-code-ac1">version</mark> column: see <code class="md-code md-code-ac1">nuts-concurrent-jdbc/src/main/sql/UPGRADE.md</code>.</p><H4 class="md-title-3">Guarantees per tool (with a shared JDBC store)</H4><table class="table table-bordered table-striped"><tr><th>Tool</th><th>Survives a restart</th><th>Correct across nodes</th><th>On store contention</th></tr><tr><td><p class="md-phrase"> <mark class="md-code md-code-ac1">NRateLimitValue</mark> </p></td><td>yes (tokens)</td><td>yes, the limit is exact</td><td>fails closed (not allowed)</td></tr><tr><td><p class="md-phrase"> <mark class="md-code md-code-ac1">NAttemptGuard</mark> </p></td><td>yes (failures, level, lock)</td><td>yes, no lost failure</td><td>fails closed (reported locked)</td></tr><tr><td><p class="md-phrase"> <mark class="md-code md-code-ac1">NCircuitBreakerCall</mark> </p></td><td>yes (an open circuit stays open)</td><td>yes, every failure is counted and the state is shared</td><td>outcome recording retries up to 200 times</td></tr><tr><td><p class="md-phrase"> <mark class="md-code md-code-ac1">NOnceValue</mark> (with an id) </p></td><td>yes (no recomputation, failures are final too)</td><td>yes, computed once and the others wait</td><td>—</td></tr><tr><td><p class="md-phrase"> <mark class="md-code md-code-ac1">NCachedValue</mark> (with an id) </p></td><td>yes (valid until its expiry)</td><td>yes, one node refreshes and everyone sees the refresh</td><td>throws after 200 attempts</td></tr><tr><td><p class="md-phrase"> <mark class="md-code md-code-ac1">NRetryCall</mark> </p></td><td>yes (result and attempt count)</td><td>yes, one execution at a time, lease takeover after a crash</td><td>claim fails with an exception</td></tr><tr><td><p class="md-phrase"> <mark class="md-code md-code-ac1">NSagaCallable</mark> </p></td><td>yes (steps already run are not re-run)</td><td>yes, one executor, the others get "already running"</td><td>claim fails with an exception</td></tr><tr><td><p class="md-phrase"> <mark class="md-code md-code-ac1">NLock</mark> (<code class="md-code md-code-ac1">NLockFactory.of(store)</code>) </p></td><td>lease-based</td><td>yes, one owner; an expired lease goes to exactly one taker; no foreign release or renew</td><td>—</td></tr><tr><td><p class="md-phrase"> <mark class="md-code md-code-ac1">NBulkheadCall</mark> </p></td><td>configuration only</td><td><p class="md-phrase"> <b class="md-bold">node-local by design</b>: permits are per JVM (<mark class="md-code md-code-ac1">NBulkheadCallBackendAsSemaphore</mark>) </p></td><td>—</td></tr><tr><td><p class="md-phrase"> <mark class="md-code md-code-ac1">NWorkBalancer</mark> </p></td><td>configuration only</td><td><p class="md-phrase"> <b class="md-bold">node-local by design</b>: running jobs and worker load are per JVM </p></td><td>—</td></tr></table><H4 class="md-title-3">Node-local by design</H4><ul class="md-ul"><li class="md-uli"><p class="md-phrase"><b class="md-bold">Anonymous</b> <mark class="md-code md-code-ac1">NOnceValue</mark> and <mark class="md-code md-code-ac1">NCachedValue</mark> (created without an id, for instance with   <code class="md-code md-code-ac1">NOnceValue.ofSupplier(...)</code> or <code class="md-code md-code-ac1">NCachedValue.of(supplier)</code>) never touch a store. They can   never be shared, because their id is random. Give them an id to make them persistent and   cluster-wide.</p></li><li class="md-uli"><p class="md-phrase"><mark class="md-code md-code-ac1">NBulkheadCall</mark> limits concurrency <b class="md-bold">per JVM</b>. A cluster-wide bulkhead needs a   store-backed <mark class="md-code md-code-ac1">NBulkheadCallBackend</mark>, which is not provided.</p></li><li class="md-uli"><p class="md-phrase"><mark class="md-code md-code-ac1">NWorkBalancer</mark> balances jobs among the workers of one JVM.</p></li><li class="md-uli"><p class="md-phrase">Memory and file locks (<code class="md-code md-code-ac1">NLockFactory.ofMem()</code>, file-based <mark class="md-code md-code-ac1">NLock</mark>, the workspace locks) are   node-local or host-local. Use <code class="md-code md-code-ac1">NLockFactory.of(new NLockStoreJdbc(...))</code> for a cluster-wide lock.</p></li></ul><H4 class="md-title-3">Assumptions and limits</H4><ul class="md-ul"><li class="md-uli">Leases, lock deadlines and windows use the application clock. Nodes must be NTP-synchronised.</li><li class="md-uli"><p class="md-phrase">Store leases have <b class="md-bold">no fencing token</b>. A node paused longer than its lease (for example by a   GC pause) can still act after another node took over. The state writes of the tools are   protected (the stale owner's next compare-and-save fails), but side effects in user code are not.</p></li><li class="md-uli"><p class="md-phrase"><code class="md-code md-code-ac1">close()</code> on a rate limit, once value, retry call, circuit breaker or bulkhead deletes the   stored state for <b class="md-bold">all</b> nodes. <code class="md-code md-code-ac1">NAttemptGuard.close()</code> does not.</p></li></ul>
                         </div>
 
                         
