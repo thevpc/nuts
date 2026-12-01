@@ -118,7 +118,7 @@ public class TsonCodeHighlighter implements NCodeHighlighter {
                         if (d != null) {
                             if (d.length == 1 && d[0].type() == NTextType.PLAIN) {
                                 String txt2 = ((NTextPlain) d[0]).value();
-                                String s = ar.peekChars(10).replace("\n", " ");
+                                String s = ar.peekChars(128).replace("\n", " ").replace("\r", " ");
                                 String next = "";
                                 if (s.matches(" *[(].*")) {
                                     next = "(";
