@@ -66,7 +66,7 @@ public abstract class AbstractDiscoJavaProvider implements JavaProvider {
             if (!toCache.exists()) {
                 NCp.of().from(p.get().path)
                         .to(toCache.mkParentDirs())
-                        .options(NPathOption.LOG, NPathOption.TRACE)
+                        .options(NPathOption.SAFE, NPathOption.LOG, NPathOption.TRACE)
                         .run();
             }
             // never extract/execute a download whose metadata checksum does not match
