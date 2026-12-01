@@ -38,6 +38,7 @@ import net.thevpc.nuts.runtime.standalone.io.util.CoreIOUtils;
 import net.thevpc.nuts.runtime.standalone.io.util.URLBuilder;
 import net.thevpc.nuts.runtime.standalone.io.util.ZipOptions;
 import net.thevpc.nuts.runtime.standalone.io.util.ZipUtils;
+import net.thevpc.nuts.runtime.standalone.repository.impl.main.NInstalledRepository;
 import net.thevpc.nuts.runtime.standalone.security.util.CoreDigestHelper;
 import net.thevpc.nuts.runtime.standalone.util.filters.CoreFilterUtils;
 import net.thevpc.nuts.runtime.standalone.workspace.NWorkspaceExt;
@@ -689,12 +690,13 @@ public class DefaultNExec extends AbstractNExec {
             nid = nid.builder().groupId(NConstants.Ids.NUTS_GROUP_ID).build();
         }
         NTerminal.of().printProgress(NMsg.ofC("start searching for %s", nid));
+        NInstalledRepository installed = NWorkspaceExt.of().getInstalledRepository();
         NId ff = NSearch.of(nid)
-                .dependencyFilter(NDependencyFilter.ofRunnable()).latest(true).failFast(false)
+                .repositoryFilter(NRepositoryFilter.ofInstalledRepo())
+                .fetchStrategy(NFetchStrategy.OFFLINE).latest(true).failFast(false)
                 .definitionFilter(NDefinitionFilter.ofDeployed(true))
-                .getResultDefinitions().jstream()
-                .sorted(Comparator.comparing(x -> !x.installInformation().get().isDefaultVersion())) // default first
-                .map(NDefinition::id).findFirst().orElse(null);
+                .getResultIds().jstream()
+                .min(Comparator.comparing(x -> !installed.isDefaultVersion(x))).orElse(null);
         if (ff == null) {
             if (!forceInstalled) {
                 if (ignoreIfUserCommand) {
@@ -749,17 +751,16 @@ public class DefaultNExec extends AbstractNExec {
 
     protected NExecutableInformationExt ws_execId(NId goodId, String commandName, String[] appArgs, List<String> executorOptions,
                                                   List<String> workspaceOptions, NExecutionType executionType, NRunAs runAs) {
-        NDefinition def = null;
-        try {
-            def = NFetch.of(goodId)
-                    .failFast(true)
-                    .dependencyFilter(NDependencyFilter.ofRunnable())
-                    .repositoryFilter(NRepositoryFilter.ofInstalledRepo())
-                    .getResultDefinition();
-        } catch (Exception ex) {
-            //try to find locally
-        }
+        NDefinition def = NFetch.of(goodId.builder().repository(null).build())
+                .failFast(false)
+                .fetchStrategy(NFetchStrategy.OFFLINE)
+                .dependencyFilter(NDependencyFilter.ofRunnable())
+                .repositoryFilter(NRepositoryFilter.ofInstalledRepo())
+                .getResultDefinition();
         if (def == null) {
+            if (NWorkspaceExt.of().getInstalledRepository().getInstallStatus(goodId).isInstalled()) {
+                throw new NArtifactNotFoundException(goodId, NMsg.ofC("installed descriptor is missing for %s", goodId));
+            }
             def = NFetch.of(goodId)
                     .failFast(true)
                     .dependencyFilter(NDependencyFilter.ofRunnable())
@@ -846,15 +847,18 @@ public class DefaultNExec extends AbstractNExec {
                         }
                     }
                     if (eid.groupId() != null) {
-                        //nutsDefinition
-                        NStream<NDefinition> q = NSearch.of().addId(eid).latest(true)
-                                .distinct(true)
-                                .getResultDefinitions();
-                        NDefinition[] availableExecutors = q.jstream().limit(2).toArray(NDefinition[]::new);
+                        boolean installed = !temporary && def.installInformation().get().installStatus().isInstalled();
+                        NSearch search = NSearch.of(eid).latest(true).distinct(true);
+                        if (installed) {
+                            search.fetchStrategy(NFetchStrategy.OFFLINE)
+                                    .repositoryFilter(NRepositoryFilter.ofInstalledRepo())
+                                    .definitionFilter(NDefinitionFilter.ofInstalled(true));
+                        }
+                        NId[] availableExecutors = search.getResultIds().jstream().limit(2).toArray(NId[]::new);
                         if (availableExecutors.length > 1) {
                             throw new NTooManyElementsException(NMsg.ofC("too many results for executor %s", eid));
                         } else if (availableExecutors.length == 1) {
-                            execComponent = new ArtifactExecutorComponent(availableExecutors[0].id());
+                            execComponent = new ArtifactExecutorComponent(availableExecutors[0], installed);
                         } else {
                             // availableExecutors.length=0;
                             throw new NArtifactNotFoundException(eid, NMsg.ofC("executor not found %s", eid));

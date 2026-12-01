@@ -718,10 +718,12 @@ public abstract class NClassLoaderBase extends URLClassLoader implements NClassL
                         // Same version? No conflict. Accept if not already in list.
                         if (!Objects.equals(already, desiredVersion)) {
                             // Version mismatch! Keep old, warn user.
-                            NLog.of(NClassLoaderBase.class).warn(
+                            NLog.of(NClassLoaderBase.class).log(
                                     NMsg.ofC(
                                             "Extension %s requested version %s but version %s is already loaded in this mutable classloader. Keeping the already-loaded version to preserve JVM class identity.",
-                                            shortName, desiredVersion, already));
+                                            shortName, desiredVersion, already)
+                                            .asFineAlert()
+                            );
                             lastResolved.add(d);
                             continue;
                         }

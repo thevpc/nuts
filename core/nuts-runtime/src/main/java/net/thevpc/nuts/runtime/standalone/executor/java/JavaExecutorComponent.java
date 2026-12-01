@@ -30,8 +30,8 @@ import net.thevpc.nuts.cmdline.NCmdLine;
 
 import net.thevpc.nuts.command.NExecutionContext;
 import net.thevpc.nuts.command.NExecutionException;
+import net.thevpc.nuts.command.NFetchStrategy;
 import net.thevpc.nuts.core.*;
-import net.thevpc.nuts.internal.rpi.NTextRPI;
 import net.thevpc.nuts.io.NOut;
 import net.thevpc.nuts.reflect.NClassLoader;
 import net.thevpc.nuts.reflect.NScorable;
@@ -195,15 +195,18 @@ public class JavaExecutorComponent implements NExecutorComponent {
         NDefinition def = executionContext.definition();
         Path contentFile = def.content().flatMap(NPath::toPath).orNull();
         NSession session = executionContext.session();
-        final JavaExecutorOptions joptions = new JavaExecutorOptions(
+        boolean installed = !executionContext.isTemporary() && def.installInformation().get().installStatus().isInstalled();
+        NSession preparationSession = installed ? session.copy().fetchStrategy(NFetchStrategy.OFFLINE) : session;
+        final JavaExecutorOptions joptions = preparationSession.callWith(() -> new JavaExecutorOptions(
                 def,
                 executionContext.isTemporary(),
                 executionContext.arguments(),
                 executionContext.executorOptions(),
                 NBlankable.isBlank(executionContext.directory()) ?
                         NPath.ofUserDirectory()
-                        : executionContext.directory()
-        );
+                        : executionContext.directory(),
+                null, installed, executionContext.executionType() == NExecutionType.EMBEDDED
+        ));
         NExecutionType effectiveType = executionContext.executionType();
         boolean autoDetach = false;
         if (executionContext.isDetach() && effectiveType == NExecutionType.EMBEDDED) {
@@ -219,6 +222,10 @@ public class JavaExecutorComponent implements NExecutorComponent {
         }
         switch (effectiveType) {
             case EMBEDDED: {
+                if (!joptions.usesCurrentJava()) {
+                    throw new NExecutionException(NMsg.ofC("embedded execution requires the current Java runtime, selected %s",
+                            joptions.getJavaCommand()), NExecutionException.ERROR_1);
+                }
                 return new EmbeddedProcessExecHelper(def, joptions, session.out(), executionContext);
             }
             case SPAWN:
@@ -226,13 +233,10 @@ public class JavaExecutorComponent implements NExecutorComponent {
 
                 HashMap<String, String> osEnv = new HashMap<>();
 
-                NVersion nutsDependencyVersion = null;
-                for (NId d : CoreNUtils.resolveNutsApiIdsFromDefinition(executionContext.definition())) {
-                    nutsDependencyVersion = d.version();
-                    if (nutsDependencyVersion != null) {
-                        break;
-                    }
-                }
+                NVersion nutsDependencyVersion = joptions.isJar()
+                        ? preparationSession.callWith(() -> CoreNUtils.resolveNutsApiIdsFromDefinition(def).stream()
+                                .map(NId::version).filter(Objects::nonNull).findFirst().orElse(null))
+                        : joptions.getNutsApiVersion();
                 if (nutsDependencyVersion == null) {
                     //what if nuts is added as raw classpath jar?!
                     for (String s : joptions.getClassPathNidStrings()) {

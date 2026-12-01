@@ -63,21 +63,14 @@ execute a command
     ```sh --rerun-max-count=<int>```
         maximum number of iterations before terminating the rerun loop
 
-    ```sh --java-version=<version>```
-        specify required Java version (e.g. 11, 17, 21)
+    ```sh --java-version=<version-or-policy>```
+        select a Java major such as 17, a workspace installation name, or ```kw current```
+        for the JVM running Nuts. The selected runtime must satisfy the application's requirements.
 
-        besides a version, two other values are accepted :
-        ```kw current```  use the ##:_:current## java home, that is the java home of the running
-        ```sh nuts``` process. no other jdk is searched for and no new jdk is ever provisioned.
-        ```kw <name>```  the name of a java installation registered in the workspace
-        (see ```sh nuts settings add java``` and ```sh nuts info``` to list them).
-
-        a value that is neither a version nor the name of a registered java installation is rejected.
-
-        when a plain version is used and no such java is available, ```sh nuts``` searches the system for a
-        matching installation and, failing that, proposes to download and install a new one. In both cases the
-        ##:_:maximum## of the requested version and the version required by the artifact is used. This does not
-        apply to ```kw current``` and to registered java names which are always honored as is.
+        ```kw lowest``` or ```kw latest``` selects the lowest or newest compatible installed
+        Java major and the newest installed patch within that major. ```kw highest``` is an
+        alias for ```kw latest```. When no compatible Java is installed, these policies also
+        apply to downloadable stable releases if provisioning is allowed.
 
     ```sh --java-home=<path>```
         specify explicit Java installation path

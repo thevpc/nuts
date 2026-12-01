@@ -90,10 +90,9 @@ public class DefaultNSearch extends AbstractNSearch {
         DefaultNSearchInfo search = new DefaultNSearchInfoBuilder(this).build();
 
         List<NIterator<? extends NId>> allResults = new ArrayList<>();
-        NSession session = NSession.of();
         NRepositoryFilter sRepositoryFilter = search.getRepositoryFilter();
         DefaultNSearchInfo.RegularId[] regularIds = search.getRegularIds();
-        NFetchStrategy fetchMode = NWorkspaceHelper.validate(session.fetchStrategy().orDefault());
+        NFetchStrategy fetchMode = NWorkspaceHelper.validate(fetchStrategy().orDefault());
         Set<NRepository> consideredRepos = new HashSet<>();
         NWorkspaceUtils wu = NWorkspaceUtils.of();
         if (regularIds.length > 0) {

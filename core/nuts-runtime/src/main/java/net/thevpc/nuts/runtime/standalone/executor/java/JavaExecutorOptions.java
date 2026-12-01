@@ -22,12 +22,9 @@ import net.thevpc.nuts.text.NTextBuilder;
 import net.thevpc.nuts.text.NTextStyle;
 import net.thevpc.nuts.util.*;
 
-import net.thevpc.nuts.runtime.standalone.security.util.CoreDigestHelper;
-
-import java.io.BufferedReader;
-import java.io.BufferedWriter;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 public final class JavaExecutorOptions {
@@ -47,7 +44,7 @@ public final class JavaExecutorOptions {
     //    private NutsDefinition nutsMainDef;
     private final List<NClasspathEntry> resolvedCP = new ArrayList<>();
     private final List<String> classPath = new ArrayList<>();
-    private String javaVersion = null;//runnerProps.getProperty("java.parseVersion");
+    private String javaVersion;
     private String javaEffVersion = null;
     private boolean java9;
     private String javaCommand = null;//runnerProps.getProperty("java.parseVersion");
@@ -60,6 +57,7 @@ public final class JavaExecutorOptions {
     private String splash;
     private String j9_module;
     private NDependencyFilter dependencyFilter;
+    private final boolean localInstalled;
 
     public JavaExecutorOptions(NDefinition def, boolean tempId, List<String> args,
                                List<String> executorOptions, NPath dir) {
@@ -68,6 +66,12 @@ public final class JavaExecutorOptions {
 
     public JavaExecutorOptions(NDefinition def, boolean tempId, List<String> args,
                                List<String> executorOptions, NPath dir, net.thevpc.nuts.platform.NEnv targetEnv) {
+        this(def, tempId, args, executorOptions, dir, targetEnv, false, false);
+    }
+
+    JavaExecutorOptions(NDefinition def, boolean tempId, List<String> args, List<String> executorOptions,
+                        NPath dir, net.thevpc.nuts.platform.NEnv targetEnv, boolean localInstalled, boolean embedded) {
+        this.localInstalled = localInstalled;
         showCommand = CoreNUtils.isShowCommand();
         if(executorOptions!=null) {
             NCmdLine.of(executorOptions).matcher()
@@ -82,14 +86,16 @@ public final class JavaExecutorOptions {
 
         NCmdLine cmdLine = NCmdLine.of(getExecArgs()).expandSimpleOptions(false);
         NArg a;
-        NClasspathBuilder currentCP = NClasspathBuilder.of();
+        List<Consumer<NClasspathBuilder>> classpathOptions = new ArrayList<>();
         List<NArg> extraMayBeJvmOptions = new ArrayList<>();
 
         cmdLine.matcher()
                 .when("--java-version","-java-version").asEntry((v) -> javaVersion = v.stringValue())
                 .when("--java-home","-java-home","--java","-java").asEntry((v) -> javaCommand = v.stringValue())
-                .when("--class-path","-class-path","--classpath","-classpath","--cp","-cp").asEntry((v) -> addCp(currentCP, v.stringValue()))
-                .when("--nuts-path","-nuts-path","--nutspath","-nutspath","--np","-np").asEntry((v) -> addNp(currentCP, v.stringValue()))
+                .when("--class-path","-class-path","--classpath","-classpath","--cp","-cp")
+                .asEntry(v -> classpathOptions.add(cp -> addCp(cp, v.stringValue())))
+                .when("--nuts-path","-nuts-path","--nutspath","-nutspath","--np","-np")
+                .asEntry(v -> classpathOptions.add(cp -> addNp(cp, v.stringValue())))
                 .when("--main-class","-main-class","--class","-class").asEntry((v) -> mainClass = v.stringValue())
                 .when("--dir","-dir").asEntry((v) -> this.dir = NPath.of(v.stringValue()))
                 .when("--win","-javaw").asFlag((v) -> javaw = v.booleanValue())
@@ -131,13 +137,18 @@ public final class JavaExecutorOptions {
         dependencyFilter = NDependencyFilter.ofScope(NDependencyScopePattern.RUN)
                 .and(NDependencyFilter.ofOptional(acceptOptional));
 
-        boolean cached = NSession.of().isCached() && NSession.of().fetchStrategy().orNull() != NFetchStrategy.REMOTE;
-        NPath cacheFile = null;
-        if (cached) {
-            cacheFile = loadCachedClassPath(id, currentCP, resolvedCP);
-        }
+        JavaClasspathCache cache = localInstalled && !jar && path != null && NSession.of().isCached()
+                ? new JavaClasspathCache(id, path, getExecArgs(), !classpathOptions.isEmpty()) : null;
+        JavaClasspathCache.Entry cached = cache == null ? null : cache.load();
+        int explicitModules = j9_addModules.size();
+        int explicitModulePaths = j9_modulePath.size();
 
-        if (resolvedCP.isEmpty()) {
+        if (cached != null) {
+            mainClass = cached.mainClass;
+            resolvedCP.addAll(cached.resolved);
+        } else {
+            NClasspathBuilder currentCP = NClasspathBuilder.of();
+            classpathOptions.forEach(option -> option.accept(currentCP));
             List<NDefinition> nDefinitions = new ArrayList<>();
             NSearch se = NSearch.of();
             if (targetEnv != null) {
@@ -152,7 +163,7 @@ public final class JavaExecutorOptions {
             } else {
                 se.addId(id);
             }
-            if (se.ids().size() > 0) {
+            if (!jar && !se.ids().isEmpty()) {
                 nDefinitions.addAll(
                         se
                                 .transitive(true)
@@ -163,7 +174,6 @@ public final class JavaExecutorOptions {
                                 .getResultDefinitions().toList()
                 );
             }
-            resolveJavaSdk(def, path, null, args);
             if (this.jar) {
                 NSession session = NSession.of();
                 if (this.mainClass != null) {
@@ -208,30 +218,28 @@ public final class JavaExecutorOptions {
                     //do append, not prepend, because use cp shall prevail
                     resolvedCP.add(new DefaultNClasspathEntry(def));
                 }
-                if (cached && cacheFile != null) {
-                    writeCache(cacheFile, resolvedCP);
+                if (localInstalled) {
+                    resolvedCP.removeIf(entry -> entry.path() == null);
+                    resolvedCP.replaceAll(entry -> new DefaultNClasspathEntry(entry.id(), entry.path()));
                 }
-            }
-        } else {
-            // Cache hit! We need to ensure some fields that would have been set in the else block are set here too.
-            // Specifically: javaVersion, javaEffVersion, javaCommand, java9.
-            // These depend on NJavaSdkUtils and might not be cached.
-            // However, they are relatively fast to compute compared to NSearch.
-            // We should probably extract the Java setup logic to run regardless of cache hit, 
-            // OR cache these values too.
-            // The logic above put javaVersion in the cache key, so it is assumed known or passed.
-            // But javaEffVersion and javaCommand are computed.
-            // Let's copy the Java setup logic here or refactor.
-            // For safety and simplicity in this patch, I will duplicate the Java setup logic.
-
-            // ... Copying Java setup logic ...
-            resolveJavaSdk(def, path, null, args);
-            if (!this.jar) {
-                resolveMainClassFromPath(path);
             }
         }
 
-        if (!resolvedCP.isEmpty()) {
+        NPath appBytecode = path == null || (excludeBase && !jar) ? null : NPath.of(path);
+        NVersion bytecodeVersion = cached == null
+                ? JavaJarUtils.resolveRuntimeBytecodeVersion(appBytecode,
+                        resolvedCP.stream().map(NClasspathEntry::path).collect(Collectors.toList()))
+                : cached.bytecodeVersion;
+        if (embedded && NBlankable.isBlank(javaVersion)) {
+            javaVersion = NRuntimeDistribution.JAVA_VERSION_CURRENT;
+        }
+        resolveJavaSdk(def, bytecodeVersion, args);
+
+        if (cached != null && cached.java9 == java9) {
+            classPath.addAll(cached.classpath);
+            j9_modulePath.addAll(cached.modulePath);
+            j9_addModules.addAll(cached.modules);
+        } else if (!resolvedCP.isEmpty()) {
             List<NClassLoaderNodeExt> ln =
                     NJavaSdkUtils.loadNutsClassLoaderNodeExts(
                             resolvedCP.toArray(new NClasspathEntry[0]),
@@ -291,6 +299,14 @@ public final class JavaExecutorOptions {
                 }
             }
 
+            if (cache != null) {
+                cache.save(new JavaClasspathCache.Entry(mainClass, bytecodeVersion, java9, resolvedCP, classPath,
+                        j9_modulePath.subList(explicitModulePaths, j9_modulePath.size()),
+                        j9_addModules.subList(explicitModules, j9_addModules.size())));
+            }
+        }
+
+        if (!resolvedCP.isEmpty()) {
             if (this.mainClass != null && this.mainClass.contains(":")) {
                 List<String> possibleClasses = StringTokenizerUtils.split(getMainClass(), ":");
                 switch (possibleClasses.size()) {
@@ -350,71 +366,6 @@ public final class JavaExecutorOptions {
                 }
             }
         }
-    }
-
-    private void writeCache(NPath cacheFile, List<NClasspathEntry> classPathNodes) {
-        try {
-            cacheFile.mkParentDirs();
-            try (BufferedWriter bw = cacheFile.getBufferedWriter(NPathOption.CREATE, NPathOption.TRUNCATE_EXISTING)) {
-                for (NClasspathEntry node : classPathNodes) {
-                    bw.write((node.id() == null ? "" : node.id().toString()) + "|" + (node.path() == null ? "" : node.path().toString()));
-                    bw.newLine();
-                }
-            }
-        } catch (Exception ex) {
-            // ignore
-        }
-    }
-
-    private NPath loadCachedClassPath(NId id, NClasspathBuilder currentCP, List<NClasspathEntry> resolvedCP) {
-        CoreDigestHelper dh = new CoreDigestHelper();
-        dh.append(String.valueOf(id).getBytes());
-        dh.append(currentCP.stream().map(Object::toString).collect(Collectors.joining(":")).getBytes());
-        dh.append(String.valueOf(javaVersion).getBytes());
-        dh.append(String.valueOf(excludeBase).getBytes());
-        dh.append(String.valueOf(jar).getBytes());
-        dh.append(j9_addModules.stream().sorted().collect(Collectors.joining(":")).getBytes());
-        dh.append(j9_modulePath.stream().sorted().collect(Collectors.joining(":")).getBytes());
-        dh.append(String.valueOf(j9_upgradeModulePath.stream().sorted().collect(Collectors.joining(":"))).getBytes());
-        dh.append(String.valueOf(acceptOptional).getBytes());
-        String cacheKey = dh.getDigest();
-        NPath cacheFile = NPath.of(NStoreKey.ofCache(NWorkspace.of().apiId())).resolve("classpaths").resolve(cacheKey);
-        if (cacheFile != null && cacheFile.exists()) {
-            try (BufferedReader br = cacheFile.asBufferedReader()) {
-                String line;
-                while ((line = br.readLine()) != null) {
-                    if (!NStringUtils.isBlank(line)) {
-                        String[] split = line.split("\\|");
-                        if (split.length >= 2) {
-                            String idStr = split[0];
-                            String urlStr = split[1];
-                            NId nid = NId.get(idStr).orNull();
-                            if (NStringUtils.isBlank(urlStr)) {
-                                if (!NStringUtils.isBlank(idStr)) {
-                                    resolvedCP.add(new DefaultNClasspathEntry(
-                                            NFetch.of(nid).getResultDefinition()
-                                    ));
-                                } else {
-                                    resolvedCP.clear();
-                                    return cacheFile;
-                                }
-                            } else {
-                                if(NPath.of(urlStr).exists()) {
-                                    resolvedCP.add(new DefaultNClasspathEntry(nid, NPath.of(urlStr)));
-                                }else{
-                                    resolvedCP.clear();
-                                    return cacheFile;
-                                }
-                            }
-                        }
-                    }
-                }
-            } catch (Exception ex) {
-                // ignore and re-compute
-                resolvedCP.clear();
-            }
-        }
-        return cacheFile;
     }
 
     private boolean isJvmOption(NArg extraMayBeJvmOption, NVersion nVersion) {
@@ -539,7 +490,11 @@ public final class JavaExecutorOptions {
         } else {
             for (String n : StringTokenizerUtils.splitColon(value)) {
                 if (!NBlankable.isBlank(n)) {
-                    classPath.add(NPath.of(n));
+                    NPath path = NPath.of(n);
+                    if (localInstalled && !path.toPath().isPresent()) {
+                        throw new NIllegalArgumentException(NMsg.ofC("installed apps require a local classpath entry: %s", n));
+                    }
+                    classPath.add(path);
                 }
             }
         }
@@ -560,71 +515,22 @@ public final class JavaExecutorOptions {
         }
     }
 
-    private void resolveJavaSdk(NDefinition def, Path path, NVersion explicitJavaVersion, List<String> args) {
+    private void resolveJavaSdk(NDefinition def, NVersion binJavaVersion, List<String> args) {
         NJavaSdkUtils nJavaSdkUtils = NJavaSdkUtils.of();
-        String javaVersionSpec = javaVersion;
-        NRuntimeDistribution requestedJava = null;
-        if (!NBlankable.isBlank(javaVersion)) {
-            // '--java-version' may denote the current jvm or a registered java installation.
-            // Such an explicit request is honored as is: no version is upgraded and no jdk is provisioned.
-            NOptional<NRuntimeDistribution> explicitJava = nJavaSdkUtils.resolveJavaDistribution(javaVersion);
-            if (explicitJava.isPresent()) {
-                requestedJava = explicitJava.get();
-                javaVersion = requestedJava.version();
-            } else if (explicitJava.isError()) {
-                //the spec is neither a version nor a valid alias : propagate the actual reason
-                throw new NExecutionException(explicitJava.message().get(), NExecutionException.ERROR_1);
-            }
+        List<NVersion> required = NJavaSdkUtils.javaPlatformRequirements(def.descriptor(), binJavaVersion != null);
+        String preferred = def.descriptor().condition().platformPreference();
+        NOptional<NRuntimeDistribution> location = nJavaSdkUtils.resolveApplicationJava(
+                def.id(), javaVersion, required, binJavaVersion, preferred, !localInstalled);
+        if (!location.isPresent()) {
+            throw new NExecutionException(location.message().get(), NExecutionException.ERROR_1);
         }
-        NVersion binJavaVersion = null;
-        if (path != null) {
-            binJavaVersion = JavaJarUtils.parseJarClassVersion(NPath.of(path));
+        NRuntimeDistribution distribution = location.get();
+        javaEffVersion = distribution.version();
+        javaCommand = nJavaSdkUtils.resolveJavaCommandByVersion(distribution, javaw).get();
+        if (NBlankable.isBlank(javaVersion)) {
+            nJavaSdkUtils.rememberApplicationJava(def.id(), distribution);
         }
-        if (explicitJavaVersion == null) {
-            explicitJavaVersion = def.descriptor().condition().platform().stream().map(x -> NId.get(x).get())
-                    .filter(x -> x.shortName().equals("java"))
-                    .map(NId::version)
-                    .min(Comparator.naturalOrder())
-                    .orElse(null);
-        }
-        NVersion requiredJavaVersion = null;
-        if (!NBlankable.isBlank(binJavaVersion)) {
-            requiredJavaVersion = binJavaVersion;
-        }
-        if (!NBlankable.isBlank(explicitJavaVersion)
-                && (requiredJavaVersion == null || explicitJavaVersion.compareTo(requiredJavaVersion) > 0)) {
-            requiredJavaVersion = explicitJavaVersion;
-        }
-        NOptional<NRuntimeDistribution> nutsPlatformLocation;
-        if (requestedJava != null) {
-            if (requiredJavaVersion != null && requiredJavaVersion.compareTo(requestedJava.version()) > 0) {
-                if (NOut.isPlain() && NSession.of().isPlainTrace()) {
-                    NSession.of().terminal().err().println(NMsg.ofC(
-                            "warning: java %s is required but java version '%s' was requested. using %s at %s",
-                            requiredJavaVersion, javaVersionSpec, requestedJava.name(), requestedJava.path()
-                    ));
-                }
-            }
-            nutsPlatformLocation = NOptional.of(requestedJava);
-        } else {
-            if (requiredJavaVersion != null
-                    && (NBlankable.isBlank(javaVersion) || requiredJavaVersion.compareTo(javaVersion) > 0)) {
-                javaVersion = requiredJavaVersion.toString();
-            }
-            nutsPlatformLocation = nJavaSdkUtils.resolveJdkLocation(getJavaVersion(), false, true, true, null);
-            if (nutsPlatformLocation.isError()) {
-                //the spec could not be resolved to any java : propagate the actual reason
-                throw new NExecutionException(nutsPlatformLocation.message().get(), NExecutionException.ERROR_1);
-            }
-            if (!nutsPlatformLocation.isPresent()) {
-                throw new NExecutionException(NMsg.ofC("no java version %s was found", NStringUtils.strip(getJavaVersion())), NExecutionException.ERROR_1);
-            }
-        }
-        javaEffVersion = nutsPlatformLocation.get().version();
-        javaCommand = nJavaSdkUtils.resolveJavaCommandByVersion(nutsPlatformLocation.get(), javaw).orNull();
-        if (javaCommand == null) {
-            throw new NExecutionException(NMsg.ofC("no java version %s was found", getJavaVersion()), NExecutionException.ERROR_1);
-        }
+        NVersion selectedJavaVersion = NJavaSdkUtils.normalizedJavaVersion(NVersion.of(javaEffVersion));
         // Also need to populate appArgs
         //this.appArgs = new ArrayList<>();
         appArgs.addAll(prependArgs);
@@ -696,17 +602,17 @@ public final class JavaExecutorOptions {
         }
 
         for (NArg varg : extraMayBeJvmOptions) {
-            if (isJvmOption(varg, explicitJavaVersion)) {
+            if (isJvmOption(varg, selectedJavaVersion)) {
                 getJvmArgs().add(varg.toString());
             } else {
                 extraExecutorOptions.add(varg.toString());
             }
         }
-        java9 = NVersion.get(javaVersion).get().compareTo("9") >= 0;
+        java9 = selectedJavaVersion.compareTo("9") >= 0;
         for (NArg extraMayBeJvmOption : extraMayBeJvmOptions) {
             if (extraMayBeJvmOption.toString().startsWith("--jvm-")) {
                 getJvmArgs().add(extraMayBeJvmOption.toString().substring("--jvm".length()));
-            } else if (isJvmOption(extraMayBeJvmOption, NVersion.get(javaVersion).get())) {
+            } else if (isJvmOption(extraMayBeJvmOption, selectedJavaVersion)) {
                 getJvmArgs().add(extraMayBeJvmOption.toString());
             }
         }
@@ -714,6 +620,13 @@ public final class JavaExecutorOptions {
 
     public String getJavaVersion() {
         return javaVersion;
+    }
+
+    boolean usesCurrentJava() {
+        NJavaSdkUtils java = NJavaSdkUtils.of();
+        return java.resolveJavaDistribution(NRuntimeDistribution.JAVA_VERSION_CURRENT)
+                .flatMap(current -> java.resolveJavaCommandByVersion(current, javaw))
+                .map(javaCommand::equals).orElse(false);
     }
 
     public String getJavaCommand() {
@@ -783,6 +696,17 @@ public final class JavaExecutorOptions {
 
     public List<NClasspathEntry> getResolvedCP() {
         return resolvedCP;
+    }
+
+    NVersion getNutsApiVersion() {
+        NId apiId = NWorkspace.of().apiId();
+        for (NClasspathEntry entry : resolvedCP) {
+            NId id = entry.id();
+            if (id != null && apiId.equalsShortId(id)) {
+                return id.version();
+            }
+        }
+        return null;
     }
 
     public String getJavaEffVersion() {

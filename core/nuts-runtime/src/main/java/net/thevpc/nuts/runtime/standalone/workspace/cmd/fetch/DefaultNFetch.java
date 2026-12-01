@@ -187,7 +187,6 @@ public class DefaultNFetch extends AbstractNFetch {
 
     public NDefinition fetchDefinition(NId id) {
         long startTime = System.currentTimeMillis();
-        NSession session = NSession.of();
         NWorkspaceUtils wu = NWorkspaceUtils.of();
         CoreNIdUtils.checkLongId(id);
         if (NDependencyScope.parse(id.toDependency().scope()).orNull() == NDependencyScope.SYSTEM) {
@@ -196,7 +195,7 @@ public class DefaultNFetch extends AbstractNFetch {
             throw new NArtifactNotFoundException(id.longId());
         }
         NWorkspaceExt dws = NWorkspaceExt.of();
-        NFetchStrategy nutsFetchModes = NWorkspaceHelper.validate(session.fetchStrategy().orDefault());
+        NFetchStrategy nutsFetchModes = NWorkspaceHelper.validate(fetchStrategy().orDefault());
         NRepositoryFilter repositoryFilter = this.repositoryFilter();
         if (!NBlankable.isBlank(id.repository())) {
             NRepositoryFilter repositoryFilter2 = NRepositoryFilter.ofName(id.repository());

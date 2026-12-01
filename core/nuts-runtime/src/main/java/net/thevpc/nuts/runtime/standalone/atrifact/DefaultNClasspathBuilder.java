@@ -105,6 +105,9 @@ public class DefaultNClasspathBuilder implements NClasspathBuilder {
                     break;
                 }
                 case  DEPENDENCY:{
+                    if (item.path() != null) {
+                        break;
+                    }
                     NId itemId = item.id();
                     if (baseVisited.add(itemId.shortName())) {
                         solver.add(item.dependency());
@@ -121,6 +124,9 @@ public class DefaultNClasspathBuilder implements NClasspathBuilder {
                 }
             }
         }
+        if (baseCount == 0) {
+            return new ArrayList<>(items);
+        }
         List<NDefinition> newDefs = new ArrayList<>();
         Map<String, NDefinition> byShortName = new LinkedHashMap<>();
         Set<String> visited = new HashSet<>();
@@ -136,6 +142,10 @@ public class DefaultNClasspathBuilder implements NClasspathBuilder {
                     break;
                 }
                 case DEPENDENCY: {
+                    if (item.path() != null) {
+                        result.add(item);
+                        break;
+                    }
                     if (baseCount == 1) {
                         // no need to resolve, just include all
                         for (NDefinition newDef : newDefs) {

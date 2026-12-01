@@ -1,10 +1,8 @@
 package net.thevpc.nuts.runtime.standalone.executor.java;
 
-import net.thevpc.nuts.artifact.NId;
 import net.thevpc.nuts.artifact.NVersion;
 import net.thevpc.nuts.core.NRunAs;
 import net.thevpc.nuts.core.NWorkspace;
-import net.thevpc.nuts.runtime.standalone.util.CoreNUtils;
 import net.thevpc.nuts.command.NExecutionContext;
 import net.thevpc.nuts.util.NBlankable;
 import net.thevpc.nuts.util.NLiteral;
@@ -123,24 +121,14 @@ final class EmbeddedExecPolicy {
                 return false;
             }
             // the application must have been built against this very Nuts API
-            NVersion appApi = null;
-            for (NId d : CoreNUtils.resolveNutsApiIdsFromDefinition(ctx.definition())) {
-                if (d.version() != null) {
-                    appApi = d.version();
-                    break;
-                }
-            }
+            NVersion appApi = joptions.getNutsApiVersion();
             NVersion running = ws.apiId().version();
             if (appApi == null || running == null || appApi.compareTo(running) != 0) {
                 return false;
             }
             // the running JVM must be able to run it
-            String required = joptions.getJavaVersion();
-            if (!NBlankable.isBlank(required)) {
-                NVersion cur = NVersion.get(System.getProperty("java.specification.version")).orNull();
-                if (cur == null || NVersion.get(required).get().compareTo(cur) > 0) {
-                    return false;
-                }
+            if (!joptions.usesCurrentJava()) {
+                return false;
             }
             List<String> extra = joptions.getExtraNutsOptions();
             return extra == null || extra.isEmpty();

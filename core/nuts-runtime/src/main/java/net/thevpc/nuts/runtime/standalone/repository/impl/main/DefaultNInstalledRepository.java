@@ -37,6 +37,7 @@ import net.thevpc.nuts.elem.*;
 import net.thevpc.nuts.runtime.standalone.definition.NDefinitionFilterUtils;
 import net.thevpc.nuts.runtime.standalone.definition.NDefinitionHelper;
 import net.thevpc.nuts.runtime.standalone.definition.filter.SafeNDefinitionFilter;
+import net.thevpc.nuts.runtime.standalone.extension.NIdClassLoaderRegistry;
 import net.thevpc.nuts.runtime.standalone.store.NWorkspaceStore;
 import net.thevpc.nuts.runtime.standalone.concurrent.NWorkspaceLockUtils;
 import net.thevpc.nuts.runtime.standalone.collections.NLRUMapImpl;
@@ -154,6 +155,7 @@ public class DefaultNInstalledRepository extends AbstractNRepository implements 
         synchronized (cachedDefaultVersions) {
             cachedDefaultVersions.put(baseVersion, version);
         }
+        invalidateInstallationDigest();
     }
 
     @Override
@@ -184,7 +186,6 @@ public class DefaultNInstalledRepository extends AbstractNRepository implements 
         NWorkspaceUtils.of().checkReadOnly();
         InstallInfoConfig ii = _wstore().loadInstallInfoConfig(id);
         try {
-            invalidateInstallationDigest();
             String repository = id.repository();
             NRepository r = workspace.getRepository(repository).orNull();
             if (ii == null) {
@@ -207,6 +208,7 @@ public class DefaultNInstalledRepository extends AbstractNRepository implements 
                 saveUpdate(ii, ii0);
             }
 
+            invalidateInstallationDigest();
             succeeded = true;
         } catch (UncheckedIOException | NIOException ex) {
             throw new NNotInstallableException(id,
@@ -307,12 +309,7 @@ public class DefaultNInstalledRepository extends AbstractNRepository implements 
                         InstallInfoConfig fi0 = fi.copy();
                         InstallInfoConfig ti = _wstore().loadInstallInfoConfig(requestorId);
                         InstallInfoConfig ti0 = ti == null ? null : ti.copy();
-                        //there is no need to check for the target dependency (the reason why the 'requiredId' needs to be installed)
-                        if (!fi.isRequired()) {
-                            fi.setRequired(true);
-                            fi.setRequiredBy(addDistinct(fi.getRequiredBy(), new InstallDepConfig(requestorId, scope)));
-                            saveUpdate(fi, fi0);
-                        }
+                        fi.setRequiredBy(addDistinct(fi.getRequiredBy(), new InstallDepConfig(requestorId, scope)));
                         saveUpdate(fi, fi0);
                         if (ti == null) {
                             ti = new InstallInfoConfig();
@@ -465,11 +462,14 @@ public class DefaultNInstalledRepository extends AbstractNRepository implements 
     }
 
     private NInstallInformation updateInstallInformation(NId id1, NDefinition def, Boolean deployed, Boolean install, Boolean require) {
-        return withInstallInfoLock(id1, () -> updateInstallInformationImpl(id1, def, deployed, install, require));
+        return withInstallInfoLock(id1, () -> {
+            NInstallInformation result = updateInstallInformationImpl(id1, def, deployed, install, require);
+            invalidateInstallationDigest();
+            return result;
+        });
     }
 
     private NInstallInformation updateInstallInformationImpl(NId id1, NDefinition def, Boolean deployed, Boolean install, Boolean require) {
-        invalidateInstallationDigest();
         InstallInfoConfig ii = _wstore().loadInstallInfoConfig(id1);
         boolean wasInstalled = false;
         boolean wasRequired = false;
@@ -621,12 +621,12 @@ public class DefaultNInstalledRepository extends AbstractNRepository implements 
         return new AbstractNDeployRepositoryCmd(this) {
             @Override
             public NDeployRepositoryCmd run() {
-                invalidateInstallationDigest();
                 boolean succeeded = false;
                 try {
                     NDescriptor rep = deployments.deploy(this, NConfirmationMode.YES);
                     this.descriptor(rep);
                     this.id(rep.id());
+                    NIdClassLoaderRegistry.invalidate(id());
                     updateInstallInformation(id(), null, true, null, null);
                     succeeded = true;
                 } finally {
@@ -642,10 +642,10 @@ public class DefaultNInstalledRepository extends AbstractNRepository implements 
         return new AbstractNUndeployRepositoryCmd(this) {
             @Override
             public NUndeployRepositoryCmd run() {
-                invalidateInstallationDigest();
                 boolean succeeded = false;
                 try {
                     deployments.undeploy(this);
+                    NIdClassLoaderRegistry.invalidate(id());
                     updateInstallInformation(id(), null, false, null, null);
                     succeeded = true;
                 } finally {
@@ -745,8 +745,8 @@ public class DefaultNInstalledRepository extends AbstractNRepository implements 
         return new AbstractNUpdateRepositoryStatsCmd(this) {
             @Override
             public NUpdateRepositoryStatsCmd run() {
-                invalidateInstallationDigest();
                 deployments.reindexFolder();
+                invalidateInstallationDigest();
                 return this;
             }
         };

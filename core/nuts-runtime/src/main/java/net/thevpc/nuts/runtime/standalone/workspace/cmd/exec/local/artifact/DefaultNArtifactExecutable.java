@@ -17,8 +17,6 @@ import net.thevpc.nuts.core.NRunAs;
 import net.thevpc.nuts.core.NSession;
 import net.thevpc.nuts.io.NPath;
 import net.thevpc.nuts.io.NPrintStream;
-import net.thevpc.nuts.runtime.standalone.repository.impl.main.NInstalledRepository;
-import net.thevpc.nuts.runtime.standalone.workspace.NWorkspaceExt;
 import net.thevpc.nuts.runtime.standalone.workspace.cmd.exec.AbstractNExecutableInformationExt;
 import net.thevpc.nuts.runtime.standalone.workspace.cmd.exec.DefaultNExec;
 import net.thevpc.nuts.security.NSecurityManager;
@@ -102,18 +100,18 @@ public class DefaultNArtifactExecutable extends AbstractNExecutableInformationEx
                     false, execCommand.in(), execCommand.out(), execCommand.err(), executionType, runAs);
             return NExecutionException.SUCCESS;
         }
-        NInstalledRepository installedRepository = NWorkspaceExt.of().getInstalledRepository();
-        NInstallInformation installInfo = installedRepository.getInstallInformation(id());
+        NInstallInformation installInfo = def.installInformation().get();
         NInstallStatus installStatus = installInfo.installStatus();
         if (!installStatus.isInstalled()) {
             if (autoInstall) {
                 NInstall ii = NInstall.of(def.id());
                 ii.getResultList();
-                NInstallStatus st = NFetch.of(def.id())
+                def = NFetch.of(def.id().builder().repository(null).build())
                         .repositoryFilter(NRepositoryFilter.ofInstalledRepo())
+                        .fetchStrategy(NFetchStrategy.OFFLINE)
                         .dependencyFilter(NDependencyFilter.ofRunnable())
-                        .getResultDefinition().installInformation().get().installStatus();
-                if (!st.isInstalled()) {
+                        .getResultDefinition();
+                if (!def.installInformation().get().installStatus().isInstalled()) {
                     throw new NUnexpectedException(NMsg.ofC("auto installation of %s failed", def.id()));
                 }
             } else {
@@ -130,16 +128,17 @@ public class DefaultNArtifactExecutable extends AbstractNExecutableInformationEx
                         // "--reinstall" must be configured BEFORE adding the id: addId() snapshots the current
                         // install flags, so an id added first would not be forced and its required
                         // dependencies would be redeployed from the (stale) installed copies
-                        NInstall.of()
+                        session.copy().fetchStrategy(NFetchStrategy.OFFLINE).runWith(() -> NInstall.of()
                                 .configure(true, "--reinstall")
                                 .addId(def.id())
-                                .run();
+                                .run());
                     }
                 }
                 // re-resolve the definition so that the refreshed (reinstalled) content is actually executed,
                 // even when a nested exec already performed the refresh (guarded above)
                 def = NFetch.of(id())
                         .repositoryFilter(NRepositoryFilter.ofInstalledRepo())
+                        .fetchStrategy(NFetchStrategy.OFFLINE)
                         .dependencyFilter(NDependencyFilter.ofRunnable())
                         .getResultDefinition();
             } else if (!REFRESHED.contains(id())) {

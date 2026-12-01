@@ -42,10 +42,12 @@ import java.util.List;
 @NScore(fixed = NScorable.UNSUPPORTED_SCORE)
 public class ArtifactExecutorComponent implements NExecutorComponent {
 
-    private NId id;
+    private final NId id;
+    private final boolean installedOnly;
 
-    public ArtifactExecutorComponent(NId id) {
+    public ArtifactExecutorComponent(NId id, boolean installedOnly) {
         this.id = id;
+        this.installedOnly = installedOnly;
     }
 
     @Override
@@ -67,7 +69,7 @@ public class ArtifactExecutorComponent implements NExecutorComponent {
         List<String> appArgs = executionContext.arguments();
 
         List<String> app = new ArrayList<>();
-        app.add(id.toString());
+        app.add(id.toString() + (installedOnly ? "!" : ""));
         app.add(nutMainFile.content().map(Object::toString).get());
         app.addAll(appArgs);
 

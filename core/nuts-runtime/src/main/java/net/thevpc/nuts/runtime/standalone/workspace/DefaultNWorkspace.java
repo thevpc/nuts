@@ -1828,7 +1828,7 @@ public class DefaultNWorkspace extends AbstractNWorkspace implements NWorkspaceE
 
     @Override
     public String getInstallationDigest() {
-        return wsModel.installationDigest;
+        return store().loadLocationKey(NStoreKey.ofConf(apiId(), null, "installation-digest"), String.class);
     }
 
     @Override

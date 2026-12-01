@@ -62,6 +62,14 @@ public class InstallIdList {
         String sid = InstallIdCacheItem.normalizeId(id).toString();
         InstallIdInfo old = visited.get(sid);
         if (old != null) {
+            if (old.ignored) {
+                old.ignored = false;
+                old.flags.install = false;
+            }
+            if ((flags.force && !old.flags.force) || (flags.repair && !old.flags.repair)
+                    || (flags.install && !old.flags.install)) {
+                old.loaded = false;
+            }
             old.flags.merge(flags);
             old.flags.require = true;
             if (old.requiredForIds == null) {

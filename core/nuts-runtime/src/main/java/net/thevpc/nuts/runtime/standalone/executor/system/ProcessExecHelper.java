@@ -1,5 +1,6 @@
 package net.thevpc.nuts.runtime.standalone.executor.system;
 
+import net.thevpc.nuts.Nuts;
 import net.thevpc.nuts.artifact.NDefinition;
 import net.thevpc.nuts.artifact.NDependencyFilter;
 import net.thevpc.nuts.artifact.NId;
@@ -8,6 +9,8 @@ import net.thevpc.nuts.cmdline.NCmdLine;
 
 import net.thevpc.nuts.command.NExecutionException;
 import net.thevpc.nuts.command.NFetch;
+import net.thevpc.nuts.command.NFetchStrategy;
+import net.thevpc.nuts.command.NInstallInformation;
 import net.thevpc.nuts.core.NConstants;
 import net.thevpc.nuts.core.NRunAs;
 import net.thevpc.nuts.core.NSession;
@@ -30,12 +33,14 @@ import net.thevpc.nuts.log.NLog;
 import net.thevpc.nuts.log.NMsgIntent;
 import net.thevpc.nuts.time.NDuration;
 import net.thevpc.nuts.util.NBlankable;
+import net.thevpc.nuts.util.NOptional;
 import net.thevpc.nuts.text.NMsg;
 import net.thevpc.nuts.util.NStringUtils;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.CodeSource;
 import java.util.*;
 import java.util.concurrent.Future;
 import java.util.concurrent.FutureTask;
@@ -110,22 +115,29 @@ public class ProcessExecHelper extends AbstractSyncIProcessExecHelper {
                                                  boolean dry,
                                                  List<NText> xargs
     ) throws NExecutionException {
-        boolean jdk=false;
-        String remoteVendor=null;
         NId id = nutMainFile.id();
         Path installerFile = nutMainFile.content().flatMap(NPath::toPath).orNull();
-        NPath storeFolder = nutMainFile.installInformation().get().installFolder();
+        NInstallInformation installInfo = nutMainFile.installInformation().get();
+        boolean installed = installInfo.installStatus().isInstalled();
+        NPath storeFolder = installInfo.installFolder();
         HashMap<String, String> map = new HashMap<>();
         HashMap<String, String> envmap = new HashMap<>();
-        NPath nutsJarFile = NFetch.ofNutsApi()
-                .dependencyFilter(NDependencyFilter.ofRunnable())
-                .getResultPath();
+        NPath nutsJarFile = installed
+                ? NOptional.of(Nuts.class.getProtectionDomain()).then(domain -> domain.getCodeSource())
+                        .then(CodeSource::getLocation).map(NPath::of).filter(NPath::isLocal)
+                        .filter(NPath::isRegularFile).orNull()
+                : NFetch.ofNutsApi().dependencyFilter(NDependencyFilter.ofRunnable()).getResultPath();
+        if (installed && nutsJarFile == null) {
+            nutsJarFile = NFetch.ofNutsApi().fetchStrategy(NFetchStrategy.OFFLINE).failFast(false).getResultPath();
+        }
         if (nutsJarFile != null) {
             map.put("nuts.jar", nutsJarFile.normalize().toString());
         }
         map.put("nuts.artifact", id.toString());
         map.put("nuts.file", nutMainFile.content().flatMap(NPath::toPath).map(Object::toString).orNull());
-        String defaultJavaCommand = NJavaSdkUtils.of().resolveJavaCommandByVersion("", false,jdk,true,true,remoteVendor).orNull();
+        NJavaSdkUtils java = NJavaSdkUtils.of();
+        String defaultJavaCommand = java.resolveJavaCommandByVersion("", false, false, !installed, !installed, null)
+                .orElseGet(() -> installed ? java.resolveJavaCommandByVersion("current", false, false, false, false, null).orNull() : null);
         if (defaultJavaCommand == null) {
             throw new NExecutionException(NMsg.ofP("no java version was found"), NExecutionException.ERROR_1);
         }
@@ -149,21 +161,21 @@ public class ProcessExecHelper extends AbstractSyncIProcessExecHelper {
             @Override
             public String apply(String skey) {
                 if (skey.equals("java") || skey.startsWith("java#")) {
-                    String javaVer = skey.substring(5);
+                    String javaVer = skey.equals("java") ? "" : skey.substring(5);
                     if (NBlankable.isBlank(javaVer)) {
                         return defaultJavaCommand;
                     }
-                    String s = NJavaSdkUtils.of().resolveJavaCommandByVersion(javaVer, false,jdk,true,true,remoteVendor).orNull();
+                    String s = NJavaSdkUtils.of().resolveJavaCommandByVersion(javaVer, false, false, true, !installed, null).orNull();
                     if (s == null) {
                         throw new NExecutionException(NMsg.ofC("no java version %s was found", javaVer), NExecutionException.ERROR_1);
                     }
                     return s;
                 } else if (skey.equals("javaw") || skey.startsWith("javaw#")) {
-                    String javaVer = skey.substring(6);
+                    String javaVer = skey.equals("javaw") ? "" : skey.substring(6);
                     if (NBlankable.isBlank(javaVer)) {
                         return defaultJavaCommand;
                     }
-                    String s = NJavaSdkUtils.of().resolveJavaCommandByVersion(javaVer, true,jdk,true,true,remoteVendor).orNull();
+                    String s = NJavaSdkUtils.of().resolveJavaCommandByVersion(javaVer, true, false, true, !installed, null).orNull();
                     if (s == null) {
                         throw new NExecutionException(NMsg.ofC("no java version %s was found", javaVer), NExecutionException.ERROR_1);
                     }
@@ -172,12 +184,13 @@ public class ProcessExecHelper extends AbstractSyncIProcessExecHelper {
                         skey.equals(NConstants.Ids.NUTS_API_ARTIFACT_ID)
                         || skey.equals(NConstants.Ids.NUTS_APP_ARTIFACT_ID)
                 ) {
-                    NDefinition nDefinition;
-                    nDefinition = NFetch.ofNutsApp()
-                            .dependencyFilter(NDependencyFilter.ofRunnable())
-                            .getResultDefinition();
-                    if (nDefinition.content().isPresent()) {
-                        return ("<::expand::> " + apply("java") + " -jar " + nDefinition.content());
+                    NFetch fetch = NFetch.ofNutsApp().dependencyFilter(NDependencyFilter.ofRunnable());
+                    if (installed) {
+                        fetch.fetchStrategy(NFetchStrategy.OFFLINE);
+                    }
+                    NPath launcher = fetch.getResultPath();
+                    if (launcher != null) {
+                        return "<::expand::> " + apply("java") + " -jar " + launcher;
                     }
                     return null;
                 }

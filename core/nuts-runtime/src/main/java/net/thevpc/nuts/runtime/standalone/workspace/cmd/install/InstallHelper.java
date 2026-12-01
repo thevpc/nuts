@@ -9,6 +9,9 @@ import net.thevpc.nuts.io.*;
 import net.thevpc.nuts.log.NLog;
 import net.thevpc.nuts.log.NMsgIntent;
 import net.thevpc.nuts.platform.NStoreType;
+import net.thevpc.nuts.platform.NRuntimeDistribution;
+import net.thevpc.nuts.runtime.standalone.util.jclass.JavaJarUtils;
+import net.thevpc.nuts.runtime.standalone.util.jclass.NJavaSdkUtils;
 import net.thevpc.nuts.runtime.standalone.definition.DefaultNInstallInfo;
 import net.thevpc.nuts.runtime.standalone.event.DefaultNInstallEvent;
 import net.thevpc.nuts.runtime.standalone.event.DefaultNUpdateEvent;
@@ -26,6 +29,7 @@ import net.thevpc.nuts.runtime.standalone.workspace.cmd.recom.RequestQueryInfo;
 import net.thevpc.nuts.runtime.standalone.workspace.cmd.recom.SafeRecommendationConnector;
 import net.thevpc.nuts.runtime.standalone.workspace.config.ConfigEventType;
 import net.thevpc.nuts.spi.NInstallerComponent;
+import net.thevpc.nuts.spi.NRepositorySPI;
 import net.thevpc.nuts.text.*;
 import net.thevpc.nuts.util.*;
 
@@ -94,13 +98,33 @@ public class InstallHelper {
                         if (info.flags.deployOnly) {
                             ensureLoaded(list.addAsDeployed(c.id, info.flags));
                         } else {
-                            ensureLoaded(list.addAsRequired(c.id, info.id, info.flags));
+                            InstallFlags dependencyFlags = info.flags;
+                            if (canReuseDependency(c, dependencyFlags)) {
+                                dependencyFlags = dependencyFlags.copy();
+                                dependencyFlags.install = false;
+                            }
+                            ensureLoaded(list.addAsRequired(c.id, info.id, dependencyFlags));
                         }
                     }
                 }
             }
         }
 
+    }
+
+    private boolean canReuseDependency(InstallIdCacheItem dependency, InstallFlags flags) {
+        if (updateMode || flags.force || flags.repair) {
+            return false;
+        }
+        NInstallStatus status = dependency.getOldInstallStatus();
+        if (!status.isDeployed() || !status.isInstalledOrRequired() || status.isObsolete()) {
+            return false;
+        }
+        NRepositorySPI installedRepository = NWorkspaceUtils.of().toRepositorySPI(ws.getInstalledRepository());
+        NDescriptor descriptor = installedRepository.fetchDescriptor().id(dependency.id).getResult();
+        return descriptor != null && (descriptor.isNoContent()
+                || installedRepository.fetchContent()
+                .id(CoreNIdUtils.createContentFaceId(dependency.id, descriptor)).getResult() != null);
     }
 
     public void installAll() {
@@ -158,7 +182,7 @@ public class InstallHelper {
         List<NId> nonIgnored = list.ids(x -> !x.ignored);
         List<NId> list_new_installed = list.ids(x -> x.flags.install && !x.isAlreadyExists());
         List<NId> list_new_required = list.ids(x -> x.flags.require && !x.flags.install && !x.isAlreadyExists());
-        List<NId> list_required_rerequired = list.ids(x -> (!x.flags.install && x.flags.require) && x.isAlreadyRequired());
+        List<NId> list_required_reused = list.ids(x -> !x.flags.install && x.flags.require && x.isAlreadyExists());
         List<NId> list_required_installed = list.ids(x -> x.flags.install && x.isAlreadyRequired() && !x.isAlreadyInstalled());
         List<NId> list_required_reinstalled = list.ids(x -> x.flags.install && x.isAlreadyInstalled());
         List<NId> list_installed_setdefault = list.ids(x -> x.flags.switchVersion && x.isAlreadyInstalled());
@@ -169,13 +193,13 @@ public class InstallHelper {
             if (session.isPlainTrace() || (!list.emptyCommand && session.confirm().orDefault() == NConfirmationMode.ASK)) {
                 printList(mout, "new", "installed", list_new_installed);
                 printList(mout, "new", "required", list_new_required);
-                printList(mout, "required", "re-required", list_required_rerequired);
+                printList(mout, "required", "reused", list_required_reused);
                 printList(mout, "required", "installed", list_required_installed);
                 printList(mout, "required", "re-reinstalled", list_required_reinstalled);
                 printList(mout, "installed", "set as default", list_installed_setdefault);
                 printList(mout, "installed", "ignored", installed_ignored);
             }
-            if (!list_required_reinstalled.isEmpty() || !list_required_rerequired.isEmpty()) {
+            if (!list_required_reinstalled.isEmpty()) {
                 mout.println("should we proceed re-installation?");
             } else {
                 mout.println("should we proceed installation?");
@@ -388,6 +412,33 @@ public class InstallHelper {
         return cc.build();
     }
 
+    private void prepareApplicationJava(InstallIdInfo info, NDefinition definition) {
+        NDescriptor descriptor = definition.descriptor();
+        NPath app = definition.content().orNull();
+        if (app == null || !"jar".equals(descriptor.packaging())
+                || !(descriptor.isExecutable() || descriptor.isNutsApplication() || JavaJarUtils.hasMainClass(app))) {
+            return;
+        }
+        NDependencyFilter runtime = NDependencyFilter.ofScope(NDependencyScopePattern.RUN)
+                .and(NDependencyFilter.ofOptional(false));
+        List<NPath> dependencies = info.cacheItem.getDependencies().stream()
+                .filter(dependency -> runtime.acceptDependency(dependency, null))
+                .map(dependency -> cache.get(dependency.toId()).getDefinition())
+                .filter(Objects::nonNull)
+                .map(dependency -> dependency.content().orNull())
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+        NVersion bytecode = JavaJarUtils.resolveRuntimeBytecodeVersion(app, dependencies);
+        List<NVersion> platform = NJavaSdkUtils.javaPlatformRequirements(descriptor, bytecode != null);
+        NJavaSdkUtils java = NJavaSdkUtils.of();
+        NOptional<NRuntimeDistribution> selected = java.resolveApplicationJava(definition.id(), null, platform, bytecode,
+                descriptor.condition().platformPreference(), true);
+        if (!selected.isPresent()) {
+            throw new NExecutionException(selected.message().get(), NExecutionException.ERROR_1);
+        }
+        java.rememberApplicationJava(definition.id(), selected.get());
+    }
+
     public boolean doInstallOneImplUnsafe(InstallIdInfo info, InstallIdList list) {
         if (info == null) {
             return false;
@@ -417,6 +468,13 @@ public class InstallHelper {
             boolean reinstall = false;
             NInstalledRepository installedRepository = ws.getInstalledRepository();
             NWorkspaceUtils wu = NWorkspaceUtils.of();
+
+            if (!updateMode && !info.flags.install && info.flags.require) {
+                NId[] requiredFor = info.requiredForIds.toArray(new NId[0]);
+                installedRepository.require(def, requiredFor, null);
+                wu.events().fireOnRequire(new DefaultNInstallEvent(def, session, requiredFor, false));
+                return true;
+            }
 
             if (session.isPlainTrace()) {
                 if (updateMode) {
@@ -448,18 +506,19 @@ public class InstallHelper {
                 }
             }
             NExecutionContext executionContext = createExecutionContext(def, args);
-            if (reinstall) {
-                if (!info.flags.require) {
-                    if (def.installInformation().get().installStatus().isInstalled()) {
-                        // refetch the target content from the repository chain (not from the previously deployed
-                        // local copy which is removed by the un-install just below), so that a same-version
-                        // reinstall always redeploys the freshest content available in the repositories.
-                        info.cacheItem.revalidate(true);
-                        uninstallImpl(info, resolveInstaller, true, false, false, executionContext);
-                        def = info.cacheItem.getDefinition();
-                        executionContext = createExecutionContext(def, args);
-                    }
-                }
+            boolean redeploy = reinstall && !info.flags.require
+                    && def.installInformation().get().installStatus().isInstalled();
+            if (redeploy) {
+                // Resolve replacement content before removing the currently deployed copy.
+                info.cacheItem.revalidate(true);
+                def = info.cacheItem.getDefinition();
+            }
+            if ((info.flags.install || updateMode) && !info.flags.require && !info.flags.deployOnly) {
+                prepareApplicationJava(info, def);
+            }
+            if (redeploy) {
+                uninstallImpl(info, resolveInstaller, true, false, false, executionContext);
+                executionContext = createExecutionContext(def, args);
             }
             info.oldDef = reloadOldDef(info);
             out.flush();
@@ -471,9 +530,6 @@ public class InstallHelper {
                     if (info.flags.require) {
                         newNInstallInformation = installedRepository.require(executionContext.definition(), info.requiredForIds.toArray(new NId[0]), null);
                     }
-                } else if (info.flags.require) {
-                    newNInstallInformation = installedRepository.deploy(executionContext.definition());
-                    newNInstallInformation = installedRepository.require(executionContext.definition(), info.requiredForIds.toArray(new NId[0]), null);
                 } else if (info.flags.deployOnly) {
                     newNInstallInformation = installedRepository.deploy(executionContext.definition());
                 }
@@ -582,8 +638,6 @@ public class InstallHelper {
                 wu.events().fireOnUpdate(new DefaultNUpdateEvent(info.oldDef, def, session, reinstall));
             } else if (info.flags.install) {
                 wu.events().fireOnInstall(new DefaultNInstallEvent(def, session, new NId[0], reinstall));
-            } else if (info.flags.require) {
-                wu.events().fireOnRequire(new DefaultNInstallEvent(def, session, info.forIds.toArray(new NId[0]), reinstall));
             }
             if (def.descriptor().idType() == NIdType.EXTENSION) {
                 NExtensionListHelper h = new NExtensionListHelper(
