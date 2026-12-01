@@ -11,6 +11,8 @@ import net.thevpc.nuts.log.NLog;
 import net.thevpc.nuts.log.NMsgIntent;
 import net.thevpc.nuts.pipeline.NIterator;
 import net.thevpc.nuts.pipeline.NStream;
+import net.thevpc.nuts.runtime.standalone.definition.NDefinitionHelper;
+import net.thevpc.nuts.runtime.standalone.definition.filter.SafeNDefinitionFilter;
 import net.thevpc.nuts.runtime.standalone.repository.impl.toolbox.ToolboxRepoHelper;
 import net.thevpc.nuts.runtime.standalone.repository.impl.toolbox.ToolboxRepositoryModel;
 import net.thevpc.nuts.runtime.standalone.repository.impl.util.LocalUrlHelper;
@@ -158,16 +160,20 @@ public class JeditRepoHelper implements ToolboxRepoHelper {
         if (!baseIdFilterHelper.accept(id, basePaths)) {
             return null;
         }
+        SafeNDefinitionFilter safeFilter = new SafeNDefinitionFilter(filter, NMsg.ofC("repo %s", "jedit"));
         NIdBuilder idBuilder = NIdBuilder.of("org.jedit", "jedit");
         NStream<NId> stream = NPath.of("htmlfs+" + SF_BASE).stream()
                 .filter(NPath::isDirectory)
                 .map(p -> {
-                    String version = p.name();
-                    NId candidate = idBuilder.version(version).build();
-                    if (getInstallerUrl(candidate.version()) != null) {
-                        return candidate;
+                    NVersion version = NVersion.get(p.name()).orNull();
+                    if (version == null) {
+                        return null;
                     }
-                    return null;
+                    NId candidate = idBuilder.version(version).build();
+                    if (!safeFilter.acceptDefinition(NDefinitionHelper.ofIdOnlyFromRepo(candidate, repository, "JeditRepoHelper"))) {
+                        return null;
+                    }
+                    return getInstallerUrl(version) != null ? candidate : null;
                 }).nonNull();
         return stream.iterator();
     }

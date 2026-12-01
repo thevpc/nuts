@@ -11,11 +11,14 @@ import net.thevpc.nuts.core.NRepository;
 import net.thevpc.nuts.pipeline.NIterator;
 import net.thevpc.nuts.pipeline.NStream;
 import net.thevpc.nuts.platform.NEnv;
+import net.thevpc.nuts.runtime.standalone.definition.NDefinitionHelper;
+import net.thevpc.nuts.runtime.standalone.definition.filter.SafeNDefinitionFilter;
 import net.thevpc.nuts.runtime.standalone.platform.CorePlatformUtils;
 import net.thevpc.nuts.runtime.standalone.repository.impl.toolbox.ToolboxRepoHelper;
 import net.thevpc.nuts.runtime.standalone.repository.impl.toolbox.ToolboxRepositoryModel;
 import net.thevpc.nuts.runtime.standalone.repository.impl.util.LocalUrlHelper;
 import net.thevpc.nuts.runtime.standalone.repository.util.SingleBaseIdFilterHelper;
+import net.thevpc.nuts.text.NMsg;
 import net.thevpc.nuts.time.NDuration;
 import net.thevpc.nuts.util.NStringBuilder;
 
@@ -99,30 +102,39 @@ public class NetbeansRepoHelper implements ToolboxRepoHelper {
         if (!baseIdFilterHelper.accept(id, basePaths)) {
             return null;
         }
-        //List<NutsId> all = new ArrayList<>();
-//        NutsWorkspace ws = session.getWorkspace();
+        // the requested version (when any) must be applied here: the caller
+        // (NSearch) aggregates all versions of the artifact and then keeps the
+        // latest one, so returning every version regardless of the request used
+        // to "upgrade" an explicit #31 request to the newest #32 release.
+        SafeNDefinitionFilter safeFilter = new SafeNDefinitionFilter(filter, NMsg.ofC("repo %s", "netbeans"));
         NIdBuilder idBuilder = NIdBuilder.of("org.apache.netbeans", "netbeans");
         NStream<NId> stream1 = NPath.of("htmlfs+https://archive.apache.org/dist/netbeans/netbeans/").stream()
                 .filter(path -> path.isDirectory())
                 .map(p -> {
                     ///12.0/netbeans-12.0-bin.zip
-                    String version = p.name();
-                    NPath b = NPath.of("https://archive.apache.org/dist/netbeans/netbeans/" + version + "/netbeans-" + version + "-bin.zip");
-                    if (b.exists()) {
-                        return idBuilder.version(version).build();
+                    NVersion version = NVersion.get(p.name()).orNull();
+                    if (version == null) {
+                        return null;
                     }
-                    return null;
+                    NId candidate = idBuilder.version(version).build();
+                    if (!safeFilter.acceptDefinition(NDefinitionHelper.ofIdOnlyFromRepo(candidate, repository, "NetbeansRepoHelper"))) {
+                        return null;
+                    }
+                    return getUrl(version) != null ? candidate : null;
                 }).nonNull();
         NStream<NId> stream2 = NPath.of("htmlfs+https://downloads.apache.org/netbeans/netbeans/").stream()
                 .filter(path -> path.isDirectory())
                 .map(p -> {
                     ///12.0/netbeans-12.0-bin.zip
-                    String version = p.name();
-                    NPath b = NPath.of("https://downloads.apache.org/netbeans/netbeans/" + version + "/netbeans-" + version + "-bin.zip");
-                    if (b.exists()) {
-                        return idBuilder.version(version).build();
+                    NVersion version = NVersion.get(p.name()).orNull();
+                    if (version == null) {
+                        return null;
                     }
-                    return null;
+                    NId candidate = idBuilder.version(version).build();
+                    if (!safeFilter.acceptDefinition(NDefinitionHelper.ofIdOnlyFromRepo(candidate, repository, "NetbeansRepoHelper"))) {
+                        return null;
+                    }
+                    return getUrl(version) != null ? candidate : null;
                 }).nonNull();
         return stream1.concat(stream2).iterator();
     }
