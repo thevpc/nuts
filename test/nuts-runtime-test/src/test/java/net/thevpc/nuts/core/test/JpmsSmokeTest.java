@@ -38,6 +38,7 @@ public class JpmsSmokeTest {
 
     @Test
     public void runtimeJarHasVersionedModuleDescriptor() throws Exception {
+        assumeJdk9Plus();
         Path runtimeJar = requireJar(RUNTIME_GROUP, RUNTIME_VERSION,
                 "nuts-runtime-" + RUNTIME_VERSION + ".jar",
                 "nuts-runtime/target/nuts-runtime-" + RUNTIME_VERSION + ".jar");
@@ -65,6 +66,7 @@ public class JpmsSmokeTest {
 
     @Test
     public void providersAreDiscoverableOnModulePath() throws Exception {
+        assumeJdk9Plus();
         JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
         Assumptions.assumeTrue(compiler != null, "a JDK (not a JRE) is required for the JPMS smoke test");
 
@@ -113,6 +115,18 @@ public class JpmsSmokeTest {
         Assertions.assertTrue(output.contains("providers="), output);
         int providers = Integer.parseInt(output.trim().replace("providers=", ""));
         Assertions.assertTrue(providers >= 100, "expected JPMS providers, got: " + output);
+    }
+
+    /**
+     * JPMS and the {@code jar --describe-module}/{@code --module-path} tooling only exist on
+     * Java 9+. This project still builds on Java 8, where these tests have nothing to verify.
+     */
+    private static void assumeJdk9Plus() {
+        String specificationVersion = System.getProperty("java.specification.version", "1.8");
+        int major = specificationVersion.startsWith("1.")
+                ? Integer.parseInt(specificationVersion.substring(2))
+                : Integer.parseInt(specificationVersion.split("\\.")[0]);
+        Assumptions.assumeTrue(major >= 9, "JPMS smoke test requires Java 9+, running on " + specificationVersion);
     }
 
     /** Java 8-compatible process runner used for the JDK 9+ tooling invoked by this test. */
