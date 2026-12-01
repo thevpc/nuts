@@ -95,7 +95,7 @@ public class NMsgJFormatHelper extends AbstractNMsgFormatHelper {
 
     protected NText formatPlain(String ss) {
         NFormattedTextParts r = parseStyle(ss);
-        StringBuilder sb = new StringBuilder();
+        NTextBuilder sb = NTextBuilder.of();
         for (NFormattedTextPart part : r.getParts()) {
             if (part.isFormat()) {
                 String formatExt = "";
@@ -130,13 +130,21 @@ public class NMsgJFormatHelper extends AbstractNMsgFormatHelper {
                     String sb2 = MessageFormat.format("{0" + formatExt + "}", a);
                     sb.append(NText.ofStyled(sb2, NTextUtils.getSpecialLiteralType(a)));
                 } else {
-                    sb.append(MessageFormat.format("{0" + formatExt + "}", NText.of(a)));
+                    NText u = a instanceof NText ? (NText) a : NText.of(a);
+                    if (u.type() == NTextType.PLAIN) {
+                        sb.append(NText.ofPlain(MessageFormat.format("{0" + formatExt + "}", ((NTextPlain) u).value())));
+                    } else if (u.type() == NTextType.STYLED && ((NTextStyled) u).child().type() == NTextType.PLAIN) {
+                        sb.append(NText.ofStyled(MessageFormat.format("{0" + formatExt + "}",
+                                ((NTextPlain) ((NTextStyled) u).child()).value()), ((NTextStyled) u).styles()));
+                    } else {
+                        sb.append(u);
+                    }
                 }
                 gParamIndex++;
             } else {
                 sb.append(part.getValue());
             }
         }
-        return NText.of(sb.toString());
+        return sb.build();
     }
 }

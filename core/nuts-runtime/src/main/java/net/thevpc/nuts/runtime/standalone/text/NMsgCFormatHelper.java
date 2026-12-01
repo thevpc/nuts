@@ -96,8 +96,8 @@ public class NMsgCFormatHelper extends AbstractNMsgFormatHelper {
                         sb.append("null");
                     } else if (NTextUtils.isSpecialLiteral(a)) {
                         sb.append(NText.ofStyled(formatWith(spec, a), NTextUtils.getSpecialLiteralType(a)));
-                    } else if (a instanceof NText) {
-                        NText u = (NText) a;
+                    } else {
+                        NText u = a instanceof NText ? (NText) a : NText.of(a);
                         if (u.type() == NTextType.PLAIN) {
                             sb.append(NText.ofPlain(doFormatPlain(((NTextPlain) u).value(), spec)));
                         } else if (u.type() == NTextType.STYLED && ((NTextStyled) u).child().type() == NTextType.PLAIN) {
@@ -108,10 +108,6 @@ public class NMsgCFormatHelper extends AbstractNMsgFormatHelper {
                             //TODO : must support more complex NText tree
                             sb.append(u);
                         }
-                    } else {
-                        // any other value goes to Formatter untouched, so that conversions
-                        // like %c, %b or %tF keep working instead of seeing a String
-                        sb.append(NText.ofPlain(formatWith(spec, a)));
                     }
                 }
             } else {
