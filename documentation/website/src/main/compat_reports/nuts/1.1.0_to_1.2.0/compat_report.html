@@ -1,5 +1,5 @@
-<!-- kind:binary;verdict:compatible;affected:0;added:111;removed:0;type_problems_high:0;type_problems_medium:0;type_problems_low:0;method_problems_high:0;method_problems_medium:0;method_problems_low:0;checked_methods:14601;checked_types:1007;tool_version:2.4 -->
-<!-- kind:source;verdict:compatible;affected:0;added:111;removed:0;type_problems_high:0;type_problems_medium:0;type_problems_low:0;method_problems_high:0;method_problems_medium:0;method_problems_low:0;checked_methods:14601;checked_types:1007;tool_version:2.4 -->
+<!-- kind:binary;verdict:compatible;affected:0;added:114;removed:0;type_problems_high:0;type_problems_medium:0;type_problems_low:0;method_problems_high:0;method_problems_medium:0;method_problems_low:0;checked_methods:14604;checked_types:1007;tool_version:2.4 -->
+<!-- kind:source;verdict:incompatible;affected:0.3;added:114;removed:0;type_problems_high:2;type_problems_medium:0;type_problems_low:0;method_problems_high:0;method_problems_medium:0;method_problems_low:0;checked_methods:14604;checked_types:1007;tool_version:2.4 -->
 <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
 <html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en" lang="en">
 <head>
@@ -374,7 +374,7 @@ else if (window.attachEvent) window.attachEvent('onload', initTabs);
 <h2>Test Results</h2><hr/>
 <table class='summary'>
 <tr><th>Total Java Modules</th><td><a href='#Checked_Archives' style='color:Blue;'>1</a></td></tr>
-<tr><th>Total Methods / Classes</th><td>14601 / 1007</td></tr>
+<tr><th>Total Methods / Classes</th><td>14604 / 1007</td></tr>
 <tr><th>Compatibility</th>
 <td class='compatible'>100%</td>
 </tr>
@@ -382,7 +382,7 @@ else if (window.attachEvent) window.attachEvent('onload', initTabs);
 <h2>Problem Summary</h2><hr/>
 <table class='summary'>
 <tr><th></th><th style='text-align:center;'>Severity</th><th style='text-align:center;'>Count</th></tr>
-<tr><th>Added Methods</th><td>-</td><td class='new'><a href='#Binary_Added' style='color:Blue;'>111</a></td></tr>
+<tr><th>Added Methods</th><td>-</td><td class='new'><a href='#Binary_Added' style='color:Blue;'>114</a></td></tr>
 <tr><th>Removed Methods</th><td>High</td><td>0</td></tr>
 <tr><th rowspan='3'>Problems with<br/>Data Types</th><td>High</td><td>0</td></tr>
 <tr><td>Medium</td><td>0</td></tr>
@@ -390,9 +390,10 @@ else if (window.attachEvent) window.attachEvent('onload', initTabs);
 <tr><th rowspan='3'>Problems with<br/>Methods</th><td>High</td><td>0</td></tr>
 <tr><td>Medium</td><td>0</td></tr>
 <tr><td>Low</td><td>0</td></tr>
+<tr><th>Other Changes<br/>in Data Types</th><td>-</td><td class='passed'><a href='#Other_Binary_Changes_In_Types' style='color:Blue;'>2</a></td></tr>
 </table>
 
-<a name='Binary_Added'></a><h2>Added Methods <span class='new'>&nbsp;111&nbsp;</span></h2><hr/>
+<a name='Binary_Added'></a><h2>Added Methods <span class='new'>&nbsp;114&nbsp;</span></h2><hr/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NAttemptGuard.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.concurrent</span><br/>
 <span class="section" onclick="sC(this, 'c_1')">
@@ -864,295 +865,356 @@ NCircuitBreakerCallStore.compareAndSave&#160;<span class='sym_p'><span>(&#160;NC
 <span class='mngl'>net/thevpc/nuts/concurrent/NCircuitBreakerCallStore.compareAndSave:(Lnet/thevpc/nuts/concurrent/NCircuitBreakerCallModel;J)Z</span><br/><br/></div>
 
 <br/>
-<span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NExec.class</span><br/>
-<span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.command</span><br/>
+<span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NEnvCondition.class</span><br/>
+<span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.artifact</span><br/>
 <span class="section" onclick="sC(this, 'c_73')">
-NExec.detach&#160;<span class='sym_p'><span>(&#160;boolean <span class='color_p'>detach</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NExec</span></span>
+NEnvCondition.platformPreference&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;String</span></span>
 <br/>
 <div id="c_73" style="display:none;">
-<span class='mngl'>net/thevpc/nuts/command/NExec.detach:(Z)Lnet/thevpc/nuts/command/NExec;</span><br/><br/></div>
+<span class='mngl'>net/thevpc/nuts/artifact/NEnvCondition.platformPreference:()Ljava/lang/String;</span><br/><br/></div>
 
+<br/>
+<span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NEnvConditionBuilder.class</span><br/>
+<span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.artifact</span><br/>
 <span class="section" onclick="sC(this, 'c_74')">
-NExec.isDetach&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;boolean</span></span>
+NEnvConditionBuilder.platformPreference&#160;<span class='sym_p'>(&#160;)</span> <span class='attr'>[abstract]</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;String</span></span>
 <br/>
 <div id="c_74" style="display:none;">
+<span class='mngl'>net/thevpc/nuts/artifact/NEnvConditionBuilder.platformPreference:()Ljava/lang/String;</span><br/><br/></div>
+
+<span class="section" onclick="sC(this, 'c_75')">
+NEnvConditionBuilder.platformPreference&#160;<span class='sym_p'><span>(&#160;String <span class='color_p'>p1</span></span>&#160;)</span> <span class='attr'>[abstract]</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NEnvConditionBuilder</span></span>
+<br/>
+<div id="c_75" style="display:none;">
+<span class='mngl'>net/thevpc/nuts/artifact/NEnvConditionBuilder.platformPreference:(Ljava/lang/String;)Lnet/thevpc/nuts/artifact/NEnvConditionBuilder;</span><br/><br/></div>
+
+<br/>
+<span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NExec.class</span><br/>
+<span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.command</span><br/>
+<span class="section" onclick="sC(this, 'c_76')">
+NExec.detach&#160;<span class='sym_p'><span>(&#160;boolean <span class='color_p'>detach</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NExec</span></span>
+<br/>
+<div id="c_76" style="display:none;">
+<span class='mngl'>net/thevpc/nuts/command/NExec.detach:(Z)Lnet/thevpc/nuts/command/NExec;</span><br/><br/></div>
+
+<span class="section" onclick="sC(this, 'c_77')">
+NExec.isDetach&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;boolean</span></span>
+<br/>
+<div id="c_77" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/command/NExec.isDetach:()Z</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NExecutionContext.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.command</span><br/>
-<span class="section" onclick="sC(this, 'c_75')">
+<span class="section" onclick="sC(this, 'c_78')">
 NExecutionContext.isDetach&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;boolean</span></span>
 <br/>
-<div id="c_75" style="display:none;">
+<div id="c_78" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/command/NExecutionContext.isDetach:()Z</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NExtensions.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.ext</span><br/>
-<span class="section" onclick="sC(this, 'c_76')">
+<span class="section" onclick="sC(this, 'c_79')">
 NExtensions.createComponentOrNull&#160;<span class='sym_p'><span>(&#160;Class&lt;T&gt; <span class='color_p'>type</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;T</span></span>
 <br/>
-<div id="c_76" style="display:none;">
+<div id="c_79" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/ext/NExtensions.createComponentOrNull:(Ljava/lang/Class;)Ljava/lang/Object;</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NOnceValueModel.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.concurrent</span><br/>
-<span class="section" onclick="sC(this, 'c_77')">
+<span class="section" onclick="sC(this, 'c_80')">
 NOnceValueModel.leaseUntil&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;long</span></span>
 <br/>
-<div id="c_77" style="display:none;">
+<div id="c_80" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NOnceValueModel.leaseUntil:()J</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_78')">
+<span class="section" onclick="sC(this, 'c_81')">
 NOnceValueModel.leaseUntil&#160;<span class='sym_p'><span>(&#160;long <span class='color_p'>leaseUntil</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NOnceValueModel</span></span>
 <br/>
-<div id="c_78" style="display:none;">
+<div id="c_81" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NOnceValueModel.leaseUntil:(J)Lnet/thevpc/nuts/concurrent/NOnceValueModel;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_79')">
+<span class="section" onclick="sC(this, 'c_82')">
 NOnceValueModel.owner&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;String</span></span>
 <br/>
-<div id="c_79" style="display:none;">
+<div id="c_82" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NOnceValueModel.owner:()Ljava/lang/String;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_80')">
+<span class="section" onclick="sC(this, 'c_83')">
 NOnceValueModel.owner&#160;<span class='sym_p'><span>(&#160;String <span class='color_p'>owner</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NOnceValueModel</span></span>
 <br/>
-<div id="c_80" style="display:none;">
+<div id="c_83" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NOnceValueModel.owner:(Ljava/lang/String;)Lnet/thevpc/nuts/concurrent/NOnceValueModel;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_81')">
+<span class="section" onclick="sC(this, 'c_84')">
 NOnceValueModel.version&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;long</span></span>
 <br/>
-<div id="c_81" style="display:none;">
+<div id="c_84" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NOnceValueModel.version:()J</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_82')">
+<span class="section" onclick="sC(this, 'c_85')">
 NOnceValueModel.version&#160;<span class='sym_p'><span>(&#160;long <span class='color_p'>version</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NOnceValueModel</span></span>
 <br/>
-<div id="c_82" style="display:none;">
+<div id="c_85" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NOnceValueModel.version:(J)Lnet/thevpc/nuts/concurrent/NOnceValueModel;</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NOnceValueStore.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.concurrent</span><br/>
-<span class="section" onclick="sC(this, 'c_83')">
+<span class="section" onclick="sC(this, 'c_86')">
 NOnceValueStore.compareAndSave&#160;<span class='sym_p'><span>(&#160;NOnceValueModel <span class='color_p'>next</span></span>, <span>long <span class='color_p'>expectedVersion</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;boolean</span></span>
 <br/>
-<div id="c_83" style="display:none;">
+<div id="c_86" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NOnceValueStore.compareAndSave:(Lnet/thevpc/nuts/concurrent/NOnceValueModel;J)Z</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NRateLimitValueModel.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.concurrent</span><br/>
-<span class="section" onclick="sC(this, 'c_84')">
+<span class="section" onclick="sC(this, 'c_87')">
 NRateLimitValueModel.version&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;long</span></span>
 <br/>
-<div id="c_84" style="display:none;">
+<div id="c_87" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NRateLimitValueModel.version:()J</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_85')">
+<span class="section" onclick="sC(this, 'c_88')">
 NRateLimitValueModel.version&#160;<span class='sym_p'><span>(&#160;long <span class='color_p'>version</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NRateLimitValueModel</span></span>
 <br/>
-<div id="c_85" style="display:none;">
+<div id="c_88" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NRateLimitValueModel.version:(J)Lnet/thevpc/nuts/concurrent/NRateLimitValueModel;</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NRateLimitValueResult.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.concurrent</span><br/>
-<span class="section" onclick="sC(this, 'c_86')">
+<span class="section" onclick="sC(this, 'c_89')">
 NRateLimitValueResult.retryAfter&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NDuration</span></span>
 <br/>
-<div id="c_86" style="display:none;">
+<div id="c_89" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NRateLimitValueResult.retryAfter:()Lnet/thevpc/nuts/time/NDuration;</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NRateLimitValueStore.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.concurrent</span><br/>
-<span class="section" onclick="sC(this, 'c_87')">
+<span class="section" onclick="sC(this, 'c_90')">
 NRateLimitValueStore.compareAndSave&#160;<span class='sym_p'><span>(&#160;NRateLimitValueModel <span class='color_p'>next</span></span>, <span>long <span class='color_p'>expectedVersion</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;boolean</span></span>
 <br/>
-<div id="c_87" style="display:none;">
+<div id="c_90" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NRateLimitValueStore.compareAndSave:(Lnet/thevpc/nuts/concurrent/NRateLimitValueModel;J)Z</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NRetryCallModel.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.concurrent</span><br/>
-<span class="section" onclick="sC(this, 'c_88')">
+<span class="section" onclick="sC(this, 'c_91')">
 NRetryCallModel.leaseUntil&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;long</span></span>
 <br/>
-<div id="c_88" style="display:none;">
+<div id="c_91" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NRetryCallModel.leaseUntil:()J</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_89')">
+<span class="section" onclick="sC(this, 'c_92')">
 NRetryCallModel.leaseUntil&#160;<span class='sym_p'><span>(&#160;long <span class='color_p'>leaseUntil</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NRetryCallModel</span></span>
 <br/>
-<div id="c_89" style="display:none;">
+<div id="c_92" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NRetryCallModel.leaseUntil:(J)Lnet/thevpc/nuts/concurrent/NRetryCallModel;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_90')">
+<span class="section" onclick="sC(this, 'c_93')">
 NRetryCallModel.owner&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;String</span></span>
 <br/>
-<div id="c_90" style="display:none;">
+<div id="c_93" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NRetryCallModel.owner:()Ljava/lang/String;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_91')">
+<span class="section" onclick="sC(this, 'c_94')">
 NRetryCallModel.owner&#160;<span class='sym_p'><span>(&#160;String <span class='color_p'>owner</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NRetryCallModel</span></span>
 <br/>
-<div id="c_91" style="display:none;">
+<div id="c_94" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NRetryCallModel.owner:(Ljava/lang/String;)Lnet/thevpc/nuts/concurrent/NRetryCallModel;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_92')">
+<span class="section" onclick="sC(this, 'c_95')">
 NRetryCallModel.version&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;long</span></span>
 <br/>
-<div id="c_92" style="display:none;">
+<div id="c_95" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NRetryCallModel.version:()J</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_93')">
+<span class="section" onclick="sC(this, 'c_96')">
 NRetryCallModel.version&#160;<span class='sym_p'><span>(&#160;long <span class='color_p'>version</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NRetryCallModel</span></span>
 <br/>
-<div id="c_93" style="display:none;">
+<div id="c_96" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NRetryCallModel.version:(J)Lnet/thevpc/nuts/concurrent/NRetryCallModel;</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NRetryCallStore.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.concurrent</span><br/>
-<span class="section" onclick="sC(this, 'c_94')">
+<span class="section" onclick="sC(this, 'c_97')">
 NRetryCallStore.compareAndSave&#160;<span class='sym_p'><span>(&#160;NRetryCallModel <span class='color_p'>next</span></span>, <span>long <span class='color_p'>expectedVersion</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;boolean</span></span>
 <br/>
-<div id="c_94" style="display:none;">
+<div id="c_97" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NRetryCallStore.compareAndSave:(Lnet/thevpc/nuts/concurrent/NRetryCallModel;J)Z</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NSagaModel.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.concurrent</span><br/>
-<span class="section" onclick="sC(this, 'c_95')">
+<span class="section" onclick="sC(this, 'c_98')">
 NSagaModel.leaseUntil&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;long</span></span>
 <br/>
-<div id="c_95" style="display:none;">
+<div id="c_98" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NSagaModel.leaseUntil:()J</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_96')">
+<span class="section" onclick="sC(this, 'c_99')">
 NSagaModel.leaseUntil&#160;<span class='sym_p'><span>(&#160;long <span class='color_p'>leaseUntil</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NSagaModel</span></span>
 <br/>
-<div id="c_96" style="display:none;">
+<div id="c_99" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NSagaModel.leaseUntil:(J)Lnet/thevpc/nuts/concurrent/NSagaModel;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_97')">
+<span class="section" onclick="sC(this, 'c_100')">
 NSagaModel.owner&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;String</span></span>
 <br/>
-<div id="c_97" style="display:none;">
+<div id="c_100" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NSagaModel.owner:()Ljava/lang/String;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_98')">
+<span class="section" onclick="sC(this, 'c_101')">
 NSagaModel.owner&#160;<span class='sym_p'><span>(&#160;String <span class='color_p'>owner</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NSagaModel</span></span>
 <br/>
-<div id="c_98" style="display:none;">
+<div id="c_101" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NSagaModel.owner:(Ljava/lang/String;)Lnet/thevpc/nuts/concurrent/NSagaModel;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_99')">
+<span class="section" onclick="sC(this, 'c_102')">
 NSagaModel.version&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;long</span></span>
 <br/>
-<div id="c_99" style="display:none;">
+<div id="c_102" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NSagaModel.version:()J</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_100')">
+<span class="section" onclick="sC(this, 'c_103')">
 NSagaModel.version&#160;<span class='sym_p'><span>(&#160;long <span class='color_p'>version</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NSagaModel</span></span>
 <br/>
-<div id="c_100" style="display:none;">
+<div id="c_103" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NSagaModel.version:(J)Lnet/thevpc/nuts/concurrent/NSagaModel;</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NSagaStore.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.concurrent</span><br/>
-<span class="section" onclick="sC(this, 'c_101')">
+<span class="section" onclick="sC(this, 'c_104')">
 NSagaStore.compareAndSave&#160;<span class='sym_p'><span>(&#160;NSagaModel <span class='color_p'>next</span></span>, <span>long <span class='color_p'>expectedVersion</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;boolean</span></span>
 <br/>
-<div id="c_101" style="display:none;">
+<div id="c_104" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NSagaStore.compareAndSave:(Lnet/thevpc/nuts/concurrent/NSagaModel;J)Z</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NStringUtils.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.util</span><br/>
-<span class="section" onclick="sC(this, 'c_102')">
+<span class="section" onclick="sC(this, 'c_105')">
 NStringUtils.firstNonNull&#160;<span class='sym_p'><span>(&#160;String <span class='color_p'>a</span></span>, <span>String <span class='color_p'>b</span></span>&#160;)</span> <span class='attr'>[static]</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;String</span></span>
 <br/>
-<div id="c_102" style="display:none;">
+<div id="c_105" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/util/NStringUtils.firstNonNull:(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_103')">
+<span class="section" onclick="sC(this, 'c_106')">
 NStringUtils.nonNull&#160;<span class='sym_p'><span>(&#160;String <span class='color_p'>a</span></span>&#160;)</span> <span class='attr'>[static]</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;String</span></span>
 <br/>
-<div id="c_103" style="display:none;">
+<div id="c_106" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/util/NStringUtils.nonNull:(Ljava/lang/String;)Ljava/lang/String;</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NWorkBalancerBuilder.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.concurrent</span><br/>
-<span class="section" onclick="sC(this, 'c_104')">
+<span class="section" onclick="sC(this, 'c_107')">
 NWorkBalancerBuilder&lt;T&gt;.cluster&#160;<span class='sym_p'><span>(&#160;boolean <span class='color_p'>enabled</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NWorkBalancerBuilder&lt;T&gt;</span></span>
 <br/>
-<div id="c_104" style="display:none;">
+<div id="c_107" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NWorkBalancerBuilder.cluster:(Z)Lnet/thevpc/nuts/concurrent/NWorkBalancerBuilder;</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NWorkBalancerModel.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.concurrent</span><br/>
-<span class="section" onclick="sC(this, 'c_105')">
+<span class="section" onclick="sC(this, 'c_108')">
 NWorkBalancerModel.nodes&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;String</span></span>
 <br/>
-<div id="c_105" style="display:none;">
+<div id="c_108" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NWorkBalancerModel.nodes:()Ljava/lang/String;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_106')">
+<span class="section" onclick="sC(this, 'c_109')">
 NWorkBalancerModel.nodes&#160;<span class='sym_p'><span>(&#160;String <span class='color_p'>nodes</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NWorkBalancerModel</span></span>
 <br/>
-<div id="c_106" style="display:none;">
+<div id="c_109" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NWorkBalancerModel.nodes:(Ljava/lang/String;)Lnet/thevpc/nuts/concurrent/NWorkBalancerModel;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_107')">
+<span class="section" onclick="sC(this, 'c_110')">
 NWorkBalancerModel.version&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;long</span></span>
 <br/>
-<div id="c_107" style="display:none;">
+<div id="c_110" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NWorkBalancerModel.version:()J</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_108')">
+<span class="section" onclick="sC(this, 'c_111')">
 NWorkBalancerModel.version&#160;<span class='sym_p'><span>(&#160;long <span class='color_p'>version</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NWorkBalancerModel</span></span>
 <br/>
-<div id="c_108" style="display:none;">
+<div id="c_111" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NWorkBalancerModel.version:(J)Lnet/thevpc/nuts/concurrent/NWorkBalancerModel;</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NWorkBalancerStore.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.concurrent</span><br/>
-<span class="section" onclick="sC(this, 'c_109')">
+<span class="section" onclick="sC(this, 'c_112')">
 NWorkBalancerStore.compareAndSave&#160;<span class='sym_p'><span>(&#160;NWorkBalancerModel <span class='color_p'>next</span></span>, <span>long <span class='color_p'>expectedVersion</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;boolean</span></span>
 <br/>
-<div id="c_109" style="display:none;">
+<div id="c_112" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NWorkBalancerStore.compareAndSave:(Lnet/thevpc/nuts/concurrent/NWorkBalancerModel;J)Z</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NWorkBalancerWorkerLoad.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.concurrent</span><br/>
-<span class="section" onclick="sC(this, 'c_110')">
+<span class="section" onclick="sC(this, 'c_113')">
 NWorkBalancerWorkerLoad.clusterActiveJobsCount&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;long</span></span>
 <br/>
-<div id="c_110" style="display:none;">
+<div id="c_113" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NWorkBalancerWorkerLoad.clusterActiveJobsCount:()J</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NWorkspace.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.core</span><br/>
-<span class="section" onclick="sC(this, 'c_111')">
+<span class="section" onclick="sC(this, 'c_114')">
 NWorkspace.getOrNull&#160;<span class='sym_p'>(&#160;)</span> <span class='attr'>[static]</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NWorkspace</span></span>
 <br/>
-<div id="c_111" style="display:none;">
+<div id="c_114" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/core/NWorkspace.getOrNull:()Lnet/thevpc/nuts/core/NWorkspace;</span><br/><br/></div>
 
 <br/>
 <a class='top_ref' href='#Top'>to the top</a><br/>
+<a name='Other_Binary_Changes'></a><a name='Other_Binary_Changes_In_Types'></a>
+<h2>Other Changes in Data Types <span class='passed'>&nbsp;2&nbsp;</span></h2><hr/>
+<span class='jar'>nuts-1.1.0.jar</span><br/>
+<span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.artifact</span><br/>
+<span class="section" onclick="sC(this, 'c_115')">
+<span class='ext'>[+]</span> <span class='ttype'>interface</span> NEnvConditionBuilder <span class='passed'>&nbsp;2&nbsp;</span></span>
+<br/>
+<div id="c_115" style="display:none;">
+<table class='ptable'><tr><th width='2%'></th><th width='47%'>Change</th><th>Effect</th></tr><tr>
+<th>1</th>
+<td>Abstract method <span class='iname_b'><b>String</b> platformPreference&#160;<span class='sym_pd'>(&#160;)</span></span> has been added to this interface.</td>
+<td>No effect.</td>
+</tr>
+<tr>
+<th>2</th>
+<td>Abstract method <span class='iname_b'><b>NEnvConditionBuilder</b> platformPreference&#160;<span class='sym_pd'><span>(&#160;String</span>&#160;)</span></span> has been added to this interface.</td>
+<td>No effect.</td>
+</tr>
+</table><span class="sect_aff" onclick="sC(this, 'c_116')">
+[+] affected methods: 46 (0.3%)</span>
+<div id="c_116" style="display:none;">
+<div class='affected'><span class='iname_a'>NDependencyBuilder.condition&#160;<span class='sym_p'>(&#160;)</span></span><br/><div class='affect'>Return value  of this abstract method is of type 'NEnvConditionBuilder'.</div>
+<span class='iname_a'>NDependencyBuilder.condition&#160;<span class='sym_p'><span>(&#160;NEnvConditionBuilder <span class='focus_p'>p1</span></span>&#160;)</span></span><br/><div class='affect'>1st parameter 'p1'  of this abstract method is of type 'NEnvConditionBuilder'.</div>
+<span class='iname_a'>NDescriptorBuilder.condition&#160;<span class='sym_p'>(&#160;)</span></span><br/><div class='affect'>Return value  of this abstract method is of type 'NEnvConditionBuilder'.</div>
+<span class='iname_a'>NDescriptorBuilder.condition&#160;<span class='sym_p'><span>(&#160;NEnvConditionBuilder <span class='focus_p'>p1</span></span>&#160;)</span></span><br/><div class='affect'>1st parameter 'p1'  of this abstract method is of type 'NEnvConditionBuilder'.</div>
+<span class='iname_a'>NDescriptorPropertyBuilder.condition&#160;<span class='sym_p'>(&#160;)</span></span><br/><div class='affect'>Return value  of this abstract method is of type 'NEnvConditionBuilder'.</div>
+<span class='iname_a'>NDescriptorPropertyBuilder.condition&#160;<span class='sym_p'><span>(&#160;NEnvConditionBuilder <span class='focus_p'>p1</span></span>&#160;)</span></span><br/><div class='affect'>1st parameter 'p1'  of this abstract method is of type 'NEnvConditionBuilder'.</div>
+<span class='iname_a'>NEnvCondition.builder&#160;<span class='sym_p'>(&#160;)</span></span><br/><div class='affect'>Return value  of this abstract method is of type 'NEnvConditionBuilder'.</div>
+<span class='iname_a'>NEnvConditionBuilder.addArchs&#160;<span class='sym_p'><span>(&#160;String... <i>p1</i></span>&#160;)</span></span><br/><div class='affect'>This abstract method is from 'NEnvConditionBuilder' interface.</div>
+<span class='iname_a'>NEnvConditionBuilder.addArchs&#160;<span class='sym_p'><span>(&#160;String <i>p1</i></span>&#160;)</span></span><br/><div class='affect'>This abstract method is from 'NEnvConditionBuilder' interface.</div>
+<span class='iname_a'>NEnvConditionBuilder.addDesktopEnvironment&#160;<span class='sym_p'><span>(&#160;String <i>p1</i></span>&#160;)</span></span><br/><div class='affect'>This abstract method is from 'NEnvConditionBuilder' interface.</div>
+ <b>...</b>
+<br/>
+</div></div>
+<br/><br/></div>
+
+<br/><a class='top_ref' href='#Top'>to the top</a><br/>
 <a name='Checked_Archives'></a><h2>Java Archives <span class='gray'>&nbsp;1&nbsp;</span></h2>
 <hr/><div class='jar_list'>
 nuts-1.1.0.jar<br/>
@@ -1168,17 +1230,17 @@ nuts-1.1.0.jar<br/>
 <h2>Test Results</h2><hr/>
 <table class='summary'>
 <tr><th>Total Java Modules</th><td><a href='#Checked_Archives' style='color:Blue;'>1</a></td></tr>
-<tr><th>Total Methods / Classes</th><td>14601 / 1007</td></tr>
+<tr><th>Total Methods / Classes</th><td>14604 / 1007</td></tr>
 <tr><th>Compatibility</th>
-<td class='compatible'>100%</td>
+<td class='warning'>99.7%</td>
 </tr>
 </table>
 <h2>Problem Summary</h2><hr/>
 <table class='summary'>
 <tr><th></th><th style='text-align:center;'>Severity</th><th style='text-align:center;'>Count</th></tr>
-<tr><th>Added Methods</th><td>-</td><td class='new'><a href='#Source_Added' style='color:Blue;'>111</a></td></tr>
+<tr><th>Added Methods</th><td>-</td><td class='new'><a href='#Source_Added' style='color:Blue;'>114</a></td></tr>
 <tr><th>Removed Methods</th><td>High</td><td>0</td></tr>
-<tr><th rowspan='3'>Problems with<br/>Data Types</th><td>High</td><td>0</td></tr>
+<tr><th rowspan='3'>Problems with<br/>Data Types</th><td>High</td><td class='failed'><a href='#Type_Source_Problems_High' style='color:Blue;'>2</a></td></tr>
 <tr><td>Medium</td><td>0</td></tr>
 <tr><td>Low</td><td>0</td></tr>
 <tr><th rowspan='3'>Problems with<br/>Methods</th><td>High</td><td>0</td></tr>
@@ -1186,767 +1248,828 @@ nuts-1.1.0.jar<br/>
 <tr><td>Low</td><td>0</td></tr>
 </table>
 
-<a name='Source_Added'></a><h2>Added Methods <span class='new'>&nbsp;111&nbsp;</span></h2><hr/>
+<a name='Source_Added'></a><h2>Added Methods <span class='new'>&nbsp;114&nbsp;</span></h2><hr/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NAttemptGuard.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.concurrent</span><br/>
-<span class="section" onclick="sC(this, 'c_112')">
+<span class="section" onclick="sC(this, 'c_117')">
 NAttemptGuard.check&#160;<span class='sym_p'>(&#160;)</span> <span class='attr'>[abstract]</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NAttemptGuardState</span></span>
 <br/>
-<div id="c_112" style="display:none;">
+<div id="c_117" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuard.check:()Lnet/thevpc/nuts/concurrent/NAttemptGuardState;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_113')">
+<span class="section" onclick="sC(this, 'c_118')">
 NAttemptGuard.close&#160;<span class='sym_p'>(&#160;)</span> <span class='attr'>[abstract]</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;void</span></span>
 <br/>
-<div id="c_113" style="display:none;">
+<div id="c_118" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuard.close:()V</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_114')">
+<span class="section" onclick="sC(this, 'c_119')">
 NAttemptGuard.id&#160;<span class='sym_p'>(&#160;)</span> <span class='attr'>[abstract]</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;String</span></span>
 <br/>
-<div id="c_114" style="display:none;">
+<div id="c_119" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuard.id:()Ljava/lang/String;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_115')">
+<span class="section" onclick="sC(this, 'c_120')">
 NAttemptGuard.ofBuilder&#160;<span class='sym_p'><span>(&#160;String <span class='color_p'>id</span></span>&#160;)</span> <span class='attr'>[static]</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NAttemptGuardBuilder</span></span>
 <br/>
-<div id="c_115" style="display:none;">
+<div id="c_120" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuard.ofBuilder:(Ljava/lang/String;)Lnet/thevpc/nuts/concurrent/NAttemptGuardBuilder;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_116')">
+<span class="section" onclick="sC(this, 'c_121')">
 NAttemptGuard.recordFailure&#160;<span class='sym_p'>(&#160;)</span> <span class='attr'>[abstract]</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NAttemptGuardState</span></span>
 <br/>
-<div id="c_116" style="display:none;">
+<div id="c_121" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuard.recordFailure:()Lnet/thevpc/nuts/concurrent/NAttemptGuardState;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_117')">
+<span class="section" onclick="sC(this, 'c_122')">
 NAttemptGuard.recordSuccess&#160;<span class='sym_p'>(&#160;)</span> <span class='attr'>[abstract]</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NAttemptGuardState</span></span>
 <br/>
-<div id="c_117" style="display:none;">
+<div id="c_122" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuard.recordSuccess:()Lnet/thevpc/nuts/concurrent/NAttemptGuardState;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_118')">
+<span class="section" onclick="sC(this, 'c_123')">
 NAttemptGuard.reset&#160;<span class='sym_p'>(&#160;)</span> <span class='attr'>[abstract]</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;void</span></span>
 <br/>
-<div id="c_118" style="display:none;">
+<div id="c_123" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuard.reset:()V</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NAttemptGuardBuilder.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.concurrent</span><br/>
-<span class="section" onclick="sC(this, 'c_119')">
+<span class="section" onclick="sC(this, 'c_124')">
 NAttemptGuardBuilder.baseLock&#160;<span class='sym_p'><span>(&#160;NDuration <span class='color_p'>p1</span></span>&#160;)</span> <span class='attr'>[abstract]</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NAttemptGuardBuilder</span></span>
 <br/>
-<div id="c_119" style="display:none;">
+<div id="c_124" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardBuilder.baseLock:(Lnet/thevpc/nuts/time/NDuration;)Lnet/thevpc/nuts/concurrent/NAttemptGuardBuilder;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_120')">
+<span class="section" onclick="sC(this, 'c_125')">
 NAttemptGuardBuilder.build&#160;<span class='sym_p'>(&#160;)</span> <span class='attr'>[abstract]</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NAttemptGuard</span></span>
 <br/>
-<div id="c_120" style="display:none;">
+<div id="c_125" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardBuilder.build:()Lnet/thevpc/nuts/concurrent/NAttemptGuard;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_121')">
+<span class="section" onclick="sC(this, 'c_126')">
 NAttemptGuardBuilder.clock&#160;<span class='sym_p'><span>(&#160;Clock <span class='color_p'>p1</span></span>&#160;)</span> <span class='attr'>[abstract]</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NAttemptGuardBuilder</span></span>
 <br/>
-<div id="c_121" style="display:none;">
+<div id="c_126" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardBuilder.clock:(Ljava/time/Clock;)Lnet/thevpc/nuts/concurrent/NAttemptGuardBuilder;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_122')">
+<span class="section" onclick="sC(this, 'c_127')">
 NAttemptGuardBuilder.failureWindow&#160;<span class='sym_p'><span>(&#160;NDuration <span class='color_p'>p1</span></span>&#160;)</span> <span class='attr'>[abstract]</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NAttemptGuardBuilder</span></span>
 <br/>
-<div id="c_122" style="display:none;">
+<div id="c_127" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardBuilder.failureWindow:(Lnet/thevpc/nuts/time/NDuration;)Lnet/thevpc/nuts/concurrent/NAttemptGuardBuilder;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_123')">
+<span class="section" onclick="sC(this, 'c_128')">
 NAttemptGuardBuilder.id&#160;<span class='sym_p'><span>(&#160;String <span class='color_p'>p1</span></span>&#160;)</span> <span class='attr'>[abstract]</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NAttemptGuardBuilder</span></span>
 <br/>
-<div id="c_123" style="display:none;">
+<div id="c_128" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardBuilder.id:(Ljava/lang/String;)Lnet/thevpc/nuts/concurrent/NAttemptGuardBuilder;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_124')">
+<span class="section" onclick="sC(this, 'c_129')">
 NAttemptGuardBuilder.maxFailures&#160;<span class='sym_p'><span>(&#160;int <span class='color_p'>p1</span></span>&#160;)</span> <span class='attr'>[abstract]</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NAttemptGuardBuilder</span></span>
 <br/>
-<div id="c_124" style="display:none;">
+<div id="c_129" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardBuilder.maxFailures:(I)Lnet/thevpc/nuts/concurrent/NAttemptGuardBuilder;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_125')">
+<span class="section" onclick="sC(this, 'c_130')">
 NAttemptGuardBuilder.maxLock&#160;<span class='sym_p'><span>(&#160;NDuration <span class='color_p'>p1</span></span>&#160;)</span> <span class='attr'>[abstract]</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NAttemptGuardBuilder</span></span>
 <br/>
-<div id="c_125" style="display:none;">
+<div id="c_130" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardBuilder.maxLock:(Lnet/thevpc/nuts/time/NDuration;)Lnet/thevpc/nuts/concurrent/NAttemptGuardBuilder;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_126')">
+<span class="section" onclick="sC(this, 'c_131')">
 NAttemptGuardBuilder.multiplier&#160;<span class='sym_p'><span>(&#160;double <span class='color_p'>p1</span></span>&#160;)</span> <span class='attr'>[abstract]</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NAttemptGuardBuilder</span></span>
 <br/>
-<div id="c_126" style="display:none;">
+<div id="c_131" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardBuilder.multiplier:(D)Lnet/thevpc/nuts/concurrent/NAttemptGuardBuilder;</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NAttemptGuardFactory.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.concurrent</span><br/>
-<span class="section" onclick="sC(this, 'c_127')">
+<span class="section" onclick="sC(this, 'c_132')">
 NAttemptGuardFactory.configure&#160;<span class='sym_p'><span>(&#160;NAttemptGuardFactory <span class='color_p'>factory</span></span>&#160;)</span> <span class='attr'>[static]</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;void</span></span>
 <br/>
-<div id="c_127" style="display:none;">
+<div id="c_132" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardFactory.configure:(Lnet/thevpc/nuts/concurrent/NAttemptGuardFactory;)V</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_128')">
+<span class="section" onclick="sC(this, 'c_133')">
 NAttemptGuardFactory.of&#160;<span class='sym_p'>(&#160;)</span> <span class='attr'>[static]</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NAttemptGuardFactory</span></span>
 <br/>
-<div id="c_128" style="display:none;">
+<div id="c_133" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardFactory.of:()Lnet/thevpc/nuts/concurrent/NAttemptGuardFactory;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_129')">
+<span class="section" onclick="sC(this, 'c_134')">
 NAttemptGuardFactory.of&#160;<span class='sym_p'><span>(&#160;NAttemptGuardStore <span class='color_p'>store</span></span>&#160;)</span> <span class='attr'>[static]</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NAttemptGuardFactory</span></span>
 <br/>
-<div id="c_129" style="display:none;">
+<div id="c_134" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardFactory.of:(Lnet/thevpc/nuts/concurrent/NAttemptGuardStore;)Lnet/thevpc/nuts/concurrent/NAttemptGuardFactory;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_130')">
+<span class="section" onclick="sC(this, 'c_135')">
 NAttemptGuardFactory.ofBuilder&#160;<span class='sym_p'><span>(&#160;String <span class='color_p'>p1</span></span>&#160;)</span> <span class='attr'>[abstract]</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NAttemptGuardBuilder</span></span>
 <br/>
-<div id="c_130" style="display:none;">
+<div id="c_135" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardFactory.ofBuilder:(Ljava/lang/String;)Lnet/thevpc/nuts/concurrent/NAttemptGuardBuilder;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_131')">
+<span class="section" onclick="sC(this, 'c_136')">
 NAttemptGuardFactory.ofDefault&#160;<span class='sym_p'>(&#160;)</span> <span class='attr'>[static]</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NAttemptGuardFactory</span></span>
 <br/>
-<div id="c_131" style="display:none;">
+<div id="c_136" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardFactory.ofDefault:()Lnet/thevpc/nuts/concurrent/NAttemptGuardFactory;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_132')">
+<span class="section" onclick="sC(this, 'c_137')">
 NAttemptGuardFactory.ofMem&#160;<span class='sym_p'>(&#160;)</span> <span class='attr'>[static]</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NAttemptGuardFactory</span></span>
 <br/>
-<div id="c_132" style="display:none;">
+<div id="c_137" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardFactory.ofMem:()Lnet/thevpc/nuts/concurrent/NAttemptGuardFactory;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_133')">
+<span class="section" onclick="sC(this, 'c_138')">
 NAttemptGuardFactory.store&#160;<span class='sym_p'>(&#160;)</span> <span class='attr'>[abstract]</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NAttemptGuardStore</span></span>
 <br/>
-<div id="c_133" style="display:none;">
+<div id="c_138" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardFactory.store:()Lnet/thevpc/nuts/concurrent/NAttemptGuardStore;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_134')">
+<span class="section" onclick="sC(this, 'c_139')">
 NAttemptGuardFactory.withStore&#160;<span class='sym_p'><span>(&#160;NAttemptGuardStore <span class='color_p'>p1</span></span>&#160;)</span> <span class='attr'>[abstract]</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NAttemptGuardFactory</span></span>
 <br/>
-<div id="c_134" style="display:none;">
+<div id="c_139" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardFactory.withStore:(Lnet/thevpc/nuts/concurrent/NAttemptGuardStore;)Lnet/thevpc/nuts/concurrent/NAttemptGuardFactory;</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NAttemptGuardModel.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.concurrent</span><br/>
-<span class="section" onclick="sC(this, 'c_135')">
+<span class="section" onclick="sC(this, 'c_140')">
 NAttemptGuardModel.clone&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NAttemptGuardModel</span></span>
 <br/>
-<div id="c_135" style="display:none;">
+<div id="c_140" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardModel.clone:()Lnet/thevpc/nuts/concurrent/NAttemptGuardModel;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_136')">
+<span class="section" onclick="sC(this, 'c_141')">
 NAttemptGuardModel.clone&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;Object</span></span>
 <br/>
-<div id="c_136" style="display:none;">
+<div id="c_141" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardModel.clone:()Ljava/lang/Object;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_137')">
+<span class="section" onclick="sC(this, 'c_142')">
 NAttemptGuardModel.copy&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NAttemptGuardModel</span></span>
 <br/>
-<div id="c_137" style="display:none;">
+<div id="c_142" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardModel.copy:()Lnet/thevpc/nuts/concurrent/NAttemptGuardModel;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_138')">
+<span class="section" onclick="sC(this, 'c_143')">
 NAttemptGuardModel.copy&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;Object</span></span>
 <br/>
-<div id="c_138" style="display:none;">
+<div id="c_143" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardModel.copy:()Ljava/lang/Object;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_139')">
+<span class="section" onclick="sC(this, 'c_144')">
 NAttemptGuardModel.describe&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NElement</span></span>
 <br/>
-<div id="c_139" style="display:none;">
+<div id="c_144" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardModel.describe:()Lnet/thevpc/nuts/elem/NElement;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_140')">
+<span class="section" onclick="sC(this, 'c_145')">
 NAttemptGuardModel.equals&#160;<span class='sym_p'><span>(&#160;Object <span class='color_p'>o</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;boolean</span></span>
 <br/>
-<div id="c_140" style="display:none;">
+<div id="c_145" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardModel.equals:(Ljava/lang/Object;)Z</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_141')">
+<span class="section" onclick="sC(this, 'c_146')">
 NAttemptGuardModel.failures&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;int</span></span>
 <br/>
-<div id="c_141" style="display:none;">
+<div id="c_146" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardModel.failures:()I</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_142')">
+<span class="section" onclick="sC(this, 'c_147')">
 NAttemptGuardModel.failures&#160;<span class='sym_p'><span>(&#160;int <span class='color_p'>failures</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NAttemptGuardModel</span></span>
 <br/>
-<div id="c_142" style="display:none;">
+<div id="c_147" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardModel.failures:(I)Lnet/thevpc/nuts/concurrent/NAttemptGuardModel;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_143')">
+<span class="section" onclick="sC(this, 'c_148')">
 NAttemptGuardModel.hashCode&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;int</span></span>
 <br/>
-<div id="c_143" style="display:none;">
+<div id="c_148" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardModel.hashCode:()I</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_144')">
+<span class="section" onclick="sC(this, 'c_149')">
 NAttemptGuardModel.id&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;String</span></span>
 <br/>
-<div id="c_144" style="display:none;">
+<div id="c_149" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardModel.id:()Ljava/lang/String;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_145')">
+<span class="section" onclick="sC(this, 'c_150')">
 NAttemptGuardModel.id&#160;<span class='sym_p'><span>(&#160;String <span class='color_p'>id</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NAttemptGuardModel</span></span>
 <br/>
-<div id="c_145" style="display:none;">
+<div id="c_150" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardModel.id:(Ljava/lang/String;)Lnet/thevpc/nuts/concurrent/NAttemptGuardModel;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_146')">
+<span class="section" onclick="sC(this, 'c_151')">
 NAttemptGuardModel.lastAccess&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;long</span></span>
 <br/>
-<div id="c_146" style="display:none;">
+<div id="c_151" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardModel.lastAccess:()J</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_147')">
+<span class="section" onclick="sC(this, 'c_152')">
 NAttemptGuardModel.lastAccess&#160;<span class='sym_p'><span>(&#160;long <span class='color_p'>lastAccess</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NAttemptGuardModel</span></span>
 <br/>
-<div id="c_147" style="display:none;">
+<div id="c_152" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardModel.lastAccess:(J)Lnet/thevpc/nuts/concurrent/NAttemptGuardModel;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_148')">
+<span class="section" onclick="sC(this, 'c_153')">
 NAttemptGuardModel.lastFailureAt&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;long</span></span>
 <br/>
-<div id="c_148" style="display:none;">
+<div id="c_153" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardModel.lastFailureAt:()J</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_149')">
+<span class="section" onclick="sC(this, 'c_154')">
 NAttemptGuardModel.lastFailureAt&#160;<span class='sym_p'><span>(&#160;long <span class='color_p'>lastFailureAt</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NAttemptGuardModel</span></span>
 <br/>
-<div id="c_149" style="display:none;">
+<div id="c_154" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardModel.lastFailureAt:(J)Lnet/thevpc/nuts/concurrent/NAttemptGuardModel;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_150')">
+<span class="section" onclick="sC(this, 'c_155')">
 NAttemptGuardModel.level&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;int</span></span>
 <br/>
-<div id="c_150" style="display:none;">
+<div id="c_155" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardModel.level:()I</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_151')">
+<span class="section" onclick="sC(this, 'c_156')">
 NAttemptGuardModel.level&#160;<span class='sym_p'><span>(&#160;int <span class='color_p'>level</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NAttemptGuardModel</span></span>
 <br/>
-<div id="c_151" style="display:none;">
+<div id="c_156" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardModel.level:(I)Lnet/thevpc/nuts/concurrent/NAttemptGuardModel;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_152')">
+<span class="section" onclick="sC(this, 'c_157')">
 NAttemptGuardModel.lockedUntil&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;long</span></span>
 <br/>
-<div id="c_152" style="display:none;">
+<div id="c_157" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardModel.lockedUntil:()J</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_153')">
+<span class="section" onclick="sC(this, 'c_158')">
 NAttemptGuardModel.lockedUntil&#160;<span class='sym_p'><span>(&#160;long <span class='color_p'>lockedUntil</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NAttemptGuardModel</span></span>
 <br/>
-<div id="c_153" style="display:none;">
+<div id="c_158" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardModel.lockedUntil:(J)Lnet/thevpc/nuts/concurrent/NAttemptGuardModel;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_154')">
+<span class="section" onclick="sC(this, 'c_159')">
 NAttemptGuardModel.NAttemptGuardModel&#160;<span class='sym_p'>(&#160;)</span></span>
 <br/>
-<div id="c_154" style="display:none;">
+<div id="c_159" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardModel.&quot;&lt;init&gt;&quot;:()V</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_155')">
+<span class="section" onclick="sC(this, 'c_160')">
 NAttemptGuardModel.NAttemptGuardModel&#160;<span class='sym_p'><span>(&#160;String <span class='color_p'>id</span></span>&#160;)</span></span>
 <br/>
-<div id="c_155" style="display:none;">
+<div id="c_160" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardModel.&quot;&lt;init&gt;&quot;:(Ljava/lang/String;)V</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_156')">
+<span class="section" onclick="sC(this, 'c_161')">
 NAttemptGuardModel.toString&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;String</span></span>
 <br/>
-<div id="c_156" style="display:none;">
+<div id="c_161" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardModel.toString:()Ljava/lang/String;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_157')">
+<span class="section" onclick="sC(this, 'c_162')">
 NAttemptGuardModel.version&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;long</span></span>
 <br/>
-<div id="c_157" style="display:none;">
+<div id="c_162" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardModel.version:()J</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_158')">
+<span class="section" onclick="sC(this, 'c_163')">
 NAttemptGuardModel.version&#160;<span class='sym_p'><span>(&#160;long <span class='color_p'>version</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NAttemptGuardModel</span></span>
 <br/>
-<div id="c_158" style="display:none;">
+<div id="c_163" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardModel.version:(J)Lnet/thevpc/nuts/concurrent/NAttemptGuardModel;</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NAttemptGuardState.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.concurrent</span><br/>
-<span class="section" onclick="sC(this, 'c_159')">
+<span class="section" onclick="sC(this, 'c_164')">
 NAttemptGuardState.failures&#160;<span class='sym_p'>(&#160;)</span> <span class='attr'>[abstract]</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;int</span></span>
 <br/>
-<div id="c_159" style="display:none;">
+<div id="c_164" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardState.failures:()I</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_160')">
+<span class="section" onclick="sC(this, 'c_165')">
 NAttemptGuardState.id&#160;<span class='sym_p'>(&#160;)</span> <span class='attr'>[abstract]</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;String</span></span>
 <br/>
-<div id="c_160" style="display:none;">
+<div id="c_165" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardState.id:()Ljava/lang/String;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_161')">
+<span class="section" onclick="sC(this, 'c_166')">
 NAttemptGuardState.level&#160;<span class='sym_p'>(&#160;)</span> <span class='attr'>[abstract]</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;int</span></span>
 <br/>
-<div id="c_161" style="display:none;">
+<div id="c_166" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardState.level:()I</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_162')">
+<span class="section" onclick="sC(this, 'c_167')">
 NAttemptGuardState.locked&#160;<span class='sym_p'>(&#160;)</span> <span class='attr'>[abstract]</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;boolean</span></span>
 <br/>
-<div id="c_162" style="display:none;">
+<div id="c_167" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardState.locked:()Z</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_163')">
+<span class="section" onclick="sC(this, 'c_168')">
 NAttemptGuardState.lockedUntil&#160;<span class='sym_p'>(&#160;)</span> <span class='attr'>[abstract]</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;Instant</span></span>
 <br/>
-<div id="c_163" style="display:none;">
+<div id="c_168" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardState.lockedUntil:()Ljava/time/Instant;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_164')">
+<span class="section" onclick="sC(this, 'c_169')">
 NAttemptGuardState.retryAfter&#160;<span class='sym_p'>(&#160;)</span> <span class='attr'>[abstract]</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NDuration</span></span>
 <br/>
-<div id="c_164" style="display:none;">
+<div id="c_169" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardState.retryAfter:()Lnet/thevpc/nuts/time/NDuration;</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NAttemptGuardStore.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.concurrent</span><br/>
-<span class="section" onclick="sC(this, 'c_165')">
+<span class="section" onclick="sC(this, 'c_170')">
 NAttemptGuardStore.compareAndSave&#160;<span class='sym_p'><span>(&#160;NAttemptGuardModel <span class='color_p'>p1</span></span>, <span>long <span class='color_p'>p2</span></span>&#160;)</span> <span class='attr'>[abstract]</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;boolean</span></span>
 <br/>
-<div id="c_165" style="display:none;">
+<div id="c_170" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardStore.compareAndSave:(Lnet/thevpc/nuts/concurrent/NAttemptGuardModel;J)Z</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_166')">
+<span class="section" onclick="sC(this, 'c_171')">
 NAttemptGuardStore.delete&#160;<span class='sym_p'><span>(&#160;String <span class='color_p'>p1</span></span>&#160;)</span> <span class='attr'>[abstract]</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;boolean</span></span>
 <br/>
-<div id="c_166" style="display:none;">
+<div id="c_171" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardStore.delete:(Ljava/lang/String;)Z</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_167')">
+<span class="section" onclick="sC(this, 'c_172')">
 NAttemptGuardStore.load&#160;<span class='sym_p'><span>(&#160;String <span class='color_p'>p1</span></span>&#160;)</span> <span class='attr'>[abstract]</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NAttemptGuardModel</span></span>
 <br/>
-<div id="c_167" style="display:none;">
+<div id="c_172" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NAttemptGuardStore.load:(Ljava/lang/String;)Lnet/thevpc/nuts/concurrent/NAttemptGuardModel;</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NBulkheadCallModel.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.concurrent</span><br/>
-<span class="section" onclick="sC(this, 'c_168')">
+<span class="section" onclick="sC(this, 'c_173')">
 NBulkheadCallModel.permits&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;String</span></span>
 <br/>
-<div id="c_168" style="display:none;">
+<div id="c_173" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NBulkheadCallModel.permits:()Ljava/lang/String;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_169')">
+<span class="section" onclick="sC(this, 'c_174')">
 NBulkheadCallModel.permits&#160;<span class='sym_p'><span>(&#160;String <span class='color_p'>permits</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NBulkheadCallModel</span></span>
 <br/>
-<div id="c_169" style="display:none;">
+<div id="c_174" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NBulkheadCallModel.permits:(Ljava/lang/String;)Lnet/thevpc/nuts/concurrent/NBulkheadCallModel;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_170')">
+<span class="section" onclick="sC(this, 'c_175')">
 NBulkheadCallModel.version&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;long</span></span>
 <br/>
-<div id="c_170" style="display:none;">
+<div id="c_175" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NBulkheadCallModel.version:()J</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_171')">
+<span class="section" onclick="sC(this, 'c_176')">
 NBulkheadCallModel.version&#160;<span class='sym_p'><span>(&#160;long <span class='color_p'>version</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NBulkheadCallModel</span></span>
 <br/>
-<div id="c_171" style="display:none;">
+<div id="c_176" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NBulkheadCallModel.version:(J)Lnet/thevpc/nuts/concurrent/NBulkheadCallModel;</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NBulkheadCallStore.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.concurrent</span><br/>
-<span class="section" onclick="sC(this, 'c_172')">
+<span class="section" onclick="sC(this, 'c_177')">
 NBulkheadCallStore.compareAndSave&#160;<span class='sym_p'><span>(&#160;NBulkheadCallModel <span class='color_p'>next</span></span>, <span>long <span class='color_p'>expectedVersion</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;boolean</span></span>
 <br/>
-<div id="c_172" style="display:none;">
+<div id="c_177" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NBulkheadCallStore.compareAndSave:(Lnet/thevpc/nuts/concurrent/NBulkheadCallModel;J)Z</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NCachedValueModel.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.concurrent</span><br/>
-<span class="section" onclick="sC(this, 'c_173')">
+<span class="section" onclick="sC(this, 'c_178')">
 NCachedValueModel.leaseUntil&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;long</span></span>
 <br/>
-<div id="c_173" style="display:none;">
+<div id="c_178" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NCachedValueModel.leaseUntil:()J</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_174')">
+<span class="section" onclick="sC(this, 'c_179')">
 NCachedValueModel.leaseUntil&#160;<span class='sym_p'><span>(&#160;long <span class='color_p'>leaseUntil</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NCachedValueModel</span></span>
 <br/>
-<div id="c_174" style="display:none;">
+<div id="c_179" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NCachedValueModel.leaseUntil:(J)Lnet/thevpc/nuts/concurrent/NCachedValueModel;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_175')">
+<span class="section" onclick="sC(this, 'c_180')">
 NCachedValueModel.owner&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;String</span></span>
 <br/>
-<div id="c_175" style="display:none;">
+<div id="c_180" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NCachedValueModel.owner:()Ljava/lang/String;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_176')">
+<span class="section" onclick="sC(this, 'c_181')">
 NCachedValueModel.owner&#160;<span class='sym_p'><span>(&#160;String <span class='color_p'>owner</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NCachedValueModel</span></span>
 <br/>
-<div id="c_176" style="display:none;">
+<div id="c_181" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NCachedValueModel.owner:(Ljava/lang/String;)Lnet/thevpc/nuts/concurrent/NCachedValueModel;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_177')">
+<span class="section" onclick="sC(this, 'c_182')">
 NCachedValueModel.version&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;long</span></span>
 <br/>
-<div id="c_177" style="display:none;">
+<div id="c_182" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NCachedValueModel.version:()J</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_178')">
+<span class="section" onclick="sC(this, 'c_183')">
 NCachedValueModel.version&#160;<span class='sym_p'><span>(&#160;long <span class='color_p'>version</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NCachedValueModel</span></span>
 <br/>
-<div id="c_178" style="display:none;">
+<div id="c_183" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NCachedValueModel.version:(J)Lnet/thevpc/nuts/concurrent/NCachedValueModel;</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NCachedValueStore.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.concurrent</span><br/>
-<span class="section" onclick="sC(this, 'c_179')">
+<span class="section" onclick="sC(this, 'c_184')">
 NCachedValueStore.compareAndSave&#160;<span class='sym_p'><span>(&#160;NCachedValueModel <span class='color_p'>next</span></span>, <span>long <span class='color_p'>expectedVersion</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;boolean</span></span>
 <br/>
-<div id="c_179" style="display:none;">
+<div id="c_184" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NCachedValueStore.compareAndSave:(Lnet/thevpc/nuts/concurrent/NCachedValueModel;J)Z</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NCharEscapeSet.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.util</span><br/>
-<span class="section" onclick="sC(this, 'c_180')">
+<span class="section" onclick="sC(this, 'c_185')">
 NCharEscapeSet.containsAlwaysEscapable&#160;<span class='sym_p'><span>(&#160;CharSequence <span class='color_p'>text</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;boolean</span></span>
 <br/>
-<div id="c_180" style="display:none;">
+<div id="c_185" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/util/NCharEscapeSet.containsAlwaysEscapable:(Ljava/lang/CharSequence;)Z</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NCircuitBreakerCallModel.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.concurrent</span><br/>
-<span class="section" onclick="sC(this, 'c_181')">
+<span class="section" onclick="sC(this, 'c_186')">
 NCircuitBreakerCallModel.version&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;long</span></span>
 <br/>
-<div id="c_181" style="display:none;">
+<div id="c_186" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NCircuitBreakerCallModel.version:()J</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_182')">
+<span class="section" onclick="sC(this, 'c_187')">
 NCircuitBreakerCallModel.version&#160;<span class='sym_p'><span>(&#160;long <span class='color_p'>version</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NCircuitBreakerCallModel</span></span>
 <br/>
-<div id="c_182" style="display:none;">
+<div id="c_187" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NCircuitBreakerCallModel.version:(J)Lnet/thevpc/nuts/concurrent/NCircuitBreakerCallModel;</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NCircuitBreakerCallStore.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.concurrent</span><br/>
-<span class="section" onclick="sC(this, 'c_183')">
+<span class="section" onclick="sC(this, 'c_188')">
 NCircuitBreakerCallStore.compareAndSave&#160;<span class='sym_p'><span>(&#160;NCircuitBreakerCallModel <span class='color_p'>next</span></span>, <span>long <span class='color_p'>expectedVersion</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;boolean</span></span>
 <br/>
-<div id="c_183" style="display:none;">
+<div id="c_188" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NCircuitBreakerCallStore.compareAndSave:(Lnet/thevpc/nuts/concurrent/NCircuitBreakerCallModel;J)Z</span><br/><br/></div>
+
+<br/>
+<span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NEnvCondition.class</span><br/>
+<span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.artifact</span><br/>
+<span class="section" onclick="sC(this, 'c_189')">
+NEnvCondition.platformPreference&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;String</span></span>
+<br/>
+<div id="c_189" style="display:none;">
+<span class='mngl'>net/thevpc/nuts/artifact/NEnvCondition.platformPreference:()Ljava/lang/String;</span><br/><br/></div>
+
+<br/>
+<span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NEnvConditionBuilder.class</span><br/>
+<span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.artifact</span><br/>
+<span class="section" onclick="sC(this, 'c_190')">
+NEnvConditionBuilder.platformPreference&#160;<span class='sym_p'>(&#160;)</span> <span class='attr'>[abstract]</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;String</span></span>
+<br/>
+<div id="c_190" style="display:none;">
+<span class='mngl'>net/thevpc/nuts/artifact/NEnvConditionBuilder.platformPreference:()Ljava/lang/String;</span><br/><br/></div>
+
+<span class="section" onclick="sC(this, 'c_191')">
+NEnvConditionBuilder.platformPreference&#160;<span class='sym_p'><span>(&#160;String <span class='color_p'>p1</span></span>&#160;)</span> <span class='attr'>[abstract]</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NEnvConditionBuilder</span></span>
+<br/>
+<div id="c_191" style="display:none;">
+<span class='mngl'>net/thevpc/nuts/artifact/NEnvConditionBuilder.platformPreference:(Ljava/lang/String;)Lnet/thevpc/nuts/artifact/NEnvConditionBuilder;</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NExec.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.command</span><br/>
-<span class="section" onclick="sC(this, 'c_184')">
+<span class="section" onclick="sC(this, 'c_192')">
 NExec.detach&#160;<span class='sym_p'><span>(&#160;boolean <span class='color_p'>detach</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NExec</span></span>
 <br/>
-<div id="c_184" style="display:none;">
+<div id="c_192" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/command/NExec.detach:(Z)Lnet/thevpc/nuts/command/NExec;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_185')">
+<span class="section" onclick="sC(this, 'c_193')">
 NExec.isDetach&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;boolean</span></span>
 <br/>
-<div id="c_185" style="display:none;">
+<div id="c_193" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/command/NExec.isDetach:()Z</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NExecutionContext.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.command</span><br/>
-<span class="section" onclick="sC(this, 'c_186')">
+<span class="section" onclick="sC(this, 'c_194')">
 NExecutionContext.isDetach&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;boolean</span></span>
 <br/>
-<div id="c_186" style="display:none;">
+<div id="c_194" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/command/NExecutionContext.isDetach:()Z</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NExtensions.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.ext</span><br/>
-<span class="section" onclick="sC(this, 'c_187')">
+<span class="section" onclick="sC(this, 'c_195')">
 NExtensions.createComponentOrNull&#160;<span class='sym_p'><span>(&#160;Class&lt;T&gt; <span class='color_p'>type</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;T</span></span>
 <br/>
-<div id="c_187" style="display:none;">
+<div id="c_195" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/ext/NExtensions.createComponentOrNull:(Ljava/lang/Class;)Ljava/lang/Object;</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NOnceValueModel.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.concurrent</span><br/>
-<span class="section" onclick="sC(this, 'c_188')">
+<span class="section" onclick="sC(this, 'c_196')">
 NOnceValueModel.leaseUntil&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;long</span></span>
 <br/>
-<div id="c_188" style="display:none;">
+<div id="c_196" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NOnceValueModel.leaseUntil:()J</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_189')">
+<span class="section" onclick="sC(this, 'c_197')">
 NOnceValueModel.leaseUntil&#160;<span class='sym_p'><span>(&#160;long <span class='color_p'>leaseUntil</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NOnceValueModel</span></span>
 <br/>
-<div id="c_189" style="display:none;">
+<div id="c_197" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NOnceValueModel.leaseUntil:(J)Lnet/thevpc/nuts/concurrent/NOnceValueModel;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_190')">
+<span class="section" onclick="sC(this, 'c_198')">
 NOnceValueModel.owner&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;String</span></span>
 <br/>
-<div id="c_190" style="display:none;">
+<div id="c_198" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NOnceValueModel.owner:()Ljava/lang/String;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_191')">
+<span class="section" onclick="sC(this, 'c_199')">
 NOnceValueModel.owner&#160;<span class='sym_p'><span>(&#160;String <span class='color_p'>owner</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NOnceValueModel</span></span>
 <br/>
-<div id="c_191" style="display:none;">
+<div id="c_199" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NOnceValueModel.owner:(Ljava/lang/String;)Lnet/thevpc/nuts/concurrent/NOnceValueModel;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_192')">
+<span class="section" onclick="sC(this, 'c_200')">
 NOnceValueModel.version&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;long</span></span>
 <br/>
-<div id="c_192" style="display:none;">
+<div id="c_200" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NOnceValueModel.version:()J</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_193')">
+<span class="section" onclick="sC(this, 'c_201')">
 NOnceValueModel.version&#160;<span class='sym_p'><span>(&#160;long <span class='color_p'>version</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NOnceValueModel</span></span>
 <br/>
-<div id="c_193" style="display:none;">
+<div id="c_201" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NOnceValueModel.version:(J)Lnet/thevpc/nuts/concurrent/NOnceValueModel;</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NOnceValueStore.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.concurrent</span><br/>
-<span class="section" onclick="sC(this, 'c_194')">
+<span class="section" onclick="sC(this, 'c_202')">
 NOnceValueStore.compareAndSave&#160;<span class='sym_p'><span>(&#160;NOnceValueModel <span class='color_p'>next</span></span>, <span>long <span class='color_p'>expectedVersion</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;boolean</span></span>
 <br/>
-<div id="c_194" style="display:none;">
+<div id="c_202" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NOnceValueStore.compareAndSave:(Lnet/thevpc/nuts/concurrent/NOnceValueModel;J)Z</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NRateLimitValueModel.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.concurrent</span><br/>
-<span class="section" onclick="sC(this, 'c_195')">
+<span class="section" onclick="sC(this, 'c_203')">
 NRateLimitValueModel.version&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;long</span></span>
 <br/>
-<div id="c_195" style="display:none;">
+<div id="c_203" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NRateLimitValueModel.version:()J</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_196')">
+<span class="section" onclick="sC(this, 'c_204')">
 NRateLimitValueModel.version&#160;<span class='sym_p'><span>(&#160;long <span class='color_p'>version</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NRateLimitValueModel</span></span>
 <br/>
-<div id="c_196" style="display:none;">
+<div id="c_204" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NRateLimitValueModel.version:(J)Lnet/thevpc/nuts/concurrent/NRateLimitValueModel;</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NRateLimitValueResult.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.concurrent</span><br/>
-<span class="section" onclick="sC(this, 'c_197')">
+<span class="section" onclick="sC(this, 'c_205')">
 NRateLimitValueResult.retryAfter&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NDuration</span></span>
 <br/>
-<div id="c_197" style="display:none;">
+<div id="c_205" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NRateLimitValueResult.retryAfter:()Lnet/thevpc/nuts/time/NDuration;</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NRateLimitValueStore.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.concurrent</span><br/>
-<span class="section" onclick="sC(this, 'c_198')">
+<span class="section" onclick="sC(this, 'c_206')">
 NRateLimitValueStore.compareAndSave&#160;<span class='sym_p'><span>(&#160;NRateLimitValueModel <span class='color_p'>next</span></span>, <span>long <span class='color_p'>expectedVersion</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;boolean</span></span>
 <br/>
-<div id="c_198" style="display:none;">
+<div id="c_206" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NRateLimitValueStore.compareAndSave:(Lnet/thevpc/nuts/concurrent/NRateLimitValueModel;J)Z</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NRetryCallModel.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.concurrent</span><br/>
-<span class="section" onclick="sC(this, 'c_199')">
+<span class="section" onclick="sC(this, 'c_207')">
 NRetryCallModel.leaseUntil&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;long</span></span>
 <br/>
-<div id="c_199" style="display:none;">
+<div id="c_207" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NRetryCallModel.leaseUntil:()J</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_200')">
+<span class="section" onclick="sC(this, 'c_208')">
 NRetryCallModel.leaseUntil&#160;<span class='sym_p'><span>(&#160;long <span class='color_p'>leaseUntil</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NRetryCallModel</span></span>
 <br/>
-<div id="c_200" style="display:none;">
+<div id="c_208" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NRetryCallModel.leaseUntil:(J)Lnet/thevpc/nuts/concurrent/NRetryCallModel;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_201')">
+<span class="section" onclick="sC(this, 'c_209')">
 NRetryCallModel.owner&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;String</span></span>
 <br/>
-<div id="c_201" style="display:none;">
+<div id="c_209" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NRetryCallModel.owner:()Ljava/lang/String;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_202')">
+<span class="section" onclick="sC(this, 'c_210')">
 NRetryCallModel.owner&#160;<span class='sym_p'><span>(&#160;String <span class='color_p'>owner</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NRetryCallModel</span></span>
 <br/>
-<div id="c_202" style="display:none;">
+<div id="c_210" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NRetryCallModel.owner:(Ljava/lang/String;)Lnet/thevpc/nuts/concurrent/NRetryCallModel;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_203')">
+<span class="section" onclick="sC(this, 'c_211')">
 NRetryCallModel.version&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;long</span></span>
 <br/>
-<div id="c_203" style="display:none;">
+<div id="c_211" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NRetryCallModel.version:()J</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_204')">
+<span class="section" onclick="sC(this, 'c_212')">
 NRetryCallModel.version&#160;<span class='sym_p'><span>(&#160;long <span class='color_p'>version</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NRetryCallModel</span></span>
 <br/>
-<div id="c_204" style="display:none;">
+<div id="c_212" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NRetryCallModel.version:(J)Lnet/thevpc/nuts/concurrent/NRetryCallModel;</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NRetryCallStore.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.concurrent</span><br/>
-<span class="section" onclick="sC(this, 'c_205')">
+<span class="section" onclick="sC(this, 'c_213')">
 NRetryCallStore.compareAndSave&#160;<span class='sym_p'><span>(&#160;NRetryCallModel <span class='color_p'>next</span></span>, <span>long <span class='color_p'>expectedVersion</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;boolean</span></span>
 <br/>
-<div id="c_205" style="display:none;">
+<div id="c_213" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NRetryCallStore.compareAndSave:(Lnet/thevpc/nuts/concurrent/NRetryCallModel;J)Z</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NSagaModel.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.concurrent</span><br/>
-<span class="section" onclick="sC(this, 'c_206')">
+<span class="section" onclick="sC(this, 'c_214')">
 NSagaModel.leaseUntil&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;long</span></span>
 <br/>
-<div id="c_206" style="display:none;">
+<div id="c_214" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NSagaModel.leaseUntil:()J</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_207')">
+<span class="section" onclick="sC(this, 'c_215')">
 NSagaModel.leaseUntil&#160;<span class='sym_p'><span>(&#160;long <span class='color_p'>leaseUntil</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NSagaModel</span></span>
 <br/>
-<div id="c_207" style="display:none;">
+<div id="c_215" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NSagaModel.leaseUntil:(J)Lnet/thevpc/nuts/concurrent/NSagaModel;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_208')">
+<span class="section" onclick="sC(this, 'c_216')">
 NSagaModel.owner&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;String</span></span>
 <br/>
-<div id="c_208" style="display:none;">
+<div id="c_216" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NSagaModel.owner:()Ljava/lang/String;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_209')">
+<span class="section" onclick="sC(this, 'c_217')">
 NSagaModel.owner&#160;<span class='sym_p'><span>(&#160;String <span class='color_p'>owner</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NSagaModel</span></span>
 <br/>
-<div id="c_209" style="display:none;">
+<div id="c_217" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NSagaModel.owner:(Ljava/lang/String;)Lnet/thevpc/nuts/concurrent/NSagaModel;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_210')">
+<span class="section" onclick="sC(this, 'c_218')">
 NSagaModel.version&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;long</span></span>
 <br/>
-<div id="c_210" style="display:none;">
+<div id="c_218" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NSagaModel.version:()J</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_211')">
+<span class="section" onclick="sC(this, 'c_219')">
 NSagaModel.version&#160;<span class='sym_p'><span>(&#160;long <span class='color_p'>version</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NSagaModel</span></span>
 <br/>
-<div id="c_211" style="display:none;">
+<div id="c_219" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NSagaModel.version:(J)Lnet/thevpc/nuts/concurrent/NSagaModel;</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NSagaStore.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.concurrent</span><br/>
-<span class="section" onclick="sC(this, 'c_212')">
+<span class="section" onclick="sC(this, 'c_220')">
 NSagaStore.compareAndSave&#160;<span class='sym_p'><span>(&#160;NSagaModel <span class='color_p'>next</span></span>, <span>long <span class='color_p'>expectedVersion</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;boolean</span></span>
 <br/>
-<div id="c_212" style="display:none;">
+<div id="c_220" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NSagaStore.compareAndSave:(Lnet/thevpc/nuts/concurrent/NSagaModel;J)Z</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NStringUtils.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.util</span><br/>
-<span class="section" onclick="sC(this, 'c_213')">
+<span class="section" onclick="sC(this, 'c_221')">
 NStringUtils.firstNonNull&#160;<span class='sym_p'><span>(&#160;String <span class='color_p'>a</span></span>, <span>String <span class='color_p'>b</span></span>&#160;)</span> <span class='attr'>[static]</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;String</span></span>
 <br/>
-<div id="c_213" style="display:none;">
+<div id="c_221" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/util/NStringUtils.firstNonNull:(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_214')">
+<span class="section" onclick="sC(this, 'c_222')">
 NStringUtils.nonNull&#160;<span class='sym_p'><span>(&#160;String <span class='color_p'>a</span></span>&#160;)</span> <span class='attr'>[static]</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;String</span></span>
 <br/>
-<div id="c_214" style="display:none;">
+<div id="c_222" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/util/NStringUtils.nonNull:(Ljava/lang/String;)Ljava/lang/String;</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NWorkBalancerBuilder.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.concurrent</span><br/>
-<span class="section" onclick="sC(this, 'c_215')">
+<span class="section" onclick="sC(this, 'c_223')">
 NWorkBalancerBuilder&lt;T&gt;.cluster&#160;<span class='sym_p'><span>(&#160;boolean <span class='color_p'>enabled</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NWorkBalancerBuilder&lt;T&gt;</span></span>
 <br/>
-<div id="c_215" style="display:none;">
+<div id="c_223" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NWorkBalancerBuilder.cluster:(Z)Lnet/thevpc/nuts/concurrent/NWorkBalancerBuilder;</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NWorkBalancerModel.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.concurrent</span><br/>
-<span class="section" onclick="sC(this, 'c_216')">
+<span class="section" onclick="sC(this, 'c_224')">
 NWorkBalancerModel.nodes&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;String</span></span>
 <br/>
-<div id="c_216" style="display:none;">
+<div id="c_224" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NWorkBalancerModel.nodes:()Ljava/lang/String;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_217')">
+<span class="section" onclick="sC(this, 'c_225')">
 NWorkBalancerModel.nodes&#160;<span class='sym_p'><span>(&#160;String <span class='color_p'>nodes</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NWorkBalancerModel</span></span>
 <br/>
-<div id="c_217" style="display:none;">
+<div id="c_225" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NWorkBalancerModel.nodes:(Ljava/lang/String;)Lnet/thevpc/nuts/concurrent/NWorkBalancerModel;</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_218')">
+<span class="section" onclick="sC(this, 'c_226')">
 NWorkBalancerModel.version&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;long</span></span>
 <br/>
-<div id="c_218" style="display:none;">
+<div id="c_226" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NWorkBalancerModel.version:()J</span><br/><br/></div>
 
-<span class="section" onclick="sC(this, 'c_219')">
+<span class="section" onclick="sC(this, 'c_227')">
 NWorkBalancerModel.version&#160;<span class='sym_p'><span>(&#160;long <span class='color_p'>version</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NWorkBalancerModel</span></span>
 <br/>
-<div id="c_219" style="display:none;">
+<div id="c_227" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NWorkBalancerModel.version:(J)Lnet/thevpc/nuts/concurrent/NWorkBalancerModel;</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NWorkBalancerStore.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.concurrent</span><br/>
-<span class="section" onclick="sC(this, 'c_220')">
+<span class="section" onclick="sC(this, 'c_228')">
 NWorkBalancerStore.compareAndSave&#160;<span class='sym_p'><span>(&#160;NWorkBalancerModel <span class='color_p'>next</span></span>, <span>long <span class='color_p'>expectedVersion</span></span>&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;boolean</span></span>
 <br/>
-<div id="c_220" style="display:none;">
+<div id="c_228" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NWorkBalancerStore.compareAndSave:(Lnet/thevpc/nuts/concurrent/NWorkBalancerModel;J)Z</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NWorkBalancerWorkerLoad.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.concurrent</span><br/>
-<span class="section" onclick="sC(this, 'c_221')">
+<span class="section" onclick="sC(this, 'c_229')">
 NWorkBalancerWorkerLoad.clusterActiveJobsCount&#160;<span class='sym_p'>(&#160;)</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;long</span></span>
 <br/>
-<div id="c_221" style="display:none;">
+<div id="c_229" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/concurrent/NWorkBalancerWorkerLoad.clusterActiveJobsCount:()J</span><br/><br/></div>
 
 <br/>
 <span class='jar'>nuts-1.2.0.jar</span>, <span class='cname'>NWorkspace.class</span><br/>
 <span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.core</span><br/>
-<span class="section" onclick="sC(this, 'c_222')">
+<span class="section" onclick="sC(this, 'c_230')">
 NWorkspace.getOrNull&#160;<span class='sym_p'>(&#160;)</span> <span class='attr'>[static]</span><span class='sym_p nowrap'> &#160;<b>:</b>&#160;&#160;NWorkspace</span></span>
 <br/>
-<div id="c_222" style="display:none;">
+<div id="c_230" style="display:none;">
 <span class='mngl'>net/thevpc/nuts/core/NWorkspace.getOrNull:()Lnet/thevpc/nuts/core/NWorkspace;</span><br/><br/></div>
 
 <br/>
 <a class='top_ref' href='#Top'>to the top</a><br/>
+<a name='High_Risk_Source_Problems'></a><a name='Type_Source_Problems_High'></a>
+<h2>Problems with Data Types, High Severity <span class='failed'>&nbsp;2&nbsp;</span></h2><hr/>
+<span class='jar'>nuts-1.1.0.jar</span><br/>
+<span class='pkg_t'>package</span> <span class='pkg'>net.thevpc.nuts.artifact</span><br/>
+<span class="section" onclick="sC(this, 'c_231')">
+<span class='ext'>[+]</span> <span class='ttype'>interface</span> NEnvConditionBuilder <span class='failed'>&nbsp;2&nbsp;</span></span>
+<br/>
+<div id="c_231" style="display:none;">
+<table class='ptable'><tr><th width='2%'></th><th width='47%'>Change</th><th>Effect</th></tr><tr>
+<th>1</th>
+<td>Abstract method <span class='iname_b'><b>String</b> platformPreference&#160;<span class='sym_pd'>(&#160;)</span></span> has been added to this interface.</td>
+<td>Recompilation of a client program may be terminated with the message: a client class C is not abstract and does not override abstract method <span class='iname_b'>platformPreference&#160;<span class='sym_pd'>(&#160;)</span></span> in <b>NEnvConditionBuilder</b>.</td>
+</tr>
+<tr>
+<th>2</th>
+<td>Abstract method <span class='iname_b'><b>NEnvConditionBuilder</b> platformPreference&#160;<span class='sym_pd'><span>(&#160;String</span>&#160;)</span></span> has been added to this interface.</td>
+<td>Recompilation of a client program may be terminated with the message: a client class C is not abstract and does not override abstract method <span class='iname_b'>platformPreference&#160;<span class='sym_pd'><span>(&#160;String</span>&#160;)</span></span> in <b>NEnvConditionBuilder</b>.</td>
+</tr>
+</table><span class="sect_aff" onclick="sC(this, 'c_232')">
+[+] affected methods: 46 (0.3%)</span>
+<div id="c_232" style="display:none;">
+<div class='affected'><span class='iname_a'>NDependencyBuilder.condition&#160;<span class='sym_p'>(&#160;)</span></span><br/><div class='affect'>Return value  of this abstract method is of type 'NEnvConditionBuilder'.</div>
+<span class='iname_a'>NDependencyBuilder.condition&#160;<span class='sym_p'><span>(&#160;NEnvConditionBuilder <span class='focus_p'>p1</span></span>&#160;)</span></span><br/><div class='affect'>1st parameter 'p1'  of this abstract method is of type 'NEnvConditionBuilder'.</div>
+<span class='iname_a'>NDescriptorBuilder.condition&#160;<span class='sym_p'>(&#160;)</span></span><br/><div class='affect'>Return value  of this abstract method is of type 'NEnvConditionBuilder'.</div>
+<span class='iname_a'>NDescriptorBuilder.condition&#160;<span class='sym_p'><span>(&#160;NEnvConditionBuilder <span class='focus_p'>p1</span></span>&#160;)</span></span><br/><div class='affect'>1st parameter 'p1'  of this abstract method is of type 'NEnvConditionBuilder'.</div>
+<span class='iname_a'>NDescriptorPropertyBuilder.condition&#160;<span class='sym_p'>(&#160;)</span></span><br/><div class='affect'>Return value  of this abstract method is of type 'NEnvConditionBuilder'.</div>
+<span class='iname_a'>NDescriptorPropertyBuilder.condition&#160;<span class='sym_p'><span>(&#160;NEnvConditionBuilder <span class='focus_p'>p1</span></span>&#160;)</span></span><br/><div class='affect'>1st parameter 'p1'  of this abstract method is of type 'NEnvConditionBuilder'.</div>
+<span class='iname_a'>NEnvCondition.builder&#160;<span class='sym_p'>(&#160;)</span></span><br/><div class='affect'>Return value  of this abstract method is of type 'NEnvConditionBuilder'.</div>
+<span class='iname_a'>NEnvConditionBuilder.addArchs&#160;<span class='sym_p'><span>(&#160;String... <i>p1</i></span>&#160;)</span></span><br/><div class='affect'>This abstract method is from 'NEnvConditionBuilder' interface.</div>
+<span class='iname_a'>NEnvConditionBuilder.addArchs&#160;<span class='sym_p'><span>(&#160;String <i>p1</i></span>&#160;)</span></span><br/><div class='affect'>This abstract method is from 'NEnvConditionBuilder' interface.</div>
+<span class='iname_a'>NEnvConditionBuilder.addDesktopEnvironment&#160;<span class='sym_p'><span>(&#160;String <i>p1</i></span>&#160;)</span></span><br/><div class='affect'>This abstract method is from 'NEnvConditionBuilder' interface.</div>
+ <b>...</b>
+<br/>
+</div></div>
+<br/><br/></div>
+
+<br/><a class='top_ref' href='#Top'>to the top</a><br/>
 <a name='Checked_Archives'></a><h2>Java Archives <span class='gray'>&nbsp;1&nbsp;</span></h2>
 <hr/><div class='jar_list'>
 nuts-1.1.0.jar<br/>
