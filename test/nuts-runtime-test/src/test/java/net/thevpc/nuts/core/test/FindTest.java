@@ -9,11 +9,17 @@ import net.thevpc.nuts.artifact.*;
 import net.thevpc.nuts.command.NFetchStrategy;
 import net.thevpc.nuts.command.NSearch;
 import net.thevpc.nuts.core.NConstants;
+import net.thevpc.nuts.core.NWorkspace;
 import net.thevpc.nuts.core.test.utils.TestUtils;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
 import net.thevpc.nuts.pipeline.NStream;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  *
@@ -74,17 +80,32 @@ public class FindTest {
 
 
     @Test
-    public void find6() throws Exception {
-        NDefinition def = NSearch.of().fetchStrategy(NFetchStrategy.ONLINE).addId(
-                        "net.thevpc.common:thevpc-common-io#1.3.12"
-//                "netbeans-launcher#1.1.0"
-                )
-                .dependencyFilter(
-                        NDependencyFilter.ofOptional(false)
-                )
-                .inlineDependencies(true).failFast(true)
-                .latest(true).getResultDefinitions().findFirst().get();
-        TestUtils.println(def);
+    public void find6(@TempDir Path repository) throws IOException {
+        writePom(repository, "app", "<dependencies><dependency><groupId>test.inline</groupId>"
+                + "<artifactId>dependency</artifactId><version>1.0</version><type>pom</type>"
+                + "</dependency></dependencies>");
+        writePom(repository, "dependency", "");
+        NWorkspace workspace = NWorkspace.of();
+        workspace.addRepository("inline-deps-test=maven@" + repository);
+        try {
+            List<NId> matches = NSearch.of("test.inline:app#1.0")
+                    .fetchStrategy(NFetchStrategy.OFFLINE)
+                    .dependencyFilter(NDependencyFilter.ofOptional(false))
+                    .inlineDependencies(true).failFast(true)
+                    .latest(true).getResultIds().toList();
+            Assertions.assertTrue(matches.stream().anyMatch(id -> id.artifactId().equals("dependency")),
+                    () -> "inlined dependency not found in " + matches);
+        } finally {
+            workspace.removeRepository("inline-deps-test");
+        }
+    }
+
+    private static void writePom(Path repository, String artifact, String dependencies) throws IOException {
+        Path version = Files.createDirectories(repository.resolve("test/inline").resolve(artifact).resolve("1.0"));
+        String pom = "<project><modelVersion>4.0.0</modelVersion><groupId>test.inline</groupId>"
+                + "<artifactId>" + artifact + "</artifactId><version>1.0</version><packaging>pom</packaging>"
+                + dependencies + "</project>";
+        Files.write(version.resolve(artifact + "-1.0.pom"), pom.getBytes(StandardCharsets.UTF_8));
     }
 
     @Test

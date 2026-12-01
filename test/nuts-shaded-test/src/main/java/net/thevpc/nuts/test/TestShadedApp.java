@@ -1,6 +1,7 @@
 package net.thevpc.nuts.test;
 
-import net.thevpc.nuts.NApplication;
+import net.thevpc.nuts.app.NApplication;
+import net.thevpc.nuts.app.NApplicationHandler;
 import net.thevpc.nuts.io.NMemoryPrintStream;
 import net.thevpc.nuts.io.NPrintStream;
 import net.thevpc.nuts.io.NTerminalMode;
@@ -9,9 +10,9 @@ import net.thevpc.nuts.io.NTerminalMode;
 /**
  * this is precious when using obfuscators!
  */
-public class TestShadedApp implements NApplication {
+public class TestShadedApp implements NApplicationHandler {
     public static void main(String[] args) {
-        new TestShadedApp().run(NAppRunOptions.ofExit(args));
+        NApplication.builder(args).instance(new TestShadedApp()).fatalErrors().run();
     }
 
     @Override

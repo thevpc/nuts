@@ -93,7 +93,6 @@ public class DefaultNSearch extends AbstractNSearch {
         NRepositoryFilter sRepositoryFilter = search.getRepositoryFilter();
         DefaultNSearchInfo.RegularId[] regularIds = search.getRegularIds();
         NFetchStrategy fetchMode = NWorkspaceHelper.validate(fetchStrategy().orDefault());
-        Set<NRepository> consideredRepos = new HashSet<>();
         NWorkspaceUtils wu = NWorkspaceUtils.of();
         if (regularIds.length > 0) {
             for (DefaultNSearchInfo.RegularId rid : regularIds) {
@@ -126,50 +125,30 @@ public class DefaultNSearch extends AbstractNSearch {
 
                         List<NIterator<? extends NId>> idLocal = new ArrayList<>();
                         List<NIterator<? extends NId>> idRemote = new ArrayList<>();
-                        for (NFetchMode fm : new NFetchMode[]{NFetchMode.LOCAL, NFetchMode.REMOTE}) {
-                            List<NIterator<? extends NId>> idLookup = fm == NFetchMode.LOCAL ? idLocal : idRemote;
-                            for (NRepositoryAndFetchMode repoAndMode : repositoryAndFetchModes) {
-                                if (repoAndMode.getFetchMode() == fm) {
-                                    consideredRepos.add(repoAndMode.getRepository());
-                                    NRepositorySPI repoSPI = wu.toRepositorySPI(repoAndMode.getRepository());
-                                    if (nutsIdNonLatest.groupId() != null) {
-                                        NIterator<NId> baseIter = repoSPI.searchVersions().id(nutsIdNonLatest).filter(filter)
-                                                .fetchMode(repoAndMode.getFetchMode())
-                                                .getResult();
-                                        if(!NIteratorUtils.isNullOrEmpty(baseIter)) {
-                                            NIterator<NId> z = NIteratorBuilder.of(baseIter)
-                                                    .named(
-                                                            NElement.ofObjectBuilder()
-                                                                    .set("description", "searchVersions")
-                                                                    .set("repository", repoAndMode.getRepository().name())
-                                                                    .set("fetchMode", repoAndMode.getFetchMode().id())
-                                                                    .set("filter", NDescribables.describeResolveOrSimplify(filter))
-                                                                    .build()
-                                                    ).safeIgnore().iterator();
-                                            z = filterLatestAndDuplicatesThenSort(z, isLatest() || latestVersion || releaseVersion, isDistinct(), false, search.getDependsOn());
-                                            idLookup.add(z);
-                                        }
-                                    } else {
-                                        NDefinitionFilter restrictedFilter = (NDefinitionFilter) NDefinitionFilter.ofName(nutsIdNonLatest.toString()).and(filter).simplify();
-                                        NIterator<NId> baseIter = repoSPI.search().filter(restrictedFilter)
-                                                .fetchMode(repoAndMode.getFetchMode())
-                                                .getResult();
-                                        if(!NIteratorUtils.isNullOrEmpty(baseIter)) {
-                                            NIterator<NId> z = NIteratorBuilder.of(baseIter)
-                                                    .named(
-                                                            NElement.ofObjectBuilder()
-                                                                    .set("description", "search")
-                                                                    .set("repository", repoAndMode.getRepository().name())
-                                                                    .set("fetchMode", repoAndMode.getFetchMode().id())
-                                                                    .set("filter", NDescribables.describeResolveOrSimplify(restrictedFilter))
-                                                                    .build()
-                                                    ).safeIgnore().iterator();
-                                            z = filterLatestAndDuplicatesThenSort(z, isLatest() || latestVersion || releaseVersion, isDistinct(), false, search.getDependsOn());
-                                            idLookup.add(z);
-                                        }
-                                    }
-                                }
-                            }
+                        boolean latest = isLatest() || latestVersion || releaseVersion;
+                        boolean distinct = isDistinct();
+                        boolean qualified = nutsIdNonLatest.groupId() != null;
+                        NDefinitionFilter effectiveFilter = qualified ? filter
+                                : (NDefinitionFilter) NDefinitionFilter.ofName(nutsIdNonLatest.toString()).and(filter).simplify();
+                        for (NRepositoryAndFetchMode repoAndMode : repositoryAndFetchModes) {
+                            NFetchMode mode = repoAndMode.getFetchMode();
+                            NRepository repository = repoAndMode.getRepository();
+                            NId id = nutsIdNonLatest;
+                            NIterator<NId> results = NIteratorBuilder.<NId>ofSupplier(() -> {
+                                        NRepositorySPI repo = wu.toRepositorySPI(repository);
+                                        NIterator<NId> matches = qualified
+                                                ? repo.searchVersions().id(id).filter(effectiveFilter).fetchMode(mode).getResult()
+                                                : repo.search().filter(effectiveFilter).fetchMode(mode).getResult();
+                                        return NIteratorUtils.safeIgnore(NIteratorUtils.nonNull(matches));
+                                    }, () -> NElement.ofObjectBuilder()
+                                            .set("description", qualified ? "searchVersions" : "search")
+                                            .set("repository", repository.name())
+                                            .set("fetchMode", mode.id())
+                                            .set("filter", NDescribables.describeResolveOrSimplify(effectiveFilter))
+                                            .build())
+                                    .iterator();
+                            results = filterLatestAndDuplicatesThenSort(results, latest, distinct, false, search.getDependsOn());
+                            (mode == NFetchMode.LOCAL ? idLocal : idRemote).add(results);
                         }
                         if (fetchMode.isStopFast()) {
                             NIterator<NId> loc2 = NIteratorUtils.concat(idLocal);
@@ -191,7 +170,6 @@ public class DefaultNSearch extends AbstractNSearch {
                     NRepositorySupportedAction.SEARCH, null, sRepositoryFilter,
                     fetchMode
             )) {
-                consideredRepos.add(repoAndMode.getRepository());
                 all.add(
                         NIteratorBuilder.ofSupplier(() -> wu.toRepositorySPI(repoAndMode.getRepository()).search()
                                                 .filter(filter)

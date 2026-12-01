@@ -95,17 +95,17 @@ public class LocalMavenOptionTest {
 
     @Test
     public void testExistingWorkspaceExclusionIsTransient() {
-        NWorkspace ws = TestUtils.openNewTestWorkspace();
+        NWorkspace ws = TestUtils.openNewTestWorkspace("--install-companions=false");
         assertChildEnabled(ws, "maven-local", true);
 
-        NWorkspace excluded = TestUtils.openExistingTestWorkspace("--repos=-maven-local");
+        NWorkspace excluded = TestUtils.openExistingTestWorkspace("--install-companions=false", "--repos=-maven-local");
         NOptional<NRepository> c = child(excluded, "maven-local");
         if (c.isPresent()) {
             Assertions.assertFalse(c.get().isEnabled(),
                     "existing workspace must honour -maven-local");
         }
 
-        NWorkspace reopened = TestUtils.openExistingTestWorkspace();
+        NWorkspace reopened = TestUtils.openExistingTestWorkspace("--install-companions=false");
         assertChildEnabled(reopened, "maven-local", true);
     }
 }
