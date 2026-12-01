@@ -17,6 +17,7 @@ import net.thevpc.nuts.core.NRepositoryConfig;
 import net.thevpc.nuts.text.NDescriptorWriter;
 import net.thevpc.nuts.io.NIOException;
 import net.thevpc.nuts.io.NPath;
+import net.thevpc.nuts.io.NPathOption;
 import net.thevpc.nuts.io.NPathPermission;
 import net.thevpc.nuts.log.NLog;
 
@@ -45,9 +46,15 @@ import java.io.PrintStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.function.Function;
 
@@ -355,6 +362,7 @@ public class NWorkspaceStoreOnDisk extends AbstractNWorkspaceStore {
                 NWorkspaceLockUtils.SHORT_TIMEOUT,
                 () -> NElementWriter.ofJson().write(installInfoConfig, path)
         );
+        updateShortNameIndex(installInfoConfig.getId(), true);
     }
 
     @Override
@@ -421,6 +429,7 @@ public class NWorkspaceStoreOnDisk extends AbstractNWorkspaceStore {
                 NWorkspaceLockUtils.SHORT_TIMEOUT,
                 () -> remove(id, DefaultNInstalledRepository.NUTS_INSTALL_FILE)
         );
+        updateShortNameIndex(id, false);
     }
 
     public void remove(NId id, String name) {
@@ -498,6 +507,220 @@ public class NWorkspaceStoreOnDisk extends AbstractNWorkspaceStore {
 
         }
         return null;
+    }
+
+    @Override
+    public Iterator<NId> searchInstalledIdsByShortName(String shortName) {
+        String key = shortNameKey(shortName);
+        Map<String, Set<String>> index = readShortNameIndex();
+        Set<String> ids = index == null ? null : index.get(key);
+        if (ids == null || ids.isEmpty()) {
+            return java.util.Collections.emptyIterator();
+        }
+        List<NId> result = new ArrayList<>(ids.size());
+        for (String s : ids) {
+            NId id = NId.get(s).orNull();
+            if (id != null && getPath(id, DefaultNInstalledRepository.NUTS_INSTALL_FILE).isRegularFile()) {
+                result.add(id);
+            }
+        }
+        return result.iterator();
+    }
+
+    private NPath shortNameIndexPath() {
+        return NPath.of(NStoreKey.ofConf()).resolve(".short-names-index.json");
+    }
+
+    private Map<String, Set<String>> readShortNameIndex() {
+        Map<String, Set<String>> index = readShortNameIndexOrNull();
+        if (index != null) {
+            return index;
+        }
+        try {
+            return NWorkspaceLockUtils.withLock(
+                    NWorkspaceLockUtils.workspaceLock("short-names-index", NWorkspaceLockUtils.SHORT_LEASE),
+                    NWorkspaceLockUtils.SHORT_TIMEOUT,
+                    () -> {
+                        Map<String, Set<String>> again = readShortNameIndexOrNull();
+                        if (again != null) {
+                            return again;
+                        }
+                        Map<String, Set<String>> built = buildShortNameIndex();
+                        try {
+                            writeShortNameIndex(built);
+                        } catch (Exception ex) {
+                            _LOG().log(NMsg.ofC("unable to write short name index : %s", ex).asFineFail(ex));
+                        }
+                        return built;
+                    }
+            );
+        } catch (Exception ex) {
+            _LOG().log(NMsg.ofC("unable to build short name index : %s", ex).asFineFail(ex));
+            return buildShortNameIndex();
+        }
+    }
+
+    private Map<String, Set<String>> readShortNameIndexOrNull() {
+        NPath path = shortNameIndexPath();
+        if (path.isRegularFile()) {
+            try {
+                Object raw = NElementReader.ofJson().read(path, Map.class);
+                Map<String, Set<String>> index = new LinkedHashMap<>();
+                if (raw instanceof Map) {
+                    for (Map.Entry<?, ?> e : ((Map<?, ?>) raw).entrySet()) {
+                        if (e.getKey() == null) {
+                            continue;
+                        }
+                        String key = String.valueOf(e.getKey());
+                        if (key.startsWith("\u0000")) {
+                            // reserved entry (older index metadata)
+                            continue;
+                        }
+                        Set<String> ids = new LinkedHashSet<>();
+                        Object value = e.getValue();
+                        if (value instanceof Collection) {
+                            for (Object o : (Collection<?>) value) {
+                                if (o != null) {
+                                    ids.add(String.valueOf(o));
+                                }
+                            }
+                        } else if (value != null) {
+                            ids.add(String.valueOf(value));
+                        }
+                        if (!ids.isEmpty()) {
+                            index.put(key, ids);
+                        }
+                    }
+                }
+                return index;
+            } catch (Exception ex) {
+                // a damaged/mid-write index is simply rebuilt from install information
+                _LOG().log(NMsg.ofC("unable to read short name index %s : %s", path, ex).asFineFail(ex));
+            }
+        }
+        return null;
+    }
+
+    private Map<String, Set<String>> buildShortNameIndex() {
+        Map<String, Set<String>> index = new LinkedHashMap<>();
+        NPath root = NPath.of(NStoreKey.ofConf()).resolve(NConstants.Folders.ID);
+        if (!root.isDirectory()) {
+            return index;
+        }
+        // read the id from the install-info *path* instead of loading every
+        // InstallInfoConfig : loading acquires the per-id lock and would
+        // deadlock with an installer that holds it while waiting for this
+        // index lock.
+        String rootPath = root.toString();
+        for (NPath path : root.walk().toList()) {
+            if (!path.isRegularFile() || !DefaultNInstalledRepository.NUTS_INSTALL_FILE.equals(path.name())) {
+                continue;
+            }
+            NId id = null;
+            try {
+                InstallInfoConfig info = NElementReader.ofJson().read(path, InstallInfoConfig.class);
+                if (info != null) {
+                    id = info.getId();
+                }
+            } catch (Exception ex) {
+                // a concurrently written file : fall back to the path derived id
+            }
+            if (id == null) {
+                String relative = path.toString();
+                if (relative.startsWith(rootPath)) {
+                    relative = relative.substring(rootPath.length());
+                }
+                List<String> segments = StringTokenizerUtils.split(relative, "/\\");
+                if (segments.size() < 3) {
+                    continue;
+                }
+                int n = segments.size();
+                String artifactId = segments.get(n - 3);
+                String version = segments.get(n - 2);
+                String groupId = String.join(".", segments.subList(0, n - 3));
+                id = NIdBuilder.of(groupId, artifactId).version(version).build();
+            }
+            addToShortNameIndex(index, id);
+        }
+        return index;
+    }
+
+    private void updateShortNameIndex(NId id, boolean add) {
+        if (id == null) {
+            return;
+        }
+        try {
+            NWorkspaceLockUtils.withLock(
+                    NWorkspaceLockUtils.workspaceLock("short-names-index", NWorkspaceLockUtils.SHORT_LEASE),
+                    NWorkspaceLockUtils.SHORT_TIMEOUT,
+                    () -> {
+                        Map<String, Set<String>> index = readShortNameIndexOrNull();
+                        if (index == null) {
+                            index = buildShortNameIndex();
+                        }
+                        if (add) {
+                            addToShortNameIndex(index, id);
+                        } else {
+                            removeFromShortNameIndex(index, id);
+                        }
+                        writeShortNameIndex(index);
+                        return null;
+                    }
+            );
+        } catch (Exception ex) {
+            // the index is an optimization; never fail an install/uninstall on it
+            _LOG().log(NMsg.ofC("unable to update short name index for %s : %s", id, ex).asFineFail(ex));
+        }
+    }
+
+    private static void addToShortNameIndex(Map<String, Set<String>> index, NId id) {
+        String key = shortNameKey(id);
+        if (key.isEmpty()) {
+            return;
+        }
+        index.computeIfAbsent(key, k -> new LinkedHashSet<>()).add(id.longId().toString());
+    }
+
+    private static void removeFromShortNameIndex(Map<String, Set<String>> index, NId id) {
+        String key = shortNameKey(id);
+        if (key.isEmpty()) {
+            return;
+        }
+        Set<String> ids = index.get(key);
+        if (ids != null) {
+            ids.remove(id.longId().toString());
+            if (ids.isEmpty()) {
+                index.remove(key);
+            }
+        }
+    }
+
+    private void writeShortNameIndex(Map<String, Set<String>> index) {
+        NPath path = shortNameIndexPath();
+        NPath temp = path.resolveSibling(path.name() + "." + UUID.randomUUID() + ".part");
+        try {
+            Map<String, List<String>> raw = new LinkedHashMap<>();
+            for (Map.Entry<String, Set<String>> e : index.entrySet()) {
+                if (!e.getValue().isEmpty()) {
+                    raw.put(e.getKey(), new ArrayList<>(e.getValue()));
+                }
+            }
+            path.mkParentDirs();
+            NElementWriter.ofJson().write(raw, temp);
+            temp.moveTo(path, NPathOption.REPLACE_EXISTING);
+        } finally {
+            if (temp.isRegularFile()) {
+                temp.delete();
+            }
+        }
+    }
+
+    private static String shortNameKey(String shortName) {
+        return shortName == null ? "" : shortName.trim();
+    }
+
+    private static String shortNameKey(NId id) {
+        return shortNameKey(id.builder().groupId("").build().shortName());
     }
 
     @Override

@@ -63,6 +63,19 @@ public interface NWorkspaceStore {
 
     Iterator<NVersion> searchInstalledVersions(NId id);
 
+    /**
+     * Installed ids matching the given unqualified short name
+     * ({@code artifactId} or {@code artifactId:classifier}, without a group).
+     * <p>
+     * This is backed by a persisted short-name index so that resolving a bare
+     * command name does not need to walk/parse every {@code nuts-install.json}
+     * in the workspace.
+     *
+     * @param shortName unqualified short name, for example {@code nops}
+     * @return matching ids, possibly empty
+     */
+    Iterator<NId> searchInstalledIdsByShortName(String shortName);
+
     InstallInfoConfig loadInstallInfoConfig(NId id);
 
     String loadInstalledDefaultVersion(NId id);

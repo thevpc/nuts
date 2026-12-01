@@ -5,15 +5,14 @@ import net.thevpc.nuts.core.NRepositoryFilter;
 import net.thevpc.nuts.internal.rpi.NDefinitionFilterRPI;
 import net.thevpc.nuts.artifact.NDescriptorFlag;
 import net.thevpc.nuts.artifact.NId;
-import net.thevpc.nuts.command.NFetchMode;
+import net.thevpc.nuts.artifact.NVersionFilter;
 import net.thevpc.nuts.core.NConstants;
 import net.thevpc.nuts.core.NWorkspace;
 import net.thevpc.nuts.ext.NExtensions;
 import net.thevpc.nuts.runtime.standalone.definition.NDefinitionFilterUtils;
 import net.thevpc.nuts.runtime.standalone.id.filter.NPatternIdFilter;
+import net.thevpc.nuts.runtime.standalone.repository.impl.main.NInstalledRepository;
 import net.thevpc.nuts.runtime.standalone.workspace.NWorkspaceExt;
-import net.thevpc.nuts.runtime.standalone.workspace.NWorkspaceUtils;
-import net.thevpc.nuts.spi.NRepositorySPI;
 import net.thevpc.nuts.util.NBlankable;
 import net.thevpc.nuts.pipeline.NIterator;
 import net.thevpc.nuts.runtime.standalone.collections.NIteratorUtils;
@@ -147,12 +146,14 @@ public class DefaultNSearchInfoBuilder {
                 //check if It's already installed
                 List<NId> installedIds = Collections.emptyList();
                 if (!nutsId.artifactId().contains("*")) {
-                    NRepositorySPI repoSPI = NWorkspaceUtils.of()
-                            .toRepositorySPI(NWorkspaceExt.of().getInstalledRepository());
-                    NIterator<NId> it = repoSPI.search().fetchMode(NFetchMode.LOCAL).filter(NDefinitionFilter.ofName(
-                            nutsId.builder().groupId("").build().toString()
-                    )).getResult();
+                    // use the short-name index : no need to walk/parse every
+                    // nuts-install.json just to map "nops" to its group.
+                    NInstalledRepository installedRepository = NWorkspaceExt.of().getInstalledRepository();
+                    NIterator<NId> it = installedRepository.searchInstalledIdsByShortName(
+                            nutsId.builder().groupId("").build().shortName());
+                    NVersionFilter versionFilter = nutsId.version().toFilter();
                     installedIds = NIteratorUtils.toList(it);
+                    installedIds.removeIf(x -> !versionFilter.acceptVersion(x.version()));
                 }
                 if (!installedIds.isEmpty()) {
                     nutsId2.addAll(installedIds);

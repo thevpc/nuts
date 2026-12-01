@@ -36,6 +36,7 @@ import net.thevpc.nuts.platform.NStoreType;
 import net.thevpc.nuts.elem.*;
 import net.thevpc.nuts.runtime.standalone.definition.NDefinitionFilterUtils;
 import net.thevpc.nuts.runtime.standalone.definition.NDefinitionHelper;
+import net.thevpc.nuts.runtime.standalone.definition.filter.NPatternDefinitionFilter;
 import net.thevpc.nuts.runtime.standalone.definition.filter.SafeNDefinitionFilter;
 import net.thevpc.nuts.runtime.standalone.extension.NIdClassLoaderRegistry;
 import net.thevpc.nuts.runtime.standalone.store.NWorkspaceStore;
@@ -129,6 +130,11 @@ public class DefaultNInstalledRepository extends AbstractNRepository implements 
                 })
                 .filter(NPredicate.ofNonNull())
                 .iterator();
+    }
+
+    @Override
+    public NIterator<NId> searchInstalledIdsByShortName(String shortName) {
+        return NIterator.of(_wstore().searchInstalledIdsByShortName(shortName));
     }
 
     @Override
@@ -700,11 +706,29 @@ public class DefaultNInstalledRepository extends AbstractNRepository implements 
         return new AbstractNSearchRepositoryCmd(this) {
             @Override
             public NSearchRepositoryCmd run() {
-                NIterator<InstallInfoConfig> installIter = searchInstallConfig();
-                NIterator<NId> idIter = NIteratorBuilder.of(installIter)
-                        .map(NFunction.of(InstallInfoConfig::getId).withDescription(NDescribables.ofDesc("NutsInstallInformation->Id")))
-                        .build();
                 NDefinitionFilter ff = filter();
+                NIterator<NId> idIter = null;
+                // A bare command/artifact name (no group, no version) is the
+                // common case for command resolution. Use the short-name index
+                // instead of walking and parsing every nuts-install.json.
+                NPatternDefinitionFilter[] patterns = NDefinitionFilterUtils.asPatternDefinitionFilterOrList(ff);
+                if (patterns.length == 1) {
+                    NId patternId = patterns[0].getId();
+                    if (patternId != null
+                            && patternId.groupId() == null
+                            && patternId.version().isBlank()
+                            && !NBlankable.isBlank(patternId.artifactId())
+                            && !patternId.artifactId().contains("*")) {
+                        idIter = searchInstalledIdsByShortName(
+                                patternId.builder().groupId("").build().shortName());
+                    }
+                }
+                if (idIter == null) {
+                    NIterator<InstallInfoConfig> installIter = searchInstallConfig();
+                    idIter = NIteratorBuilder.of(installIter)
+                            .map(NFunction.of(InstallInfoConfig::getId).withDescription(NDescribables.ofDesc("NutsInstallInformation->Id")))
+                            .build();
+                }
                 if (ff != null) {
                     idIter = NIteratorBuilder.of(idIter).filter(NDefinitionFilterUtils.toIdPredicate(ff)).build();
                 }

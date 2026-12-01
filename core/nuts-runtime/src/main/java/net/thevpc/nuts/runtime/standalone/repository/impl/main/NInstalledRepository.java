@@ -15,6 +15,12 @@ public interface NInstalledRepository extends NRepository {
 
     NIterator<NInstallInformation> searchInstallInformation();
 
+    /**
+     * Installed ids matching an unqualified short name such as {@code nops}.
+     * Uses the workspace short-name index when available.
+     */
+    NIterator<NId> searchInstalledIdsByShortName(String shortName);
+
     String getDefaultVersion(NId id);
 
     void setDefaultVersion(NId id);

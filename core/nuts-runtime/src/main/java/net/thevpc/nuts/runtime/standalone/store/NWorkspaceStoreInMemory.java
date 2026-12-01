@@ -184,6 +184,28 @@ public class NWorkspaceStoreInMemory extends AbstractNWorkspaceStore {
     }
 
     @Override
+    public Iterator<NId> searchInstalledIdsByShortName(String shortName) {
+        String key = shortNameKey(shortName);
+        List<NId> result = new ArrayList<>();
+        for (Map<NId, InstallInfoConfig> versions : shortToLongToInstallInfoConfigMap.values()) {
+            for (InstallInfoConfig c : versions.values()) {
+                if (c != null && c.getId() != null && key.equals(shortNameKey(c.getId()))) {
+                    result.add(c.getId());
+                }
+            }
+        }
+        return result.iterator();
+    }
+
+    private static String shortNameKey(String shortName) {
+        return shortName == null ? "" : shortName.trim();
+    }
+
+    private static String shortNameKey(NId id) {
+        return shortNameKey(id.builder().groupId("").build().shortName());
+    }
+
+    @Override
     public String loadInstalledDefaultVersion(NId id) {
         return shortToDefaultVersionMap.get(id.shortId());
     }
