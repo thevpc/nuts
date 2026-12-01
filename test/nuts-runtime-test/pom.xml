@@ -15,6 +15,8 @@
     <name>Nuts Community Testing Project</name>
     <description>Nuts Reference Implementation Test</description>
     <properties>
+        <nuts.java>8</nuts.java>
+        <nuts.java.preferred>latest</nuts.java.preferred>
         <!-- tests tagged "local-only" need this machine (network, installs, external tools).
              CI passes -Dexcluded.groups=local-only to skip them; a local build runs everything. -->
         <excluded.groups></excluded.groups>

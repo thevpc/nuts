@@ -14,6 +14,10 @@
     <packaging>jar</packaging>
     <name>Nuts Shaded Test</name>
     <description>Checks that a shaded application can still bootstrap Nuts</description>
+    <properties>
+        <nuts.java>8</nuts.java>
+        <nuts.java.preferred>latest</nuts.java.preferred>
+    </properties>
     <dependencies>
         <dependency><groupId>net.thevpc.nuts</groupId><artifactId>nuts</artifactId><version>${nuts.api.version}</version></dependency>
         <dependency><groupId>net.thevpc.nuts</groupId><artifactId>nuts-runtime</artifactId><version>${nuts.impl.version}</version></dependency>

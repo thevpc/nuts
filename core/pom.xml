@@ -7,6 +7,10 @@
     <name>Nuts Community Core Build Project</name>
     <version>1.2.0.0</version>
     <packaging>pom</packaging>
+    <properties>
+        <nuts.java>8</nuts.java>
+        <nuts.java.preferred>latest</nuts.java.preferred>
+    </properties>
     <modules>
         <module>nuts-boot</module>
         <module>nuts-api</module>

@@ -11,6 +11,8 @@
     <description>Shared build configuration for the Nuts modules</description>
 
     <properties>
+        <nuts.java>8</nuts.java>
+        <nuts.java.preferred>latest</nuts.java.preferred>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!-- Java 8 is the minimum supported runtime; on JDK 9+ this is enforced with the javac release flag (see the jdk9plus profile) -->
         <maven.compiler.source>1.8</maven.compiler.source>

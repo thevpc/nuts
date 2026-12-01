@@ -14,6 +14,8 @@
     <name>Nuts Community Library for Tar and TarGZ support</name>
     <description>Nuts Compression Extension</description>
     <properties>
+        <nuts.java>8</nuts.java>
+        <nuts.java.preferred>latest</nuts.java.preferred>
         <nuts.extension>true</nuts.extension>
     </properties>
     <dependencies>

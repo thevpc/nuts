@@ -14,6 +14,8 @@
     <name>Nuts Community Core Runtime</name>
     <description>Nuts Reference Runtime Implementation</description>
     <properties>
+        <nuts.java>8</nuts.java>
+        <nuts.java.preferred>latest</nuts.java.preferred>
         <nuts.runtime>true</nuts.runtime>
         <nuts.categories>
             /Settings/PackageManager/Nuts
