@@ -42,7 +42,8 @@
                             <goal>compile</goal>
                         </goals>
                         <configuration>
-                            <skip>${module-info.skip}</skip>
+                            <!-- "skip" is not a compile-goal parameter; skipMain is the one that actually disables it -->
+                            <skipMain>${module-info.skip}</skipMain>
                             <release>9</release>
                             <compileSourceRoots>
                                 <compileSourceRoot>${project.basedir}/src/main/java9</compileSourceRoot>

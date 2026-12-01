@@ -55,7 +55,8 @@
                             <goal>compile</goal>
                         </goals>
                         <configuration>
-                            <skip>${module-info.skip}</skip>
+                            <!-- "skip" is not a compile-goal parameter; skipMain is the one that actually disables it -->
+                            <skipMain>${module-info.skip}</skipMain>
                             <release>9</release>
                             <!-- module-info references packages from the main sources; patch them in -->
                             <compilerArgs>
