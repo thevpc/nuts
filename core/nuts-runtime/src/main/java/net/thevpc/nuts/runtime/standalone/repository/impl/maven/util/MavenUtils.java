@@ -72,6 +72,8 @@ import java.util.stream.Collectors;
  * Created by vpc on 2/20/17.
  */
 public class MavenUtils {
+    public static final String JAVA_COMPILER_HINT = "nuts.internal.java.compiler-hint";
+
 
     /**
      * name of the maven settings sub-repository pointing to the local maven
@@ -347,14 +349,22 @@ public class MavenUtils {
                             .build());
                 }
             }
-            NVersion mavenCompilerTarget = null;
-            for (String v : new String[]{"maven.compiler.target", "project.target.level","maven.compiler.release"}) {
-                String vv = pom.getProperties().get(v);
-                if (!NBlankable.isBlank(vv)) {
-                    if (mavenCompilerTarget == null || mavenCompilerTarget.compareTo(vv) < 0) {
-                        mavenCompilerTarget = NVersion.get(vv).get();
+            String javaRequirement = NStringUtils.stripToNull(pom.getProperties().get("nuts.java"));
+            if (javaRequirement == null) {
+                for (String key : new String[]{"maven.compiler.release", "maven.compiler.target", "project.target.level"}) {
+                    javaRequirement = NStringUtils.stripToNull(pom.getProperties().get(key));
+                    if (javaRequirement != null) {
+                        props.add(new DefaultNDescriptorPropertyBuilder().name(JAVA_COMPILER_HINT)
+                                .value("java#" + javaRequirement).build());
+                        break;
                     }
                 }
+            }
+            NEnvConditionBuilder condition = new DefaultNEnvConditionBuilder()
+                    .platform(Collections.singletonList(javaRequirement == null ? "java" : "java#" + javaRequirement));
+            String javaPreferred = NStringUtils.stripToNull(pom.getProperties().get("nuts.java.preferred"));
+            if (javaPreferred != null) {
+                condition.platformPreference(javaPreferred);
             }
 
             Set<String> toRemoveProps = new LinkedHashSet<>();
@@ -421,9 +431,7 @@ public class MavenUtils {
                     .name(pom.getName())
                     .description(pom.getDescription())
                     .locations(new ArrayList<>(idLocations))
-                    .condition(new DefaultNEnvConditionBuilder().platform(
-                            Collections.singletonList(mavenCompilerTarget == null ? "java" : ("java#" + mavenCompilerTarget))
-                    ))
+                    .condition(condition)
                     .dependencies(deps)
                     .standardDependencies(depsM)
                     .categories(

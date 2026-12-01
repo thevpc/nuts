@@ -6,6 +6,9 @@ import net.thevpc.nuts.command.NFetchMode;
 import net.thevpc.nuts.command.NFetchStrategy;
 import net.thevpc.nuts.concurrent.NConcurrent;
 import net.thevpc.nuts.core.NSession;
+import net.thevpc.nuts.elem.NArrayElement;
+import net.thevpc.nuts.elem.NElement;
+import net.thevpc.nuts.elem.NElementReader;
 import net.thevpc.nuts.core.NStoreKey;
 import net.thevpc.nuts.core.NWorkspace;
 import net.thevpc.nuts.io.NIn;
@@ -13,6 +16,8 @@ import net.thevpc.nuts.io.NTrace;
 import net.thevpc.nuts.log.NMsgIntent;
 import net.thevpc.nuts.platform.*;
 import net.thevpc.nuts.runtime.standalone.util.NCoreLogUtils;
+import net.thevpc.nuts.runtime.standalone.io.util.NAtomicFileWriter;
+import net.thevpc.nuts.runtime.standalone.repository.impl.maven.util.MavenUtils;
 import net.thevpc.nuts.text.*;
 import net.thevpc.nuts.util.NBlankable;
 import net.thevpc.nuts.io.NPath;
@@ -24,18 +29,21 @@ import net.thevpc.nuts.runtime.standalone.workspace.config.NSdkLocationComparato
 import net.thevpc.nuts.util.*;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Future;
-import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.logging.Level;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import java.util.regex.Pattern;
 
 public class NJavaSdkUtils {
     private static final Object PROGRESS_LOCK = new Object();
+    private static final NVersionComparator JAVA_VERSION_COMPARATOR =
+            (a, b) -> normalizedJavaVersion(a).compareTo(normalizedJavaVersion(b));
 
     // PERF-14: provider detection runs for every discovered JDK path at startup
     private static final String[] JDK_PROVIDER_IDS = {
@@ -114,6 +122,11 @@ public class NJavaSdkUtils {
     }
 
     public NOptional<NRuntimeDistribution> resolveAndInstall(String product, NVersion version, NOsFamily os, NArchFamily arch, String vendor) {
+        return resolveAndInstall(product, version, os, arch, vendor, v -> true);
+    }
+
+    private NOptional<NRuntimeDistribution> resolveAndInstall(String product, NVersion version,
+            NOsFamily os, NArchFamily arch, String vendor, Predicate<NVersion> compatible) {
         List<JavaProvider> acceptableJavaProviders = new ArrayList<>(javaProviders);
         if (!NBlankable.isBlank(vendor)) {
             acceptableJavaProviders = acceptableJavaProviders.stream().filter(x -> NNameFormat.equalsIgnoreFormat(NStringUtils.strip(vendor), x.getName())).collect(Collectors.toList());
@@ -123,11 +136,13 @@ public class NJavaSdkUtils {
             int version2 = NJavaSdkUtils.validateJavaMajorVersionOrDefault(version);
             NOsFamily os2 = os == null ? NOsFamily.current() : os;
             NArchFamily arch2 = arch == null ? NArchFamily.current() : arch;
-            NOptional<NPath> z = javaProvider.resolveAndInstall(product2, version2, os2, arch2, null);
+            NOptional<NPath> z = javaProvider.resolveAndInstall(product2, version2, os2, arch2, null, compatible);
             if (z.isPresent()) {
-                NRuntimeDistribution r = resolveJdkLocation(z.get(), javaProvider.getName() + "-" + product2 + "-" + version2 + "-" + arch2);
-                if (r != null) {
-                    return NOptional.of(r);
+                NPath root = z.get();
+                NPath macHome = root.resolve("Contents").resolve("Home");
+                NRuntimeDistribution installed = resolveJdkLocation(macHome.isDirectory() ? macHome : root, null);
+                if (isUsableJava(installed, compatible, NRuntimeDistribution.JAVA_PRODUCT_JDK.equals(product2))) {
+                    return NOptional.of(installed);
                 }
             }
         }
@@ -418,7 +433,7 @@ public class NJavaSdkUtils {
         if (byName.isPresent()) {
             return byName;
         }
-        if (isJavaVersionSpec(spec)) {
+        if (isJavaVersionSpec(spec) || isJavaSelectionPolicy(spec)) {
             return NOptional.ofEmpty(NMsg.ofC("java version %s", spec));
         }
         return NOptional.ofNamedError(NMsg.ofC("'%s' is neither a java version nor a registered java installation name. use '%s' to run with the current jvm",
@@ -426,155 +441,301 @@ public class NJavaSdkUtils {
         ));
     }
 
-    public NOptional<NRuntimeDistribution> resolveJdkLocation(String javaVersion, boolean jdk, boolean ifNotFoundSearchLocally, boolean ifNotFoundSearchRemotely, String remoteVendor) {
-        // [0] honor explicit java specs that are not versions: 'current' or a registered java name.
-        // No other java is searched for and no jdk is provisioned in this case.
-        NOptional<NRuntimeDistribution> explicitJava = resolveJavaDistribution(javaVersion);
-        if (explicitJava.isPresent() || explicitJava.isError()) {
-            return explicitJava;
-        }
-        // [1] look if locally this version is installed (1.8)
-        // [2] look if host JVM 1.8
-        // [3] look if locally this version could be installed (1.8 after confirmation)
-        // [4] look if remotely this version could be installed (1.8 after confirmation)
-        // [5] look if locally this version is installed >1.8)
-        // [6] look if host JVM >1.8
-        // [7] look if locally this version could be installed (>1.8 after confirmation)
-        // [8] look if remotely this version could be installed (>1.8 after confirmation)
+    public static boolean isJavaSelectionPolicy(String spec) {
+        return "lowest".equalsIgnoreCase(spec) || prefersLatestJava(spec);
+    }
 
-        Predicate<NVersion> requestedVersionFilterExact = validateJavaVersion(createVersionFilterExact(javaVersion));
+    private static boolean prefersLatestJava(String spec) {
+        return "latest".equalsIgnoreCase(spec) || "highest".equalsIgnoreCase(spec);
+    }
 
-        NRuntimeDistributionManager nRuntimeDistributionManager = NRuntimeDistributionManager.of();
-        NRuntimeDistribution[] allRegisteredInstallations = nRuntimeDistributionManager.findRuntimeDistributions().toArray(NRuntimeDistribution[]::new);
-        NRuntimeDistributionLocationComparatorVersionFirstThenJdkFirst highestVersionFirst = new NRuntimeDistributionLocationComparatorVersionFirstThenJdkFirst(false);
-        {
-            // [1] look if locally this version is installed (1.8)
-            // [2] look if host JVM 1.8
-            NRuntimeDistribution[] found = Arrays.stream(allRegisteredInstallations).filter(x ->
-                    (!jdk || NRuntimeDistribution.JAVA_PRODUCT_JDK.equalsIgnoreCase(x.product())) &&
-                            requestedVersionFilterExact.test(NVersion.get(x.version()).orNull())).toArray(NRuntimeDistribution[]::new);
-            if (found.length > 0) {
-                NRuntimeDistribution[] sorted = Arrays.stream(found).sorted(highestVersionFirst).toArray(NRuntimeDistribution[]::new);
-                return NOptional.of(sorted[0]);
-            }
-        }
-        boolean searchSystemInstallations = ifNotFoundSearchLocally && NIn.ask().forBoolean(
-                        NMsg.ofC("No Java %s found. will search for system installed locations. Would you want me to?", javaVersion)
-                ).defaultValue(true)
-                .booleanValue();
-        NRuntimeDistribution[] searchedJdkLocations = new NRuntimeDistribution[0];
-        if (searchSystemInstallations) {
-            searchedJdkLocations = searchJdkLocations();
-            NRuntimeDistribution[] found = Stream.of(searchedJdkLocations).filter(
-                    x ->
-                            (!jdk || NRuntimeDistribution.JAVA_PRODUCT_JDK.equalsIgnoreCase(x.product())) &&
-                                    requestedVersionFilterExact.test(NVersion.get(x.version()).orNull())).toArray(NRuntimeDistribution[]::new);
-            if (found.length > 0) {
-                NRuntimeDistribution[] sorted = Arrays.stream(found).sorted(highestVersionFirst).toArray(NRuntimeDistribution[]::new);
-                for (NRuntimeDistribution selected : sorted) {
-                    if (NIn.ask().forBoolean(
-                                    NMsg.ofC("Found in your system this %s installation : %s (located at %s). Would you like to auto-configure and use it?", javaVersion, selected.name(), selected.path())
-                            ).defaultValue(true)
-                            .booleanValue()) {
-                        nRuntimeDistributionManager.addRuntimeDistribution(selected);
-                        NWorkspace.of().saveConfig();
-                        return NOptional.of(selected);
-                    }
-                }
-            }
-        }
-        boolean searchRemoteInstallations = ifNotFoundSearchRemotely && NSession.of().fetchStrategy().orElse(NFetchStrategy.ONLINE).accept(NFetchMode.REMOTE) && NIn.ask().forBoolean(
-                        NMsg.ofC("No Java %s found. will download one and install it. Would you want me to?", javaVersion)
-                ).defaultValue(true)
-                .booleanValue();
+    public static NVersion normalizedJavaVersion(NVersion version) {
+        String value = version.toString();
+        return value.startsWith("1.") ? NVersion.of(value.substring(2)) : version;
+    }
 
-        if (searchRemoteInstallations) {
-            // [4] look if remotely this version could be installed (1.8 after confirmation)
-            NRuntimeDistribution[] found = Stream.of(searchRemoteLocationsAndInstall(jdk ? NRuntimeDistribution.JAVA_PRODUCT_JDK : NRuntimeDistribution.JAVA_PRODUCT_JRE, NBlankable.isBlank(javaVersion) ? NVersion.BLANK : NVersion.of(javaVersion), remoteVendor)).filter(
-                    x ->
-                            (!jdk || NRuntimeDistribution.JAVA_PRODUCT_JDK.equalsIgnoreCase(x.product())) &&
-                                    requestedVersionFilterExact.test(NVersion.get(x.version()).orNull())).toArray(NRuntimeDistribution[]::new);
-            if (found.length > 0) {
-                NRuntimeDistribution[] sorted = Arrays.stream(found).sorted(highestVersionFirst).toArray(NRuntimeDistribution[]::new);
-                for (NRuntimeDistribution selected : sorted) {
-                    if (NIn.ask().forBoolean(
-                                    NMsg.ofC("Found in your system this %s installation : %s (located at %s). Would you like to auto-configure and use it?", javaVersion, selected.name(), selected.path())
-                            ).defaultValue(true)
-                            .booleanValue()) {
-                        nRuntimeDistributionManager.addRuntimeDistribution(selected);
-                        NWorkspace.of().saveConfig();
-                        return NOptional.of(selected);
+    public static Predicate<NVersion> javaVersionRequirement(NVersion version) {
+        return NBlankable.isBlank(version) ? v -> true : javaVersionFilter(version)::acceptVersion;
+    }
+
+    private static NVersionFilter javaVersionFilter(NVersion version) {
+        String spec = version.singleValue().map(v -> "[" + v + ",[").orElse(version.toString());
+        return NVersionFilter.ofValue(spec, JAVA_VERSION_COMPARATOR).get();
+    }
+
+    private static Predicate<Integer> javaMajorRequirement(NVersion version) {
+        if (NBlankable.isBlank(version)) {
+            return major -> true;
+        }
+        List<NVersionInterval> intervals = javaVersionFilter(version).intervals().get();
+        return major -> {
+            NVersion start = NVersion.of(Integer.toString(major));
+            NVersion end = NVersion.of(Integer.toString(major + 1));
+            for (NVersionInterval interval : intervals) {
+                String lower = interval.lowerBound();
+                String upper = interval.upperBound();
+                if (!NBlankable.isBlank(lower) && JAVA_VERSION_COMPARATOR.compare(NVersion.of(lower), end) >= 0) {
+                    continue;
+                }
+                if (NBlankable.isBlank(upper)) {
+                    return true;
+                }
+                int upperComparedToStart = JAVA_VERSION_COMPARATOR.compare(NVersion.of(upper), start);
+                if (upperComparedToStart > 0 || (upperComparedToStart == 0 && interval.isIncludeUpperBound())) {
+                    return true;
+                }
+            }
+            return false;
+        };
+    }
+
+    public static List<NVersion> javaPlatformRequirements(NDescriptor descriptor, boolean hasBytecode) {
+        String hint = hasBytecode
+                ? descriptor.getProperty(MavenUtils.JAVA_COMPILER_HINT).flatMap(property -> property.value().asString()).orNull()
+                : null;
+        return descriptor.condition().platform().stream()
+                .filter(entry -> !NBlankable.isBlank(entry) && !entry.equals(hint))
+                .map(NId::of)
+                .filter(NJavaSdkUtils::isJava)
+                .map(NId::version)
+                .collect(Collectors.toList());
+    }
+
+    public NOptional<NRuntimeDistribution> resolveJdkLocation(String javaVersion, boolean jdk,
+            boolean searchLocally, boolean provision, String vendor) {
+        String spec = NStringUtils.strip(javaVersion);
+        if (NBlankable.isBlank(spec) || isJavaSelectionPolicy(spec)) {
+            return selectJava(spec, v -> true, major -> true, "", null, null, jdk, searchLocally, provision, vendor);
+        }
+        NOptional<NRuntimeDistribution> explicit = resolveJavaDistribution(spec);
+        if (explicit.isPresent() || explicit.isError()) {
+            return explicit;
+        }
+        NVersion version = NVersion.of(spec);
+        return selectJava(null, javaVersionRequirement(version), javaMajorRequirement(version), spec, spec,
+                null, jdk, searchLocally, provision, vendor);
+    }
+
+    public NOptional<NRuntimeDistribution> resolveApplicationJava(NId appId, String spec, List<NVersion> platform,
+            NVersion bytecode, String preferred, boolean provision) {
+        List<Predicate<NVersion>> alternatives = platform.stream()
+                .map(NJavaSdkUtils::javaVersionRequirement).collect(Collectors.toList());
+        Predicate<NVersion> bytecodeRequirement = javaVersionRequirement(bytecode);
+        Predicate<NVersion> compatible = v -> bytecodeRequirement.test(v)
+                && (alternatives.isEmpty() || alternatives.stream().anyMatch(predicate -> predicate.test(v)));
+        List<Predicate<Integer>> platformMajors = platform.stream()
+                .map(NJavaSdkUtils::javaMajorRequirement).collect(Collectors.toList());
+        Predicate<Integer> bytecodeMajor = javaMajorRequirement(bytecode);
+        Predicate<Integer> compatibleMajor = major -> bytecodeMajor.test(major)
+                && (platformMajors.isEmpty() || platformMajors.stream().anyMatch(predicate -> predicate.test(major)));
+        String requirement = "platform=" + platform + ", bytecode=" + (bytecode == null ? "unknown" : bytecode);
+        return selectJava(NStringUtils.strip(spec), compatible, compatibleMajor, requirement, preferred, appId,
+                false, true, provision, null);
+    }
+
+    private NOptional<NRuntimeDistribution> selectJava(String spec, Predicate<NVersion> compatible,
+            Predicate<Integer> compatibleMajor, String requirement, String preferred, NId appId, boolean jdk,
+            boolean searchLocally, boolean provision, String vendor) {
+        boolean explicit = !NBlankable.isBlank(spec);
+        boolean policy = isJavaSelectionPolicy(spec);
+        if (explicit && !policy) {
+            NOptional<NRuntimeDistribution> alias = resolveJavaDistribution(spec);
+            if (alias.isError()) {
+                return alias;
+            }
+            if (alias.isPresent()) {
+                NRuntimeDistribution requested = alias.get();
+                return isUsableJava(requested, compatible, jdk) ? alias
+                        : NOptional.ofNamedError(NMsg.ofC("requested Java '%s' is unavailable or incompatible with %s", spec, requirement));
+            }
+        }
+
+        Predicate<NVersion> requested = compatible;
+        if (explicit && !policy) {
+            Predicate<NVersion> exact = validateJavaVersion(createVersionFilterExact(spec));
+            requested = compatible.and(exact);
+            Integer major = validateJavaMajorVersion(spec).orNull();
+            if (major != null && !compatibleMajor.test(major)) {
+                return NOptional.ofNamedError(NMsg.ofC("requested Java '%s' is incompatible with %s", spec, requirement));
+            }
+            if (major != null) {
+                compatibleMajor = compatibleMajor.and(major::equals);
+            }
+            preferred = spec;
+        }
+        Predicate<NVersion> filter = requested;
+        NRuntimeDistributionManager manager = NRuntimeDistributionManager.of();
+        List<NRuntimeDistribution> local = new ArrayList<>(manager.findRuntimeDistributions(NRuntimeDistributionFamily.JAVA).toList());
+        if (!explicit) {
+            NRuntimeDistribution previous = previousJava(appId, local, filter, jdk);
+            if (previous != null) {
+                return NOptional.of(previous);
+            }
+            NRuntimeDistribution host = getHostJvm();
+            if (isUsableJava(host, filter, jdk)) {
+                return NOptional.of(host);
+            }
+        }
+        if (searchLocally) {
+            Collections.addAll(local, searchLocalJavaHomes(getHostJvm()));
+        }
+        NRuntimeDistribution selected = local.stream().filter(x -> isUsableJava(x, filter, jdk))
+                .min(javaSelectionOrder(prefersLatestJava(spec))).orElse(null);
+        if (selected != null) {
+            return NOptional.of(selected);
+        }
+
+        if (provision && NSession.of().fetchStrategy().orElse(NFetchStrategy.ONLINE).accept(NFetchMode.REMOTE)
+                && NIn.ask().forBoolean(NMsg.ofC("No compatible Java found (%s). Download and install one?", requirement))
+                .defaultValue(true).booleanValue()) {
+            String workspacePreference = NWorkspace.of().getConfigProperty("nuts.java.preferred")
+                    .flatMap(NLiteral::asString).orElse("lowest");
+            if (policy) {
+                workspacePreference = spec;
+                preferred = null;
+            }
+            selected = provisionJava(filter, compatibleMajor, preferred, workspacePreference, jdk, vendor);
+            if (selected != null) {
+                manager.addRuntimeDistribution(selected);
+                NWorkspace.of().saveConfig();
+                return NOptional.of(selected);
+            }
+        }
+        return NOptional.ofNamedError(NMsg.ofC("no compatible Java%s found (%s)",
+                explicit ? " for '" + spec + "'" : "", requirement));
+    }
+
+    private boolean isUsableJava(NRuntimeDistribution distribution, Predicate<NVersion> compatible, boolean jdk) {
+        return distribution != null && (!jdk || NRuntimeDistribution.JAVA_PRODUCT_JDK.equalsIgnoreCase(distribution.product()))
+                && !NBlankable.isBlank(distribution.version()) && !NBlankable.isBlank(distribution.path())
+                && compatible.test(NVersion.of(distribution.version()))
+                && NPath.of(resolveJavaCommandByVersion(distribution, false).get()).isRegularFile();
+    }
+
+    private Comparator<NRuntimeDistribution> javaSelectionOrder(boolean highest) {
+        Comparator<NRuntimeDistribution> majorOrder = Comparator.comparingInt(
+                (NRuntimeDistribution x) -> validateJavaMajorVersion(x.version()).orElse(-1));
+        if (highest) {
+            majorOrder = majorOrder.reversed();
+        }
+        return majorOrder.thenComparing(x -> normalizedJavaVersion(NVersion.of(x.version())), Comparator.reverseOrder())
+                .thenComparing(Comparator.comparingInt((NRuntimeDistribution x) -> x.priority()).reversed())
+                .thenComparing(x -> !NRuntimeDistribution.JAVA_PRODUCT_JDK.equalsIgnoreCase(x.product()))
+                .thenComparing(NRuntimeDistribution::path);
+    }
+
+    private NRuntimeDistribution previousJava(NId appId, List<NRuntimeDistribution> local,
+            Predicate<NVersion> compatible, boolean jdk) {
+        if (appId == null) {
+            return null;
+        }
+        try {
+            NPath selection = applicationJavaSelection(appId);
+            if (selection.isRegularFile()) {
+                String home = selection.readString();
+                for (NRuntimeDistribution candidate : local) {
+                    if (home.equals(candidate.path()) && isUsableJava(candidate, compatible, jdk)) {
+                        return candidate;
                     }
+                }
+                NRuntimeDistribution previous = resolveJdkLocation(NPath.of(home), null);
+                if (isUsableJava(previous, compatible, jdk)) {
+                    return previous;
+                }
+            }
+        } catch (RuntimeException ex) {
+            _LOG().log(NMsg.ofC("Unable to read the previous Java selection for %s", appId).asFine(ex));
+        }
+        return null;
+    }
+
+    public void rememberApplicationJava(NId appId, NRuntimeDistribution distribution) {
+        if (appId == null || NWorkspace.of().isReadOnly()) {
+            return;
+        }
+        try {
+            NPath selection = applicationJavaSelection(appId);
+            if (!selection.isRegularFile() || !distribution.path().equals(selection.readString())) {
+                NAtomicFileWriter.write(selection.toPath().get(), StandardCharsets.UTF_8,
+                        writer -> writer.write(distribution.path()));
+            }
+        } catch (RuntimeException ex) {
+            _LOG().log(NMsg.ofC("Unable to save the Java selection for %s", appId).asFine(ex));
+        }
+    }
+
+    private NPath applicationJavaSelection(NId appId) {
+        return NPath.of(NStoreKey.ofCache(appId.longId())).resolve("selected-java-home");
+    }
+
+    private NRuntimeDistribution provisionJava(Predicate<NVersion> compatible, Predicate<Integer> compatibleMajor,
+            String preferred, String workspacePreference, boolean jdk, String vendor) {
+        preferred = NStringUtils.strip(preferred);
+        workspacePreference = NStringUtils.strip(workspacePreference);
+        String policy = isJavaSelectionPolicy(preferred) ? preferred : workspacePreference;
+        Set<Integer> majors = new LinkedHashSet<>();
+        if (!isJavaSelectionPolicy(preferred)) {
+            validateJavaMajorVersion(preferred).ifPresent(majors::add);
+            validateJavaMajorVersion(workspacePreference).ifPresent(majors::add);
+        }
+        for (Integer major : majors) {
+            if (compatibleMajor.test(major)) {
+                NRuntimeDistribution found = provisionJavaMajor(major, compatible, jdk, vendor);
+                if (found != null) {
+                    return found;
+                }
+            } else {
+                NTrace.println(NMsg.ofC("Java preference %s is outside the compatible range", major));
+            }
+        }
+        List<Integer> available = availableJavaMajors();
+        available.sort(prefersLatestJava(policy) ? Comparator.reverseOrder() : Comparator.naturalOrder());
+        for (Integer major : available) {
+            if (!majors.contains(major) && compatibleMajor.test(major)) {
+                NRuntimeDistribution found = provisionJavaMajor(major, compatible, jdk, vendor);
+                if (found != null) {
+                    return found;
                 }
             }
         }
-        NTrace.println(NMsg.ofC("Still no exact Java %s found. will search for most appropriate one.", javaVersion));
-        Predicate<NVersion> requestedVersionFilterBigger = validateJavaVersion(createVersionFilter(javaVersion));
-        NRuntimeDistributionLocationComparatorVersionFirstThenJdkFirst lowerVersionFirst = new NRuntimeDistributionLocationComparatorVersionFirstThenJdkFirst(true);
-        {
-            // [5] look if locally this version is installed >1.8)
-            // [6] look if host JVM >1.8
-            NRuntimeDistribution[] found = Arrays.stream(allRegisteredInstallations).filter(x ->
-                    (!jdk || NRuntimeDistribution.JAVA_PRODUCT_JDK.equalsIgnoreCase(x.product())) &&
-                            requestedVersionFilterBigger.test(NVersion.get(x.version()).orNull())).toArray(NRuntimeDistribution[]::new);
-            if (found.length > 0) {
-                NRuntimeDistribution[] sorted = Arrays.stream(found).sorted(lowerVersionFirst).toArray(NRuntimeDistribution[]::new);
-                for (NRuntimeDistribution selected : sorted) {
-                    if (NIn.ask().forBoolean(
-                                    NMsg.ofC("Found this registered installation : %s. Would you like to use it instead of %s?", selected.name(), javaVersion)
-                            ).defaultValue(true)
-                            .booleanValue()) {
-                        nRuntimeDistributionManager.addRuntimeDistribution(selected);
-                        NWorkspace.of().saveConfig();
-                        return NOptional.of(selected);
-                    }
-                }
+        return null;
+    }
+
+    private NRuntimeDistribution provisionJavaMajor(int major, Predicate<NVersion> compatible, boolean jdk, String vendor) {
+        NVersion version = NVersion.of(String.valueOf(major));
+        if (!jdk) {
+            NRuntimeDistribution jre = resolveAndInstall(NRuntimeDistribution.JAVA_PRODUCT_JRE, version,
+                    null, null, vendor, compatible).orNull();
+            if (isUsableJava(jre, compatible, false)) {
+                return jre;
             }
         }
-        if (searchSystemInstallations) {
-            // [7] look if locally this version could be installed (>1.8 after confirmation)
-            NRuntimeDistribution[] found = Stream.of(searchedJdkLocations).filter(
-                    x ->
-                            (!jdk || NRuntimeDistribution.JAVA_PRODUCT_JDK.equalsIgnoreCase(x.product())) &&
-                                    requestedVersionFilterBigger.test(NVersion.get(x.version()).orNull())).toArray(NRuntimeDistribution[]::new);
-            if (found.length > 0) {
-                NRuntimeDistribution[] sorted = Arrays.stream(found).sorted(lowerVersionFirst).toArray(NRuntimeDistribution[]::new);
-                for (NRuntimeDistribution selected : sorted) {
-                    if (NIn.ask().forBoolean(
-                                    NMsg.ofC("Found this system installation : %s (located at %s). Would you like to auto-configure and use it?", selected.name(), selected.path())
-                            ).defaultValue(true)
-                            .booleanValue()) {
-                        nRuntimeDistributionManager.addRuntimeDistribution(selected);
-                        NWorkspace.of().saveConfig();
-                        return NOptional.of(selected);
-                    }
-                }
+        NRuntimeDistribution found = resolveAndInstall(NRuntimeDistribution.JAVA_PRODUCT_JDK, version,
+                null, null, vendor, compatible).orNull();
+        return isUsableJava(found, compatible, true) ? found : null;
+    }
+
+    private List<Integer> availableJavaMajors() {
+        Set<Integer> majors = new LinkedHashSet<>();
+        try {
+            NElement response = NElementReader.ofJson().read(NPath.of("https://api.adoptium.net/v3/info/available_releases"));
+            NArrayElement releases = response.asObject().get().getArray("available_releases").get();
+            for (NElement release : releases) {
+                release.asIntValue().ifPresent(majors::add);
             }
+        } catch (RuntimeException ex) {
+            _LOG().log(NMsg.ofC("Unable to query available Java releases").asFine(ex));
         }
-        if (searchRemoteInstallations) {
-            // [4] look if remotely this version could be installed (1.8 after confirmation)
-            NRuntimeDistribution[] found = Stream.of(searchRemoteLocationsAndInstall(
-                    jdk ? NRuntimeDistribution.JAVA_PRODUCT_JDK : NRuntimeDistribution.JAVA_PRODUCT_JRE
-                    , NBlankable.isBlank(javaVersion) ? NVersion.BLANK : NVersion.of(javaVersion), remoteVendor)).filter(
-                    x ->
-                            (!jdk || NRuntimeDistribution.JAVA_PRODUCT_JDK.equalsIgnoreCase(x.product())) &&
-                                    requestedVersionFilterBigger.test(NVersion.get(x.version()).orNull())).toArray(NRuntimeDistribution[]::new);
-            if (found.length > 0) {
-                NRuntimeDistribution[] sorted = Arrays.stream(found).sorted(lowerVersionFirst).toArray(NRuntimeDistribution[]::new);
-                for (NRuntimeDistribution selected : sorted) {
-                    if (NIn.ask().forBoolean(
-                                    NMsg.ofC("Found this installation : %s (located at %s). Would you like to auto-configure and use it?", selected.name(), selected.path())
-                            ).defaultValue(true)
-                            .booleanValue()) {
-                        nRuntimeDistributionManager.addRuntimeDistribution(selected);
-                        NWorkspace.of().saveConfig();
-                        return NOptional.of(selected);
-                    }
-                }
+        try {
+            NElement response = NElementReader.ofJson().read(NPath.of("https://api.foojay.io/disco/v3.0/major_versions?ga=true"));
+            NArrayElement releases = response.asObject().get().getArray("result").get();
+            for (NElement release : releases) {
+                release.asObject().get().get("major_version").flatMap(NElement::asIntValue).ifPresent(majors::add);
             }
+        } catch (RuntimeException ex) {
+            _LOG().log(NMsg.ofC("Unable to query Foojay Java releases").asFine(ex));
         }
-        NTrace.println(NMsg.ofC("Java %s not found", javaVersion));
-        return NOptional.ofNamedEmpty(NMsg.ofC("Java %s", javaVersion));
+        return new ArrayList<>(majors);
     }
 
     public Predicate<NVersion> validateJavaVersion(NVersionFilter versionFilter) {
@@ -590,6 +751,10 @@ public class NJavaSdkUtils {
     }
 
     public NRuntimeDistribution[] searchJdkLocations() {
+        return searchLocalJavaHomes(null);
+    }
+
+    private NRuntimeDistribution[] searchLocalJavaHomes(NRuntimeDistribution current) {
         String[] conf = {};
         switch (NEnv.of().osFamily()) {
             case LINUX:
@@ -635,17 +800,17 @@ public class NJavaSdkUtils {
                 break;
             }
         }
-        List<NRuntimeDistribution> all = new ArrayList<>();
-        for (String s : conf) {
-            all.addAll(Arrays.asList(searchJdkLocations(NPath.of(s))));
+        Set<NPath> candidateHomes = new LinkedHashSet<>();
+        for (String location : conf) {
+            NPath root = NPath.of(location);
+            if (root.isDirectory()) {
+                candidateHomes.addAll(root.list());
+            }
         }
-        // Also inspect explicitly configured / PATH-provided JDK homes. This
-        // catches vendor layouts that are not under the usual Program Files
-        // roots (for example C:\Program Files\OpenLogic\jdk-8...).
-        Set<String> candidateHomes = new LinkedHashSet<>();
+        // Also include homes reached through JAVA_HOME or PATH.
         String javaHome = System.getenv("JAVA_HOME");
         if (!NBlankable.isBlank(javaHome)) {
-            candidateHomes.add(javaHome);
+            candidateHomes.add(NPath.of(javaHome));
         }
         String pathEnv = System.getenv("PATH");
         if (!NBlankable.isBlank(pathEnv)) {
@@ -653,22 +818,46 @@ public class NJavaSdkUtils {
                 if (!NBlankable.isBlank(p)) {
                     File f = new File(p);
                     if (f.getName().equalsIgnoreCase("bin") && f.getParentFile() != null) {
-                        candidateHomes.add(f.getParentFile().getPath());
+                        candidateHomes.add(NPath.of(f.getParentFile().getPath()));
                     }
                 }
             }
         }
-        for (String h : candidateHomes) {
+        Set<NPath> seen = new HashSet<>();
+        if (current != null && !NBlankable.isBlank(current.path())) {
+            seen.add(javaHomeIdentity(NPath.of(current.path())));
+        }
+        return scanJavaHomes(candidateHomes, seen);
+    }
+
+    private NRuntimeDistribution[] scanJavaHomes(Collection<NPath> candidateHomes, Set<NPath> seen) {
+        List<NRuntimeDistribution> all = new ArrayList<>();
+        for (NPath home : candidateHomes) {
             try {
-                NRuntimeDistribution r = resolveJdkLocation(NPath.of(h), null);
-                if (r != null) {
-                    all.add(r);
+                if (seen.add(javaHomeIdentity(home))) {
+                    NRuntimeDistribution found = resolveJdkLocation(home, null);
+                    if (found != null) {
+                        all.add(found);
+                    }
                 }
-            } catch (Exception ignored) {
-                // not a JDK
+            } catch (RuntimeException ex) {
+                _LOG().log(NMsg.ofC("Unable to inspect Java home %s", home).asFine(ex));
             }
         }
+        all.sort(new NSdkLocationComparator());
         return all.toArray(new NRuntimeDistribution[0]);
+    }
+
+    private NPath javaHomeIdentity(NPath home) {
+        Path local = home.toPath().orNull();
+        if (local != null) {
+            try {
+                return NPath.of(local.toRealPath());
+            } catch (IOException ignored) {
+                // A missing or inaccessible candidate is handled by the normal probe.
+            }
+        }
+        return home;
     }
 
     public Future<NRuntimeDistribution[]> searchJdkLocationsFuture() {
@@ -715,24 +904,7 @@ public class NJavaSdkUtils {
     }
 
     public NRuntimeDistribution[] searchJdkLocations(NPath loc) {
-        List<NRuntimeDistribution> all = new ArrayList<>();
-        if (loc.isDirectory()) {
-            for (NPath d : loc.list()) {
-                NRuntimeDistribution r = resolveJdkLocation(d, null);
-                if (r != null) {
-                    all.add(r);
-//                    if (session != null && session.isPlainTrace()) {
-//                            NTexts factory = NTexts.of();
-//                            NOut.println(NMsg.ofC("detected java %s %s at %s", r.getPackaging(),
-//                                    factory.ofStyled(r.getVersion(), NutsTextStyle.version()),
-//                                    factory.ofStyled(r.getPath(), NutsTextStyle.path())
-//                            );
-//                    }
-                }
-            }
-        }
-        all.sort(new NSdkLocationComparator());
-        return all.toArray(new NRuntimeDistribution[0]);
+        return loc.isDirectory() ? scanJavaHomes(loc.list(), new HashSet<>()) : new NRuntimeDistribution[0];
     }
 
     public Future<NRuntimeDistribution[]> searchJdkLocationsFuture(NPath s) {
@@ -1009,13 +1181,6 @@ public class NJavaSdkUtils {
         return javaHome + File.separator + "bin" + File.separator + exe;
     }
 
-    private static class ByVersionSorter implements Function<NRuntimeDistribution, NVersion> {
-        @Override
-        public NVersion apply(NRuntimeDistribution x) {
-            return NVersion.get(x.version()).orNull();
-        }
-    }
-
     private static class SpecialJavaVersionPredicate implements Predicate<NVersion> {
         private final NVersionFilter versionFilter;
         private final boolean alwaysTrue;
@@ -1073,51 +1238,4 @@ public class NJavaSdkUtils {
         }
     }
 
-    private static class NRuntimeDistributionLocationComparatorVersionFirstThenJdkFirst implements Comparator<NRuntimeDistribution> {
-        private final boolean lowestVersionFirst;
-
-        public NRuntimeDistributionLocationComparatorVersionFirstThenJdkFirst(boolean lowestVersionFirst) {
-            this.lowestVersionFirst = lowestVersionFirst;
-        }
-
-        @Override
-        public int compare(NRuntimeDistribution a, NRuntimeDistribution b) {
-            int c;
-            c = Integer.compare(b.priority(), a.priority()); // higher priority first
-            if (c != 0) {
-                return c;
-            }
-            NVersion v1 = NVersion.get(a.version()).orElse(NVersion.BLANK);
-            NVersion v2 = NVersion.get(b.version()).orElse(NVersion.BLANK);
-            if (lowestVersionFirst) {
-                c = v1.compareTo(v2);
-            } else {
-                c = v2.compareTo(v1);
-            }
-            if (c != 0) {
-                return c;
-            }
-            c = Integer.compare(
-                    (NRuntimeDistribution.JAVA_PRODUCT_JDK.equalsIgnoreCase(a.product()) ? 0 : 1),
-                    (NRuntimeDistribution.JAVA_PRODUCT_JDK.equalsIgnoreCase(b.product()) ? 0 : 1)
-            );
-            if (c != 0) {
-                return c;
-            }
-            c = NStringUtils.strip(a.name()).compareTo(NStringUtils.strip(b.name()));
-            if (c != 0) {
-                return c;
-            }
-            c = NStringUtils.strip(a.variant()).compareTo(NStringUtils.strip(b.variant()));
-            if (c != 0) {
-                return c;
-            }
-            c = NStringUtils.strip(a.path()).compareTo(NStringUtils.strip(b.path()));
-            if (c != 0) {
-                return c;
-            }
-            c = NStringUtils.strip(a.packaging()).compareTo(NStringUtils.strip(b.packaging()));
-            return c;
-        }
-    }
 }

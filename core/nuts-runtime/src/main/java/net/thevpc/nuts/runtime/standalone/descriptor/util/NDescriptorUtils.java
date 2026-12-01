@@ -176,6 +176,7 @@ public class NDescriptorUtils {
         c.os(CoreNUtils.applyStringPropertiesList(c.os(), map));
         c.osDist(CoreNUtils.applyStringPropertiesList(c.osDist(), map));
         c.platform(CoreNUtils.applyStringPropertiesList(c.platform(), map));
+        c.platformPreference(CoreNUtils.applyStringProperties(c.platformPreference(), map));
         c.desktopEnvironment(CoreNUtils.applyStringPropertiesList(c.desktopEnvironment(), map));
         c.profile(CoreNUtils.applyStringPropertiesList(c.profiles(), map));
         return c;
@@ -187,6 +188,7 @@ public class NDescriptorUtils {
         c.os(CoreNUtils.applyStringPropertiesList(c.os(), map));
         c.osDist(CoreNUtils.applyStringPropertiesList(c.osDist(), map));
         c.platform(CoreNUtils.applyStringPropertiesList(c.platform(), map));
+        c.platformPreference(CoreNUtils.applyStringProperties(c.platformPreference(), map));
         c.desktopEnvironment(CoreNUtils.applyStringPropertiesList(c.desktopEnvironment(), map));
         c.profile(CoreNUtils.applyStringPropertiesList(c.profiles(), map));
         return c;
@@ -198,6 +200,7 @@ public class NDescriptorUtils {
                 .os(CoreNUtils.applyStringProperties(child.os(), properties))
                 .osDist(CoreNUtils.applyStringProperties(child.osDist(), properties))
                 .platform(CoreNUtils.applyStringProperties(child.platform(), properties))
+                .platformPreference(CoreNUtils.applyStringProperties(child.platformPreference(), properties))
                 .profile(CoreNUtils.applyStringProperties(child.profiles(), properties))
                 .desktopEnvironment(CoreNUtils.applyStringProperties(child.desktopEnvironment(), properties))
                 .arch(CoreNUtils.applyStringProperties(child.arch(), properties))

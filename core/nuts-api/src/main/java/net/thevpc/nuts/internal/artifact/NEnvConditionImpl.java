@@ -29,6 +29,7 @@ import net.thevpc.nuts.artifact.NEnvCondition;
 import net.thevpc.nuts.artifact.NEnvConditionBuilder;
 import net.thevpc.nuts.internal.NReservedUtils;
 import net.thevpc.nuts.util.NBlankable;
+import net.thevpc.nuts.util.NStringUtils;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -44,6 +45,7 @@ public class NEnvConditionImpl implements NEnvCondition {
     private List<String> os;
     private List<String> osDist;
     private List<String> platform;
+    private String platformPreference;
     private List<String> desktopEnvironment;
     private Map<String, String> properties;
 
@@ -61,7 +63,8 @@ public class NEnvConditionImpl implements NEnvCondition {
                 d.platform(),
                 d.desktopEnvironment(),
                 d.profiles(),
-                d.properties()
+                d.properties(),
+                d.platformPreference()
         );
     }
 
@@ -79,6 +82,13 @@ public class NEnvConditionImpl implements NEnvCondition {
                              List<String> desktopEnvironment,
                              List<String> profiles,
                              Map<String, String> properties) {
+        this(arch, os, osDist, platform, desktopEnvironment, profiles, properties, null);
+    }
+
+    public NEnvConditionImpl(List<String> arch, List<String> os, List<String> osDist,
+                             List<String> platform, List<String> desktopEnvironment, List<String> profiles,
+                             Map<String, String> properties, String platformPreference) {
+        this.platformPreference = NStringUtils.stripToNull(platformPreference);
         this.arch = arch == null ? Collections.emptyList() : Collections.unmodifiableList(arch);
         this.os = os == null ? Collections.emptyList() : Collections.unmodifiableList(os);
         this.osDist = osDist == null ? Collections.emptyList() : Collections.unmodifiableList(osDist);
@@ -129,7 +139,7 @@ public class NEnvConditionImpl implements NEnvCondition {
                 return false;
             }
         }
-        if (!properties.isEmpty()) {
+        if (!properties.isEmpty() || platformPreference != null) {
             return false;
         }
         return true;
@@ -161,6 +171,11 @@ public class NEnvConditionImpl implements NEnvCondition {
     }
 
     @Override
+    public String platformPreference() {
+        return platformPreference;
+    }
+
+    @Override
     public List<String> desktopEnvironment() {
         return desktopEnvironment;
     }
@@ -175,6 +190,7 @@ public class NEnvConditionImpl implements NEnvCondition {
                 && Objects.equals(os, that.os)
                 && Objects.equals(osDist, that.osDist)
                 && Objects.equals(platform, that.platform)
+                && Objects.equals(platformPreference, that.platformPreference)
                 && Objects.equals(profiles, that.profiles)
                 && Objects.equals(desktopEnvironment, that.desktopEnvironment);
     }
@@ -187,6 +203,7 @@ public class NEnvConditionImpl implements NEnvCondition {
         result = 31 * result + Objects.hashCode(os);
         result = 31 * result + Objects.hashCode(osDist);
         result = 31 * result + Objects.hashCode(platform);
+        result = 31 * result + Objects.hashCode(platformPreference);
         result = 31 * result + Objects.hashCode(profiles);
         result = 31 * result + Objects.hashCode(desktopEnvironment);
         return result;
@@ -201,6 +218,7 @@ public class NEnvConditionImpl implements NEnvCondition {
                                 ts("os", os),
                                 ts("osDist", osDist),
                                 ts("platform", platform),
+                                platformPreference == null ? "" : "platformPreference=" + platformPreference,
                                 ts("desktop", desktopEnvironment),
                                 ts("props", properties)
                         })

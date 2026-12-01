@@ -25,6 +25,7 @@
  */
 package net.thevpc.nuts.runtime.standalone.util.filters;
 
+import net.thevpc.nuts.runtime.standalone.util.jclass.NJavaSdkUtils;
 import net.thevpc.nuts.core.NConstants;
 import net.thevpc.nuts.artifact.*;
 import net.thevpc.nuts.core.NSession;
@@ -455,7 +456,13 @@ public class CoreFilterUtils {
                 if (w != null) {
                     condId = condId.builder().artifactId(w.id()).build();
                 }
-                return condId.toAtLeast().toFilter().acceptId(currentId);
+                if (w == NRuntimeDistributionFamily.JAVA && NJavaSdkUtils.isJava(currentId)) {
+                    if (NJavaSdkUtils.javaVersionRequirement(condId.version()).test(currentId.version())) {
+                        return true;
+                    }
+                } else if (condId.toAtLeast().toFilter().acceptId(currentId)) {
+                    return true;
+                }
             }
             return false;
         } else {

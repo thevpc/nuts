@@ -3,6 +3,7 @@ package net.thevpc.nuts.runtime.standalone.util.jclass;
 import net.thevpc.nuts.core.NConstants;
 import net.thevpc.nuts.artifact.*;
 import net.thevpc.nuts.command.NExecutionEntry;
+import net.thevpc.nuts.text.NMsg;
 import net.thevpc.nuts.text.NVisitResult;
 import net.thevpc.nuts.io.NIOException;
 import net.thevpc.nuts.io.NPath;
@@ -13,17 +14,25 @@ import net.thevpc.nuts.runtime.standalone.format.xml.XmlUtils;
 import net.thevpc.nuts.runtime.standalone.xtra.execentries.DefaultNExecutionEntry;
 import net.thevpc.nuts.util.NBlankable;
 import net.thevpc.nuts.util.NLiteral;
+import net.thevpc.nuts.util.NIllegalArgumentException;
 import net.thevpc.nuts.util.NRef;
 import net.thevpc.nuts.util.NStringUtils;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 
 import java.io.BufferedInputStream;
+import java.io.DataInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.FileSystems;
+import java.nio.file.Path;
 import java.util.*;
 import java.util.jar.Attributes;
+import java.util.jar.JarInputStream;
 import java.util.jar.Manifest;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipException;
+import java.util.zip.ZipFile;
 
 public class JavaJarUtils {
 
@@ -32,36 +41,64 @@ public class JavaJarUtils {
         if (!(jarStream instanceof BufferedInputStream)) {
             jarStream = new BufferedInputStream(jarStream);
         }
-        final HashSet<String> classes = new HashSet<>();
-        ZipUtils.visitZipStream(jarStream, (path, inputStream) -> {
-            if (path.endsWith(".class")) {
-                JavaClassByteCode.Visitor cl = new JavaClassByteCode.Visitor() {
-                    @Override
-                    public NVisitResult visitVersion(int major, int minor) {
-                        classes.add(JavaClassUtils.classVersionToSourceVersion(major, minor));
-                        return NVisitResult.TERMINATE;
-                    }
-
-                };
-                JavaClassByteCode classReader = new JavaClassByteCode(new BufferedInputStream(inputStream), cl);
+        Set<String> versions = new HashSet<>();
+        ZipUtils.visitZipStream(jarStream, (path, input) -> {
+            if (isBaseClass(path)) {
+                try {
+                    versions.add(readClassRelease(path, input));
+                } catch (IOException ex) {
+                    throw new NIOException(ex);
+                }
             }
             return NVisitResult.CONTINUE;
         });
-        return classes.stream().map(x -> NVersion.get(x).get()).toArray(NVersion[]::new);
+        return versions.stream().map(NVersion::of).map(NJavaSdkUtils::normalizedJavaVersion)
+                .toArray(NVersion[]::new);
     }
 
     public static NVersion parseJarClassVersion(InputStream jarStream) {
-        NVersion[] all = parseJarClassVersions(jarStream);
-        if (all.length == 0) {
-            return null;
+        return Arrays.stream(parseJarClassVersions(jarStream)).max(Comparator.naturalOrder()).orElse(null);
+    }
+
+    private static boolean isBaseClass(String path) {
+        String name = path.startsWith("/") ? path.substring(1) : path;
+        return name.endsWith(".class") && !name.startsWith("META-INF/versions/") && !name.equals("module-info.class");
+    }
+
+    private static String readClassRelease(String path, InputStream input) throws IOException {
+        DataInputStream header = new DataInputStream(input);
+        if (header.readInt() != 0xcafebabe) {
+            throw new NIllegalArgumentException(NMsg.ofC("invalid Java signature in %s", path));
         }
-        NVersion nb = all[0];
-        for (int i = 1; i < all.length; i++) {
-            if (nb.compareTo(all[i]) < 0) {
-                nb = all[i];
+        int minor = header.readUnsignedShort();
+        int major = header.readUnsignedShort();
+        return JavaClassUtils.classVersionToSourceVersion(major, minor);
+    }
+
+    public static boolean hasMainClass(NPath jar) {
+        try (InputStream input = jar.inputStream(); JarInputStream jarInput = new JarInputStream(input)) {
+            Manifest manifest = jarInput.getManifest();
+            return manifest != null && !NBlankable.isBlank(manifest.getMainAttributes().getValue(Attributes.Name.MAIN_CLASS));
+        } catch (IOException ex) {
+            throw new NIOException(ex);
+        }
+    }
+
+    public static NVersion resolveRuntimeBytecodeVersion(NPath app, List<NPath> classpath) {
+        Set<NPath> paths = new LinkedHashSet<>(classpath);
+        if (app != null) {
+            paths.add(app);
+        }
+        NVersion floor = null;
+        for (NPath path : paths) {
+            if (path != null && path.isRegularFile()) {
+                NVersion version = parseJarClassVersion(path);
+                if (version != null && (floor == null || version.compareTo(floor) > 0)) {
+                    floor = version;
+                }
             }
         }
-        return nb;
+        return floor;
     }
 
     public static Map<JClassVersion,List<String>> resolveJarJavaVersionsWithPaths(InputStream jarStream) {
@@ -307,6 +344,38 @@ public class JavaJarUtils {
         if (path == null) {
             return null;
         }
+        Path local = path.toPath().filter(p -> p.getFileSystem().equals(FileSystems.getDefault())).orNull();
+        if (local != null) {
+            ZipFile archive;
+            try {
+                archive = new ZipFile(local.toFile());
+            } catch (ZipException ex) {
+                // Classpath entries can also be ordinary files or ZIPs that only support sequential reads.
+                return parseJarClassVersionFromStream(path);
+            } catch (IOException ex) {
+                throw new NIOException(ex);
+            }
+            try (ZipFile zip = archive) {
+                Set<String> versions = new HashSet<>();
+                Enumeration<? extends ZipEntry> entries = zip.entries();
+                while (entries.hasMoreElements()) {
+                    ZipEntry entry = entries.nextElement();
+                    if (isBaseClass(entry.getName())) {
+                        try (InputStream input = zip.getInputStream(entry)) {
+                            versions.add(readClassRelease(entry.getName(), input));
+                        }
+                    }
+                }
+                return versions.stream().map(NVersion::of).map(NJavaSdkUtils::normalizedJavaVersion)
+                        .max(Comparator.naturalOrder()).orElse(null);
+            } catch (IOException ex) {
+                throw new NIOException(ex);
+            }
+        }
+        return parseJarClassVersionFromStream(path);
+    }
+
+    private static NVersion parseJarClassVersionFromStream(NPath path) {
         try (InputStream is = path.inputStream()) {
             return parseJarClassVersion(is);
         } catch (IOException ex) {

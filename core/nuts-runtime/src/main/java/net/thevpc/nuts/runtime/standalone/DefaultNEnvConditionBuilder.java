@@ -55,6 +55,7 @@ public class DefaultNEnvConditionBuilder implements Serializable, NEnvConditionB
     private List<String> os = new ArrayList<>(); //defaults to empty;
     private List<String> osDist = new ArrayList<>(); //defaults to empty;
     private List<String> platform = new ArrayList<>(); //defaults to empty;
+    private String platformPreference;
     private List<String> desktopEnvironment = new ArrayList<>(); //defaults to empty;
     private List<String> profiles = new ArrayList<>(); //defaults to empty;
     private Map<String, String> properties = new HashMap<>();
@@ -110,6 +111,17 @@ public class DefaultNEnvConditionBuilder implements Serializable, NEnvConditionB
         return this;
     }
 
+    @Override
+    public String platformPreference() {
+        return platformPreference;
+    }
+
+    @Override
+    public NEnvConditionBuilder platformPreference(String platformPreference) {
+        this.platformPreference = NStringUtils.stripToNull(platformPreference);
+        return this;
+    }
+
     public List<String> desktopEnvironment() {
         return desktopEnvironment;
     }
@@ -137,6 +149,7 @@ public class DefaultNEnvConditionBuilder implements Serializable, NEnvConditionB
             os(mergeLists(os(), other.os()));
             osDist(mergeLists(osDist(), other.osDist()));
             platform(mergeLists(platform(), other.platform()));
+            platformPreference(NBlankable.firstNonBlank(other.platformPreference(), platformPreference));
             desktopEnvironment(mergeLists(desktopEnvironment(), other.desktopEnvironment()));
             profile(mergeLists(profiles(), other.profiles()));
             setProperties(mergeMaps(properties(), other.properties()));
@@ -151,6 +164,7 @@ public class DefaultNEnvConditionBuilder implements Serializable, NEnvConditionB
             os(mergeLists(os(), other.os()));
             osDist(mergeLists(osDist(), other.osDist()));
             platform(mergeLists(platform(), other.platform()));
+            platformPreference(NBlankable.firstNonBlank(other.platformPreference(), platformPreference));
             desktopEnvironment(mergeLists(desktopEnvironment(), other.desktopEnvironment()));
             profile(mergeLists(profiles(), other.profiles()));
             setProperties(mergeMaps(properties(), other.properties()));
@@ -212,6 +226,7 @@ public class DefaultNEnvConditionBuilder implements Serializable, NEnvConditionB
         os(new ArrayList<>());
         osDist(new ArrayList<>());
         platform(new ArrayList<>());
+        platformPreference(null);
         desktopEnvironment(new ArrayList<>());
         profile(new ArrayList<>());
         setProperties(new LinkedHashMap<>());
@@ -229,7 +244,8 @@ public class DefaultNEnvConditionBuilder implements Serializable, NEnvConditionB
                 arch(), os(), osDist(), platform(),
                 desktopEnvironment(),
                 profiles(),
-                properties
+                properties,
+                platformPreference()
         );
     }
 
@@ -241,6 +257,7 @@ public class DefaultNEnvConditionBuilder implements Serializable, NEnvConditionB
                                 ts("os", os.toArray(new String[0])),
                                 ts("osDist", osDist.toArray(new String[0])),
                                 ts("platform", platform.toArray(new String[0])),
+                                platformPreference == null ? "" : "platformPreference=" + platformPreference,
                                 ts("desktop", desktopEnvironment.toArray(new String[0])),
                                 ts("profile", profiles.toArray(new String[0])),
                                 ts("props", properties)
@@ -397,6 +414,7 @@ public class DefaultNEnvConditionBuilder implements Serializable, NEnvConditionB
             this.osDist.addAll(intersectIds("osDist", c_osDist, o_osDist));
             this.platform.clear();
             this.platform.addAll(intersectIds("platform", c_platform, o_platform));
+            platformPreference(NBlankable.firstNonBlank(other.platformPreference(), platformPreference));
             this.desktopEnvironment.clear();
             this.desktopEnvironment.addAll(intersectIds("desktopEnvironment", c_desktopEnvironment, o_desktopEnvironment));
             this.profiles.clear();
@@ -530,6 +548,7 @@ public class DefaultNEnvConditionBuilder implements Serializable, NEnvConditionB
         if (os != null && !os.isEmpty()) return false;
         if (osDist != null && !osDist.isEmpty()) return false;
         if (platform != null && !platform.isEmpty()) return false;
+        if (platformPreference != null) return false;
         if (desktopEnvironment != null && !desktopEnvironment.isEmpty()) return false;
         if (profiles != null && !profiles.isEmpty()) return false;
         if (properties != null && !properties.isEmpty()) return false;

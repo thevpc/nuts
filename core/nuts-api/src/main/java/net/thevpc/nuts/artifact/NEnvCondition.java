@@ -82,6 +82,16 @@ public interface NEnvCondition extends NBlankable {
     List<String> platform();
 
     /**
+     * Preferred version or selection policy when provisioning a platform.
+     *
+     * @return platform provisioning preference, or null when unspecified
+     */
+    @NGetter
+    default String platformPreference() {
+        return null;
+    }
+
+    /**
      * supported desktop environments (gnome, kde, none, ...). if empty desktop environment is not relevant.
      * This is helpful to bind application to a specific environment
      *

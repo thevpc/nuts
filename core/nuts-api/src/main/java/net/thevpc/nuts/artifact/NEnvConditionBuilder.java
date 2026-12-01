@@ -62,6 +62,9 @@ public interface NEnvConditionBuilder extends NComponent, NBlankable {
     @NSetter
     NEnvConditionBuilder platform(List<String> platform);
 
+    @NSetter
+    NEnvConditionBuilder platformPreference(String platformPreference);
+
     /**
      * Desktop environment.
      *
@@ -294,6 +297,9 @@ public interface NEnvConditionBuilder extends NComponent, NBlankable {
      */
     @NGetter
     List<String> platform();
+
+    @NGetter
+    String platformPreference();
 
     /**
      * supported desktop environments (gnome, kde, none, ...). if empty desktop environment is not relevant.

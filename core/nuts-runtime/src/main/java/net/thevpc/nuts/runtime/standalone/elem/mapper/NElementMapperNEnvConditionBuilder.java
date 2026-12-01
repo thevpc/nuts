@@ -26,7 +26,7 @@ public class NElementMapperNEnvConditionBuilder implements NElementMapper<NEnvCo
 
     @Override
     public NEnvConditionBuilder toObject(NElementDeserializerContext context) {
-        NEnvCondition builder = context.defaultToObject(context.element(), NEnvConditionImpl.class);
+        NEnvCondition builder = context.defaultToObject(NElementMapperNEnvCondition.readPlatformPreference(context.element()), NEnvConditionImpl.class);
         return new DefaultNEnvConditionBuilder(builder);
     }
 
