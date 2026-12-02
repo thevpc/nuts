@@ -29,6 +29,7 @@ import net.thevpc.nuts.core.*;
 import net.thevpc.nuts.core.NConstants;
 import net.thevpc.nuts.artifact.*;
 import net.thevpc.nuts.boot.NBootDescriptor;
+import net.thevpc.nuts.boot.internal.util.NBootRuntimeRecord;
 import net.thevpc.nuts.command.NCommandFactoryConfig;
 import net.thevpc.nuts.command.NFetch;
 import net.thevpc.nuts.command.NInstallStatus;
@@ -758,6 +759,16 @@ public class DefaultNWorkspaceConfigModel {
         String newDeps = deps.stream().map(Object::toString).collect(Collectors.joining(";"));
         NSession session = getWorkspace().currentSession();
         if (apiId == null || apiId.version().equals(session.workspace().apiId().version())) {
+            if (!Objects.equals(runtimeId, storeModelApi.getRuntimeId())) {
+                Path workspacePath = session.workspace().workspaceLocation().toPath().orNull();
+                if (workspacePath != null) {
+                    try {
+                        NBootRuntimeRecord.invalidate(workspacePath);
+                    } catch (IOException ex) {
+                        throw new NIOException(NMsg.ofC("unable to refresh the workspace runtime record"), ex);
+                    }
+                }
+            }
             if (!Objects.equals(runtimeId.toString(), storeModelApi.getRuntimeId())
                     || !Objects.equals(newDeps, storeModelRuntime.getDependencies())
             ) {

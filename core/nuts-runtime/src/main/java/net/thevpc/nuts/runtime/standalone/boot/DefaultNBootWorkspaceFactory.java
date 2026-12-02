@@ -25,16 +25,22 @@
 */
 package net.thevpc.nuts.runtime.standalone.boot;
 
-import net.thevpc.nuts.boot.*;
+import net.thevpc.nuts.boot.NBootOptionsInfo;
+import net.thevpc.nuts.boot.NBootWorkspaceFactory;
+import net.thevpc.nuts.boot.internal.util.NBootRuntimeRecord;
 import net.thevpc.nuts.core.NBootOptions;
 import net.thevpc.nuts.core.NWorkspace;
 
 import net.thevpc.nuts.runtime.standalone.DefaultNBootOptionsBuilder;
 import net.thevpc.nuts.runtime.standalone.extension.NIdClassLoaderRegistry;
 import net.thevpc.nuts.runtime.standalone.workspace.DefaultNWorkspace;
-import net.thevpc.nuts.boot.NBootWorkspaceFactory;
+import net.thevpc.nuts.runtime.standalone.workspace.config.NWorkspaceConfigApi;
 import net.thevpc.nuts.reflect.NScorable;
 
+import java.io.IOException;
+import java.nio.file.Paths;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * Created by vpc on 1/5/17.
@@ -51,10 +57,10 @@ public class DefaultNBootWorkspaceFactory implements NBootWorkspaceFactory {
 
     @Override
     public NWorkspace createWorkspace(NBootOptionsInfo bOptions) {
-        if(bOptions==null){
-            bOptions=new NBootOptionsInfo();
+        if (bOptions == null) {
+            bOptions = new NBootOptionsInfo();
         }
-        NBootOptions info2=new DefaultNBootOptionsBuilder(bOptions).build();
+        NBootOptions info2 = new DefaultNBootOptionsBuilder(bOptions).build();
         String workspaceLocation = info2.workspace().orNull();
         if(workspaceLocation!=null && workspaceLocation.matches("[a-z-]+://.*")){
             String protocol=workspaceLocation.substring(0,workspaceLocation.indexOf("://"));
@@ -66,7 +72,26 @@ public class DefaultNBootWorkspaceFactory implements NBootWorkspaceFactory {
             return null;
         }
         NIdClassLoaderRegistry.LEAF_PARENT(info2.classWorldLoader().orNull());
-        return new DefaultNWorkspace(bOptions,info2);
+        DefaultNWorkspace workspace = new DefaultNWorkspace(bOptions, info2);
+        if (workspaceLocation != null && !bOptions.runtimeBootArtifacts().isEmpty()
+                && !Boolean.TRUE.equals(bOptions.dry()) && DefaultNWorkspace.RUNTIME_ID_STRING.equals(bOptions.runtimeId())) {
+            NBootOptionsInfo bootOptions = bOptions;
+            workspace.runWith(() -> {
+                if (!workspace.isReadOnly()) {
+                    try {
+                        NWorkspaceConfigApi config = workspace.getConfigModel().getStoreModelApi();
+                        if (config.getRuntimeId() == null || bootOptions.runtimeId().equals(config.getRuntimeId().toString())) {
+                            NBootRuntimeRecord.save(Paths.get(workspaceLocation), bootOptions,
+                                    config.getJavaCommand(), config.getJavaOptions());
+                        }
+                    } catch (IOException ex) {
+                        Logger.getLogger(DefaultNBootWorkspaceFactory.class.getName())
+                                .log(Level.FINE, "Unable to save the workspace runtime record", ex);
+                    }
+                }
+            });
+        }
+        return workspace;
     }
 
     @Override

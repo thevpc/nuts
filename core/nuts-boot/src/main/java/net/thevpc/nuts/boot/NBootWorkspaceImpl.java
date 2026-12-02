@@ -125,6 +125,8 @@ public final class NBootWorkspaceImpl implements NBootWorkspace {
     //private Set<NRepositoryLocationBoot> parsedBootRuntimeDependenciesRepositories;
     private Set<NBootRepositoryLocation> parsedBootRuntimeRepositories;
     private boolean preparedWorkspace;
+    private boolean usingWorkspaceRuntimeRecord;
+    private boolean repairingWorkspaceRuntime;
     private Scanner scanner;
     Boolean runtimeLoaded;
     NBootDependency runtimeLoadedId;
@@ -784,6 +786,13 @@ public final class NBootWorkspaceImpl implements NBootWorkspace {
                     previousRepositories = new ArrayList<>();
                 }
                 revalidateLocations(options, workspaceName, immediateLocation, isolationLevel);
+                if (!resetHardFlag && !resetFlag && !Boolean.TRUE.equals(options.recover()) && useWorkspaceRuntimeRecord()) {
+                    options.javaCommand(null);
+                    options.javaOptions(null);
+                    newInstanceRequirements = 0;
+                    preparedWorkspace = true;
+                    return true;
+                }
                 long countDeleted = 0;
                 //now that config is prepared proceed to any cleanup
                 if (resetHardFlag) {
@@ -1064,6 +1073,24 @@ public final class NBootWorkspaceImpl implements NBootWorkspace {
         return !NBootUtils.firstNonNull(options.recover(), false) && !NBootUtils.firstNonNull(options.reset(), false);
     }
 
+    private boolean useWorkspaceRuntimeRecord() {
+        if (repairingWorkspaceRuntime || options.workspace() == null
+                || options.expireTime() != null || options.runtimeBootDescriptor() != null
+                || checkRequirements(true) != 0 || isRuntimeLoaded()) {
+            return false;
+        }
+        try {
+            usingWorkspaceRuntimeRecord = NBootRuntimeRecord.load(Paths.get(options.workspace()), NUTS_BOOT_VERSION, options);
+            if (usingWorkspaceRuntimeRecord) {
+                NBootContext.log().log(Level.CONFIG, NBootLog.INTENT_READ, NBootMsg.ofPlain("using workspace runtime record"));
+            }
+            return usingWorkspaceRuntimeRecord;
+        } catch (IOException | RuntimeException ex) {
+            NBootContext.log().log(Level.FINE, NBootLog.INTENT_READ, NBootMsg.ofC("unable to read workspace runtime record : %s", ex));
+            return false;
+        }
+    }
+
     /**
      * return type is Object to remove static dependency on NWorkspace class
      * so than versions of API can evolve independently of Boot
@@ -1081,18 +1108,28 @@ public final class NBootWorkspaceImpl implements NBootWorkspace {
                 return loadedWorkspace;
             }
             NWorkspaceBaseAndError firstAttempt = doNormalBootstrap();
+            if (firstAttempt.retryWorkspaceRuntime) {
+                NBootContext.log().log(Level.WARNING, NBootLog.INTENT_NOTICE, NBootMsg.ofPlain("repairing workspace runtime artifacts"));
+                usingWorkspaceRuntimeRecord = false;
+                repairingWorkspaceRuntime = true;
+                preparedWorkspace = false;
+                options.runtimeBootDescriptor(null);
+                options.runtimeBootArtifacts(Collections.emptyList());
+                firstAttempt = doNormalBootstrap();
+            }
+            final NWorkspaceBaseAndError initialResult = firstAttempt;
             NWorkspaceBaseAndError e = firstAttempt;
             if (e.workspace == null) {
                 if (complete != null) {
                     return null;
                 }
                 boolean restAsked = bnn(options.reset(), false) || bnn(options.recover(), false) || bnn(options.resetHard(), false) || options.expireTime() != null;
-                boolean shouldDoMyBest = (e.hasErrorMessages() || e.error != null) && e.incompatibleClassChange && !restAsked;
+                boolean shouldDoMyBest = (e.hasErrorMessages() || e.error != null) && e.incompatibleClassChange && !restAsked && !repairingWorkspaceRuntime;
                 if (e.error != null) {
                     if (!shouldDoMyBest) {
                         this.exceptionRunnable = () -> {
-                            logError(firstAttempt.classworld, firstAttempt.errorList, options);
-                            throw firstAttempt.error;
+                            logError(initialResult.classworld, initialResult.errorList, options);
+                            throw initialResult.error;
                         };
                         this.exceptionRunnable.run();
                     } else {
@@ -1134,6 +1171,7 @@ public final class NBootWorkspaceImpl implements NBootWorkspace {
         NBootException error;
         NBootErrorInfoList errorList;
         boolean incompatibleClassChange;
+        boolean retryWorkspaceRuntime;
 
         public NWorkspaceBaseAndError withError(NBootException error) {
             this.error = error;
@@ -1172,6 +1210,9 @@ public final class NBootWorkspaceImpl implements NBootWorkspace {
         }
         NWorkspaceBase wsInstance = null;
         String isolationLevel = NBootUtils.firstNonNull(options.isolationLevel(), "");
+        URLClassLoader workspaceClassLoader = null;
+        Path repairFolder = null;
+        boolean providerReady = false;
         try {
             boolean sandboxOrInMemory = NBootUtils.sameEnum(isolationLevel, "SANDBOX") || NBootUtils.sameEnum(isolationLevel, "MEMORY");
             if (!sandboxOrInMemory) {
@@ -1200,10 +1241,20 @@ public final class NBootWorkspaceImpl implements NBootWorkspace {
             URL[] loaderURLs = new URL[0];
             URL[] bootClassWorldURLs = loaderURLs;
             if (!isRuntimeLoaded()) {
-                String workspaceBootLibFolder = options.storeType("LIB") + File.separator + NBootConstants.Folders.ID;
-                NBootRepositoryLocation[] repositories = options.bootRepositories() == null ? new NBootRepositoryLocation[0] : options.bootRepositories().stream().flatMap(x -> NBootUtils.split(x, "\n;", true, true).stream().map(NBootRepositoryLocation::of)).toArray(NBootRepositoryLocation[]::new);
-                NBootRepositoryLocation workspaceBootLibFolderRepo = NBootRepositoryLocation.of("nuts@" + workspaceBootLibFolder);
-                artifacts = resolveBootArtifacts(options.runtimeBootDescriptor(), repositories, workspaceBootLibFolderRepo, recover, errorList, parent);
+                if (usingWorkspaceRuntimeRecord) {
+                    artifacts = options.runtimeBootArtifacts();
+                    NBootRuntimeRecord.checkArtifacts(artifacts);
+                } else {
+                    if (repairingWorkspaceRuntime) {
+                        repairFolder = Files.createTempDirectory(Paths.get(options.workspace()), ".nuts-runtime-");
+                    }
+                    String workspaceBootLibFolder = repairFolder == null
+                            ? options.storeType("LIB") + File.separator + NBootConstants.Folders.ID
+                            : repairFolder.toString();
+                    NBootRepositoryLocation[] repositories = options.bootRepositories() == null ? new NBootRepositoryLocation[0] : options.bootRepositories().stream().flatMap(x -> NBootUtils.split(x, "\n;", true, true).stream().map(NBootRepositoryLocation::of)).toArray(NBootRepositoryLocation[]::new);
+                    NBootRepositoryLocation workspaceBootLibFolderRepo = NBootRepositoryLocation.of("nuts@" + workspaceBootLibFolder);
+                    artifacts = resolveBootArtifacts(options.runtimeBootDescriptor(), repositories, workspaceBootLibFolderRepo, recover, errorList, parent);
+                }
                 Set<String> seenIds = new HashSet<>();
                 Set<URL> loaderPaths = new LinkedHashSet<>();
                 Set<URL> reportedPaths = new LinkedHashSet<>();
@@ -1223,7 +1274,7 @@ public final class NBootWorkspaceImpl implements NBootWorkspace {
             }
             options.runtimeBootArtifacts(artifacts);
             result.classworld = bootClassWorldURLs;
-            ClassLoader workspaceClassLoader = new URLClassLoader(loaderURLs, parent);
+            workspaceClassLoader = new URLClassLoader(loaderURLs, parent);
             options.classWorldLoader(workspaceClassLoader);
             if (log.isLoggable(Level.CONFIG)) {
                 if (bootClassWorldURLs.length == 0) {
@@ -1243,6 +1294,16 @@ public final class NBootWorkspaceImpl implements NBootWorkspace {
             List<NBootWorkspaceFactory> factories = new ArrayList<>(5);
             for (NBootWorkspaceFactory a : serviceLoader) {
                 factories.add(a);
+            }
+            if (usingWorkspaceRuntimeRecord || repairingWorkspaceRuntime) {
+                if (factories.isEmpty()) {
+                    throw new NBootException(NBootMsg.ofPlain("no workspace provider in the resolved runtime"));
+                }
+                Class<?> runtimeClass = Class.forName("net.thevpc.nuts.runtime.standalone.workspace.DefaultNWorkspace", false, workspaceClassLoader);
+                String actual = (String) runtimeClass.getField("RUNTIME_VERSION").get(null);
+                if (!actual.equals(NBootDependency.of(options.runtimeId()).version())) {
+                    throw new NBootException(NBootMsg.ofC("requested runtime %s but found version %s", options.runtimeId(), actual));
+                }
             }
             factories.sort(new NBootWorkspaceFactoryComparator(options));
             if (log.isLoggable(Level.CONFIG)) {
@@ -1268,6 +1329,7 @@ public final class NBootWorkspaceImpl implements NBootWorkspace {
             for (NBootWorkspaceFactory a : factories) {
                 factoryInstance = a;
                 try {
+                    providerReady = true;
                     if (log.isLoggable(Level.CONFIG)) {
                         log.log(Level.CONFIG, NBootLog.INTENT_NOTICE, NBootMsg.ofC(NBootI18n.of("create workspace using %s"), factoryInstance.getClass().getName()));
                     }
@@ -1315,6 +1377,17 @@ public final class NBootWorkspaceImpl implements NBootWorkspace {
                 result.workspace = wsInstance;
             }
         } catch (Throwable ex) {
+            if (usingWorkspaceRuntimeRecord && !providerReady
+                    && (ex instanceof LinkageError || ex instanceof ServiceConfigurationError || ex instanceof Exception)) {
+                result.retryWorkspaceRuntime = true;
+                if (workspaceClassLoader != null) {
+                    try {
+                        workspaceClassLoader.close();
+                    } catch (IOException closeError) {
+                        ex.addSuppressed(closeError);
+                    }
+                }
+            }
             NBootMsg message;
             if (ex instanceof IncompatibleClassChangeError) {
                 result.incompatibleClassChange = true;
@@ -1341,8 +1414,28 @@ public final class NBootWorkspaceImpl implements NBootWorkspace {
             } else {
                 result.withError(new NBootException(message, ex));
             }
+        } finally {
+            if (repairFolder != null && result.workspace == null) {
+                discardFailedRuntimeRepair(repairFolder, workspaceClassLoader);
+            }
         }
         return result;
+    }
+
+
+    private void discardFailedRuntimeRepair(Path folder, URLClassLoader loader) {
+        try {
+            if (loader != null) {
+                loader.close();
+            }
+            try (Stream<Path> files = Files.walk(folder)) {
+                for (Iterator<Path> paths = files.sorted(Comparator.reverseOrder()).iterator(); paths.hasNext(); ) {
+                    Files.deleteIfExists(paths.next());
+                }
+            }
+        } catch (IOException | UncheckedIOException ex) {
+            NBootContext.log().log(Level.FINE, NBootLog.INTENT_NOTICE, NBootMsg.ofC("unable to discard incomplete runtime repair : %s", ex));
+        }
     }
 
 
