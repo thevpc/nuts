@@ -116,6 +116,7 @@ class DefaultNCompositeClassLoader extends ClassLoader implements NClassLoader, 
         //    The Class object's defining loader is the child that found it.
         for (NClassLoader child : children) {
             try {
+                NClassLoaderContext.remember(this, child.asClassLoader());
                 NClassLoaderContext.enter(this);
                 c = child.loadClass(name);
                 if (c != null) {
@@ -144,6 +145,7 @@ class DefaultNCompositeClassLoader extends ClassLoader implements NClassLoader, 
                 continue;
             }
             try {
+                NClassLoaderContext.remember(this, child.asClassLoader());
                 NClassLoaderContext.enter(this);
                 return child.loadClass(name);
             } catch (ClassNotFoundException ignore) {
@@ -168,6 +170,7 @@ class DefaultNCompositeClassLoader extends ClassLoader implements NClassLoader, 
                     continue;
                 }
                 try {
+                    NClassLoaderContext.remember(this, child.asClassLoader());
                     NClassLoaderContext.enter(this);
                     Enumeration<URL> e = child.getResources(name);
                     while (e.hasMoreElements()) {
@@ -216,6 +219,7 @@ class DefaultNCompositeClassLoader extends ClassLoader implements NClassLoader, 
         URL u = getParent().getResource(name);
         if (u != null) return u;
         for (NClassLoader child : children) {
+            NClassLoaderContext.remember(this, child.asClassLoader());
             u = child.getResource(name);
             if (u != null) return u;
         }
@@ -228,6 +232,7 @@ class DefaultNCompositeClassLoader extends ClassLoader implements NClassLoader, 
         Enumeration<URL> p = getParent().getResources(name);
         while (p.hasMoreElements()) all.add(p.nextElement());
         for (NClassLoader child : children) {
+            NClassLoaderContext.remember(this, child.asClassLoader());
             Enumeration<URL> c = child.getResources(name);
             while (c.hasMoreElements()) {
                 URL next = c.nextElement();

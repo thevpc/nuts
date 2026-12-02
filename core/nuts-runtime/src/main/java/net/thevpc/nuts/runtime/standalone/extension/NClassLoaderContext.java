@@ -27,11 +27,14 @@ package net.thevpc.nuts.runtime.standalone.extension;
 import net.thevpc.nuts.artifact.NId;
 
 import java.io.IOException;
+import java.lang.ref.WeakReference;
 import java.net.URL;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 /**
  * Tracks the composite currently asking a leaf to load a class or resource. A leaf is
@@ -47,6 +50,20 @@ final class NClassLoaderContext {
             ThreadLocal.withInitial(ArrayDeque::new);
     private static final ThreadLocal<Boolean> SIBLING_LOOKUP =
             ThreadLocal.withInitial(() -> false);
+
+    /**
+     * Last composite that delegated through a given leaf on this thread.
+     * <p>
+     * A leaf is shared VM-wide and cannot keep a workspace composite as its
+     * parent. Most sibling lookups happen while the composite is still on the
+     * stack ({@link #ACTIVE}), but class linking may be deferred by the JVM
+     * until after the original {@code loadClass} call has returned. Keeping the
+     * last delegating composite around lets such deferred lookups keep using
+     * the composite (and therefore its exact dependency versions) instead of
+     * falling back to the VM-wide registry.
+     */
+    private static final ThreadLocal<Map<DefaultNLeafClassLoader, WeakReference<NClassLoaderPeer>>> LAST_PEER =
+            ThreadLocal.withInitial(WeakHashMap::new);
 
     /**
      * Snapshot of the active classloader context across threads.
@@ -107,6 +124,40 @@ final class NClassLoaderContext {
     static NClassLoaderPeer current() {
         Deque<NClassLoaderPeer> stack = ACTIVE.get();
         return stack.isEmpty() ? null : stack.peek();
+    }
+
+    /**
+     * Remember the composite currently delegating through the given child
+     * classloader so that deferred sibling lookups (class linking, lazy
+     * resource access) can stay scoped to that composite.
+     */
+    static void remember(NClassLoaderPeer peer, ClassLoader child) {
+        if (peer != null && child instanceof DefaultNLeafClassLoader) {
+            LAST_PEER.get().put((DefaultNLeafClassLoader) child, new WeakReference<>(peer));
+        }
+    }
+
+    static NClassLoaderPeer lastPeer(ClassLoader requester) {
+        if (!(requester instanceof DefaultNLeafClassLoader)) {
+            return null;
+        }
+        Map<DefaultNLeafClassLoader, WeakReference<NClassLoaderPeer>> map = LAST_PEER.get();
+        WeakReference<NClassLoaderPeer> ref = map.get(requester);
+        NClassLoaderPeer peer = ref == null ? null : ref.get();
+        if (ref != null && peer == null) {
+            map.remove(requester);
+        }
+        return peer;
+    }
+
+    /**
+     * Returns the composite that should scope a lookup originating from
+     * {@code requester}: the active one when available, otherwise the last
+     * composite that delegated through this leaf on the current thread.
+     */
+    static NClassLoaderPeer peerFor(ClassLoader requester) {
+        NClassLoaderPeer peer = current();
+        return peer != null ? peer : lastPeer(requester);
     }
 
     static boolean isSiblingLookup() {

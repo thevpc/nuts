@@ -100,6 +100,37 @@ public final class NBootRuntimeRecord {
         }
     }
 
+    /**
+     * Remove the cached runtime record and the JARs it references. This is used
+     * when the workspace runtime has to be repaired: keeping the old JARs around
+     * would make the next resolution pick them up again from the workspace-local
+     * repository instead of fetching the current build.
+     */
+    public static void deleteCachedArtifacts(Path workspace) {
+        Path file = workspace.resolve(FILE_NAME);
+        if (!Files.isRegularFile(file)) {
+            return;
+        }
+        try {
+            List<Path> jars = new ArrayList<>();
+            for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
+                Matcher entry = ENTRY.matcher(line);
+                if (entry.matches() && entry.group(1).startsWith("jar.") && entry.group(1).endsWith(".path")) {
+                    Path jar = workspace.resolve(unescape(entry.group(2))).normalize();
+                    if (jar.startsWith(workspace.normalize())) {
+                        jars.add(jar);
+                    }
+                }
+            }
+            Files.deleteIfExists(file);
+            for (Path jar : jars) {
+                Files.deleteIfExists(jar);
+            }
+        } catch (IOException | RuntimeException ignored) {
+            // best effort: bootstrap will fall back to the regular resolution path
+        }
+    }
+
     public static void save(Path workspace, NBootOptionsInfo options, String javaCommand, String javaOptions) throws IOException {
         List<NBootArtifact> artifacts = options.runtimeBootArtifacts();
         NBootDescriptor descriptor = options.runtimeBootDescriptor();

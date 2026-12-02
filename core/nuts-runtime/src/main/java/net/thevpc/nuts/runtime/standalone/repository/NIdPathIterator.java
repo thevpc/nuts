@@ -33,7 +33,8 @@ import net.thevpc.nuts.io.NPath;
 import net.thevpc.nuts.log.NLog;
 import net.thevpc.nuts.core.NRepository;
 import net.thevpc.nuts.runtime.standalone.util.NCoreLogUtils;
-import net.thevpc.nuts.text.NText;
+import net.thevpc.nuts.util.NBlankable;
+import net.thevpc.nuts.util.NFilterOp;
 import net.thevpc.nuts.util.NIllegalArgumentException;
 import net.thevpc.nuts.pipeline.NIteratorBase;
 
@@ -105,18 +106,23 @@ public class NIdPathIterator extends NIteratorBase<NId> {
             PathAndDepth file = stack.remove();
             NSession session = repository.workspace().currentSession();
             if (file.folder) {
-                session.terminal().printProgress(NMsg.ofC("%-14s %-8s %-8s (for %s) in %s", repository.name(), kind, "search folder", filter, NCoreLogUtils.forProgress(file.path)));
+                String filterText = progressFilterText();
+                if (filterText == null) {
+                    session.terminal().printProgress(NMsg.ofC("%-14s %-8s %-8s in %s", repository.name(), kind, "search folder", NCoreLogUtils.forProgress(file.path)));
+                } else {
+                    session.terminal().printProgress(NMsg.ofC("%-14s %-8s %-8s (for %s) in %s", repository.name(), kind, "search folder", filterText, NCoreLogUtils.forProgress(file.path)));
+                }
                 visitedFoldersCount++;
                 NPath[] children = new NPath[0];
                 try {
                     children = file.path.stream().toArray(NPath[]::new);
                 } catch (NIOException ex) {
                     //just log without stack trace!
-                    session.terminal().printProgress(NMsg.ofC("%-14s %-8s %-8s %s (for %s) in %s", repository.name(), kind, "search folder", NCoreLogUtils.forProgress(file.path), filter, NText.ofStyledError("failed!")));
+                    printFailedFolder(session, file, filterText);
                     NLog.of(NIdPathIterator.class)//.error(ex)
                             .log(NMsg.ofJ("error listing : {0} : {1} : {2}", file.path, toString(), ex.toString()).asFine());
                 } catch (Exception ex) {
-                    session.terminal().printProgress(NMsg.ofC("%-14s %-8s %-8s %s (for %s) in %s", repository.name(), kind, "search folder", NCoreLogUtils.forProgress(file.path), filter, NText.ofStyledError("failed!")));
+                    printFailedFolder(session, file, filterText);
                     NLog.of(NIdPathIterator.class)
                             .log(NMsg.ofJ("error listing : {0} : {1}", file.path, toString()).asFineFail(ex));
                 }
@@ -173,6 +179,27 @@ public class NIdPathIterator extends NIteratorBase<NId> {
 
     public long getVisitedFilesCount() {
         return visitedFilesCount;
+    }
+
+    private String progressFilterText() {
+        if (filter == null) {
+            return null;
+        }
+        NFilterOp op = filter.filterOp();
+        if (op == NFilterOp.TRUE || op == NFilterOp.FALSE) {
+            // "search folder (for true)" is noise: a TRUE filter means no filtering.
+            return null;
+        }
+        String text = filter.toString();
+        return NBlankable.isBlank(text) ? null : text;
+    }
+
+    private void printFailedFolder(NSession session, PathAndDepth file, String filterText) {
+        if (filterText == null) {
+            session.terminal().printProgress(NMsg.ofC("%-14s %-8s %-8s %s failed!", repository.name(), kind, "search folder", NCoreLogUtils.forProgress(file.path)));
+        } else {
+            session.terminal().printProgress(NMsg.ofC("%-14s %-8s %-8s %s (for %s) failed!", repository.name(), kind, "search folder", NCoreLogUtils.forProgress(file.path), filterText));
+        }
     }
 
     private static class PathAndDepth {

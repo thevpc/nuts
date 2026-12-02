@@ -160,7 +160,7 @@ class DefaultNLeafClassLoader extends URLClassLoader implements NClassLoader {
 
                     @Override
                     public Class<?> tryResolve(DefaultNLeafClassLoader requester, String key) {
-                        NClassLoaderPeer peer = NClassLoaderContext.current();
+                        NClassLoaderPeer peer = NClassLoaderContext.peerFor(requester);
                         if (peer != null && !NClassLoaderContext.isSiblingLookup()) {
                             try {
                                 return peer.loadClassFromChildren(requester, key);
@@ -179,10 +179,20 @@ class DefaultNLeafClassLoader extends URLClassLoader implements NClassLoader {
 
                     @Override
                     public Class<?> tryResolve(DefaultNLeafClassLoader requester, String key) {
-                        if (NClassLoaderContext.current() == null) {
-                            NLog.of(DefaultNLeafClassLoader.class).debug(
-                                    NMsg.ofC("Composite-scoped resolution was unavailable (no active NClassLoaderContext); falling back to VM-wide registry for class %s", key));
+                        if (NClassLoaderContext.isSiblingLookup()) {
+                            // The owning composite is already iterating its
+                            // siblings; it must not pull in unrelated leaves
+                            // from the VM-wide registry.
+                            return null;
                         }
+                        if (NClassLoaderContext.peerFor(requester) != null) {
+                            // A composite owns this leaf. Its dependency set is
+                            // authoritative, so the VM-wide registry must not
+                            // inject classes from unrelated composites.
+                            return null;
+                        }
+                        NLog.of(DefaultNLeafClassLoader.class).debug(
+                                NMsg.ofC("Composite-scoped resolution was unavailable (no active NClassLoaderContext); falling back to VM-wide registry for class %s", key));
                         try {
                             return NIdClassLoaderRegistry.findInRegisteredLeaves(requester, key);
                         } catch (ClassNotFoundException ignored) {
@@ -231,7 +241,7 @@ class DefaultNLeafClassLoader extends URLClassLoader implements NClassLoader {
 
                     @Override
                     public URL tryResolve(DefaultNLeafClassLoader requester, String key) {
-                        NClassLoaderPeer peer = NClassLoaderContext.current();
+                        NClassLoaderPeer peer = NClassLoaderContext.peerFor(requester);
                         if (peer != null && !NClassLoaderContext.isSiblingLookup()) {
                             try {
                                 List<URL> urls = peer.loadResourcesFromChildren(requester, key);
@@ -253,10 +263,14 @@ class DefaultNLeafClassLoader extends URLClassLoader implements NClassLoader {
 
                     @Override
                     public URL tryResolve(DefaultNLeafClassLoader requester, String key) {
-                        if (NClassLoaderContext.current() == null) {
-                            NLog.of(DefaultNLeafClassLoader.class).debug(
-                                    NMsg.ofC("Composite-scoped resolution was unavailable (no active NClassLoaderContext); falling back to VM-wide registry for resource %s", key));
+                        if (NClassLoaderContext.isSiblingLookup()) {
+                            return null;
                         }
+                        if (NClassLoaderContext.peerFor(requester) != null) {
+                            return null;
+                        }
+                        NLog.of(DefaultNLeafClassLoader.class).debug(
+                                NMsg.ofC("Composite-scoped resolution was unavailable (no active NClassLoaderContext); falling back to VM-wide registry for resource %s", key));
                         List<URL> urls = NIdClassLoaderRegistry.findResourcesInRegisteredLeaves(requester, key);
                         if (urls != null && !urls.isEmpty()) {
                             return urls.get(0);
@@ -333,7 +347,7 @@ class DefaultNLeafClassLoader extends URLClassLoader implements NClassLoader {
 
                     @Override
                     public List<URL> tryResolve(DefaultNLeafClassLoader requester, String key) {
-                        NClassLoaderPeer peer = NClassLoaderContext.current();
+                        NClassLoaderPeer peer = NClassLoaderContext.peerFor(requester);
                         if (peer != null && !NClassLoaderContext.isSiblingLookup()) {
                             try {
                                 return peer.loadResourcesFromChildren(requester, key);
@@ -352,10 +366,14 @@ class DefaultNLeafClassLoader extends URLClassLoader implements NClassLoader {
 
                     @Override
                     public List<URL> tryResolve(DefaultNLeafClassLoader requester, String key) {
-                        if (NClassLoaderContext.current() == null) {
-                            NLog.of(DefaultNLeafClassLoader.class).debug(
-                                    NMsg.ofC("Composite-scoped resolution was unavailable (no active NClassLoaderContext); falling back to VM-wide registry for resources %s", key));
+                        if (NClassLoaderContext.isSiblingLookup()) {
+                            return Collections.emptyList();
                         }
+                        if (NClassLoaderContext.peerFor(requester) != null) {
+                            return Collections.emptyList();
+                        }
+                        NLog.of(DefaultNLeafClassLoader.class).debug(
+                                NMsg.ofC("Composite-scoped resolution was unavailable (no active NClassLoaderContext); falling back to VM-wide registry for resources %s", key));
                         return NIdClassLoaderRegistry.findResourcesInRegisteredLeaves(requester, key);
                     }
                 }

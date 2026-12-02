@@ -427,6 +427,43 @@ public class NClassLoaderResolutionTest {
         }
     }
 
+    @Test
+    public void test11_LazyLinkUsesOwningComposite() throws Exception {
+        NIdClassLoaderRegistry.invalidateAll();
+        Path tempDir = Files.createTempDirectory("nuts-test-lazy11");
+
+        // A sibling helper class exists in two versions. The composite we build
+        // must keep its own v1 when the caller class is linked lazily (i.e. when
+        // the method is first invoked, after composite.loadClass returned).
+        File siblingV1 = compileAndJar(tempDir, "Sibling", "test.s",
+                "public class Sibling { public static String value() { return \"v1\"; } }", null);
+        File caller = compileAndJar(tempDir, "Caller", "test.c",
+                "public class Caller { public static String call() { return test.s.Sibling.value(); } }", null,
+                tempDir.toString());
+        File siblingV2 = compileAndJar(tempDir, "Sibling", "test.s",
+                "public class Sibling { public static String value() { return \"v2\"; } }", null);
+
+        NPath pathCaller = NPath.of(caller);
+        NPath pathV1 = NPath.of(siblingV1);
+        NPath pathV2 = NPath.of(siblingV2);
+
+        // Register v2 first so that the VM-wide registry maps Sibling to v2.
+        registerLeaf(NId.of("test:sibling#2.0"), pathV2);
+        registerLeaf(NId.of("test:sibling#1.0"), pathV1);
+        registerLeaf(NId.of("test:caller#1.0"), pathCaller);
+
+        NClassLoader composite = NClassLoader.of("compLazy11", null,
+                NClasspathEntry.of(pathCaller),
+                NClasspathEntry.of(pathV1));
+
+        Class<?> callerClass = composite.loadClass("test.c.Caller");
+        Method call = callerClass.getMethod("call");
+        Object value = call.invoke(null);
+
+        Assertions.assertEquals("v1", value,
+                "Deferred class linking must stay scoped to the composite that loaded the caller, not the VM-wide registry");
+    }
+
     private static ClassLoader registerLeaf(NId id, NPath path) throws Exception {
         Method getOrCreate = NIdClassLoaderRegistry.class.getDeclaredMethod("getOrCreate", NId.class, NPath.class);
         getOrCreate.setAccessible(true);
@@ -459,6 +496,10 @@ public class NClassLoaderResolutionTest {
     }
 
     private File compileAndJar(Path tempDir, String simpleName, String pkg, String src, Map<String, String> extraResources) throws IOException {
+        return compileAndJar(tempDir, simpleName, pkg, src, extraResources, null);
+    }
+
+    private File compileAndJar(Path tempDir, String simpleName, String pkg, String src, Map<String, String> extraResources, String extraClasspath) throws IOException {
         Path srcDir = tempDir.resolve(pkg.replace('.', '/'));
         Files.createDirectories(srcDir);
         Path srcFile = srcDir.resolve(simpleName + ".java");
@@ -466,6 +507,9 @@ public class NClassLoaderResolutionTest {
 
         JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
         String cp = System.getProperty("java.class.path");
+        if (extraClasspath != null && !extraClasspath.isEmpty()) {
+            cp = cp + File.pathSeparator + extraClasspath;
+        }
         int rc = compiler.run(null, null, null, "-cp", cp, "-d", tempDir.toString(), srcFile.toString());
         Assertions.assertEquals(0, rc, "Compilation must succeed for " + simpleName);
 

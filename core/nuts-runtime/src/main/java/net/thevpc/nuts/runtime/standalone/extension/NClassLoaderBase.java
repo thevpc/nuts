@@ -387,6 +387,7 @@ public abstract class NClassLoaderBase extends URLClassLoader implements NClassL
     public URL findResource(String name) {
         // Composite semantics: first child hit wins.
         for (NClassLoader child : children) {
+            NClassLoaderContext.remember(this, child.asClassLoader());
             URL u = child.getResource(name);
             if (u != null) return u;
         }
@@ -401,6 +402,7 @@ public abstract class NClassLoaderBase extends URLClassLoader implements NClassL
             while (sup.hasMoreElements()) all.add(sup.nextElement());
         }
         for (NClassLoader child : children) {
+            NClassLoaderContext.remember(this, child.asClassLoader());
             Enumeration<URL> c = child.getResources(name);
             while (c.hasMoreElements()) {
                 URL next = c.nextElement();
@@ -437,6 +439,7 @@ public abstract class NClassLoaderBase extends URLClassLoader implements NClassL
         // 3. Delegate to children in order; first success wins.
         for (NClassLoader child : children) {
             try {
+                NClassLoaderContext.remember(this, child.asClassLoader());
                 NClassLoaderContext.enter(this);
                 c = child.loadClass(name);
                 if (c != null) {
@@ -475,6 +478,7 @@ public abstract class NClassLoaderBase extends URLClassLoader implements NClassL
                 continue;
             }
             try {
+                NClassLoaderContext.remember(this, child.asClassLoader());
                 NClassLoaderContext.enter(this);
                 return child.loadClass(name);
             } catch (ClassNotFoundException ignore) {
@@ -500,6 +504,7 @@ public abstract class NClassLoaderBase extends URLClassLoader implements NClassL
         URL u = getParent().getResource(name);
         if (u != null) return u;
         for (NClassLoader child : children) {
+            NClassLoaderContext.remember(this, child.asClassLoader());
             u = child.getResource(name);
             if (u != null) return u;
         }
@@ -512,6 +517,7 @@ public abstract class NClassLoaderBase extends URLClassLoader implements NClassL
         Enumeration<URL> p = getParent().getResources(name);
         while (p.hasMoreElements()) all.add(p.nextElement());
         for (NClassLoader child : children) {
+            NClassLoaderContext.remember(this, child.asClassLoader());
             Enumeration<URL> c = child.getResources(name);
             while (c.hasMoreElements()) {
                 URL next = c.nextElement();
@@ -534,6 +540,7 @@ public abstract class NClassLoaderBase extends URLClassLoader implements NClassL
                     continue;
                 }
                 try {
+                    NClassLoaderContext.remember(this, child.asClassLoader());
                     NClassLoaderContext.enter(this);
                     Enumeration<URL> e = child.getResources(name);
                     while (e.hasMoreElements()) {

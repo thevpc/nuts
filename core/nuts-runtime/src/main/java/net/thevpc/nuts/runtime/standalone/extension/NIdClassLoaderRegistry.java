@@ -216,7 +216,7 @@ public final class NIdClassLoaderRegistry {
     /** Find a class in another registered leaf without re-entering its parent. */
     static Class<?> findInRegisteredLeaves(DefaultNLeafClassLoader requester, String name)
             throws ClassNotFoundException {
-        NClassLoaderPeer peer = NClassLoaderContext.current();
+        NClassLoaderPeer peer = NClassLoaderContext.peerFor(requester);
         if (peer == null) {
             NLog.of(NIdClassLoaderRegistry.class).debug(
                     NMsg.ofC("Registry fallback for class %s used without active composite context; version isolation cannot be guaranteed.", name));
@@ -309,7 +309,7 @@ public final class NIdClassLoaderRegistry {
 
     /** Find resources in registered leaves without re-entering parents. */
     static List<URL> findResourcesInRegisteredLeaves(DefaultNLeafClassLoader requester, String name) {
-        NClassLoaderPeer peer = NClassLoaderContext.current();
+        NClassLoaderPeer peer = NClassLoaderContext.peerFor(requester);
         if (peer == null) {
             NLog.of(NIdClassLoaderRegistry.class).debug(
                     NMsg.ofC("Registry fallback for resource %s used without active composite context; version isolation cannot be guaranteed.", name));

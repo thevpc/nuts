@@ -532,6 +532,7 @@ public final class NBootWorkspaceImpl implements NBootWorkspace {
     }
 
     private boolean useWorkspaceRuntimeRecord() {
+        usingWorkspaceRuntimeRecord = false;
         if (repairingWorkspaceRuntime || options.workspace() == null
                 || options.expireTime() != null || options.runtimeBootDescriptor() != null
                 || checkRequirements(true) != 0 || isRuntimeLoaded()) {
@@ -598,6 +599,9 @@ public final class NBootWorkspaceImpl implements NBootWorkspace {
                     NBootLog log = NBootContext.log();
                     log.error(NBootMsg.ofPlain(NBootI18n.of("incompatible classes detected, force reload binaries...")));
                     preparedWorkspace = false;
+                    usingWorkspaceRuntimeRecord = false;
+                    options.runtimeBootDescriptor(null);
+                    options.runtimeBootArtifacts(Collections.emptyList());
                     options.expireTime(Instant.now()); // force expire all cache
                     NWorkspaceBaseAndError e2 = doNormalBootstrap();
                     if (e2.error != null) {
@@ -683,6 +687,10 @@ public final class NBootWorkspaceImpl implements NBootWorkspace {
                         artifacts = NBootRuntimeRecord.copyArtifacts(artifacts, scratchFolder);
                     }
                 } else {
+                    if ((repairingWorkspaceRuntime || Boolean.TRUE.equals(options.recover()) || options.expireTime() != null)
+                            && options.workspace() != null) {
+                        NBootRuntimeRecord.deleteCachedArtifacts(Paths.get(options.workspace()));
+                    }
                     Path artifactFolder;
                     if (reset || options.workspace() == null) {
                         scratchFolder = Files.createTempDirectory("nuts-runtime-");
@@ -799,6 +807,21 @@ public final class NBootWorkspaceImpl implements NBootWorkspace {
                 } catch (UnsatisfiedLinkError | Exception ex) {
                     exceptions.add(NBootUtils.stacktrace(ex));
                     log.error(NBootMsg.ofC(NBootI18n.of("unable to create workspace using factory %s"), a), ex);
+                    if (usingWorkspaceRuntimeRecord && !repairingWorkspaceRuntime) {
+                        // The cached workspace runtime record may point to an
+                        // outdated runtime JAR (common while developing).
+                        // Retry once with a freshly resolved runtime instead of
+                        // failing the whole bootstrap.
+                        result.retryWorkspaceRuntime = true;
+                        if (workspaceClassLoader != null) {
+                            try {
+                                workspaceClassLoader.close();
+                            } catch (IOException closeError) {
+                                ex.addSuppressed(closeError);
+                            }
+                        }
+                        return result;
+                    }
                     // if the creation generates an error
                     // just stop
                     break;
