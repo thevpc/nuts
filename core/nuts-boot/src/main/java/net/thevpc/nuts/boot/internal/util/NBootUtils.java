@@ -1200,32 +1200,6 @@ public final class NBootUtils {
         }
     }
 
-    private static void fillBootDependencyNodes(NBootClassLoaderNode node, Set<URL> urls, Set<String> visitedIds) {
-        String shortName = NBootDependency.of(node.id()).shortName();
-        if (!visitedIds.contains(shortName)) {
-            visitedIds.add(shortName);
-            if (!node.isIncludedInClasspath()) {
-                urls.add(node.url());
-            } else {
-                NBootContext.log().with().level(Level.WARNING).verbCache().log(NBootMsg.ofC("url will not be loaded (already in classloader) : %s", node.url()));
-            }
-            for (NBootClassLoaderNode dependency : node.dependencies()) {
-                fillBootDependencyNodes(dependency, urls, visitedIds);
-            }
-        }
-    }
-
-    public static URL[] resolveClassWorldURLs(NBootClassLoaderNode[] nodes, ClassLoader contextClassLoader) {
-        LinkedHashSet<URL> urls = new LinkedHashSet<>();
-        Set<String> visitedIds = new HashSet<>();
-        for (NBootClassLoaderNode info : nodes) {
-            if (info != null) {
-                fillBootDependencyNodes(info, urls, visitedIds);
-            }
-        }
-        return urls.toArray(new URL[0]);
-    }
-
     public static URL findClassLoaderJar(NBootDependency id, URL[] urls) {
         for (URL url : urls) {
             NBootDependency[] nutsBootIds = NReservedMavenUtilsBoot.resolveJarIds(url);

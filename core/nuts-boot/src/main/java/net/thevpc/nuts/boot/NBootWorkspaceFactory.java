@@ -56,6 +56,4 @@ public interface NBootWorkspaceFactory {
      */
     NWorkspaceBase createWorkspace(NBootOptionsInfo options);
 
-    NWorkspaceBase runWorkspace(NBootOptionsInfo options);
-
 }

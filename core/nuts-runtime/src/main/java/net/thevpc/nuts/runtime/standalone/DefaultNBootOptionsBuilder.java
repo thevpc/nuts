@@ -78,11 +78,14 @@ public final class DefaultNBootOptionsBuilder implements NBootOptionsBuilder, Se
         this.classworldState = new DefaultNBootOptionsBuilderClassWorldState(this);
     }
     public DefaultNBootOptionsBuilder(NBootOptionsInfo other) {
-        this.identityState = new DefaultNBootOptionsBuilderIdentityState(this);
-        this.executionState = new DefaultNBootOptionsBuilderExecutionState(this);
-        this.workspaceState = new DefaultNBootOptionsBuilderWorkspaceState(this);
-        this.classworldState = new DefaultNBootOptionsBuilderClassWorldState(this);
-        copyFrom(other);
+        this(other, true);
+    }
+    private DefaultNBootOptionsBuilder(NBootOptionsInfo other, boolean includeArtifacts) {
+        this();
+        copyFrom(other, includeArtifacts);
+    }
+    public static NBootOptions forBootCommand(NBootOptionsInfo options) {
+        return new DefaultNBootOptionsBuilder(options, false).build();
     }
     public NBootOptionsBuilder copy() {
         return new DefaultNBootOptionsBuilder().copyFrom(this);
@@ -1447,6 +1450,10 @@ public final class DefaultNBootOptionsBuilder implements NBootOptionsBuilder, Se
         return identityState.theme(theme);
     }
     public NBootOptionsBuilder copyFrom(NBootOptionsInfo other) {
+        return copyFrom(other, true);
+    }
+
+    private NBootOptionsBuilder copyFrom(NBootOptionsInfo other, boolean includeArtifacts) {
         identityState.apiVersion(other.apiVersion() == null ? null : NVersion.get(other.apiVersion()).orNull());
         identityState.runtimeId(other.runtimeId() == null ? null :
                 other.runtimeId().contains("#") ? NId.get(other.runtimeId()).orNull() :
@@ -1566,10 +1573,9 @@ public final class DefaultNBootOptionsBuilder implements NBootOptionsBuilder, Se
         identityState.sharedInstance(other.sharedInstance());
         executionState.previewRepo(other.previewRepo());
         executionState.classLoaderSupplier(other.classLoaderSupplier());
-        classworldState.classWorldLoader(other.classWorldLoader());
-
-        workspaceState.bootRepositories(other.bootRepositories());
-        classworldState.runtimeBootDependencyNode(convertNode(other.runtimeBootDependencyNode()));
+        if (includeArtifacts) {
+            classworldState.runtimeBootDependencyNode(bootArtifactNode(other.runtimeBootArtifacts()));
+        }
         classworldState.bootWorkspaceFactory(other.bootWorkspaceFactory());
         classworldState.classWorldURLs(other.classWorldURLs());
         classworldState.classWorldLoader(other.classWorldLoader());
@@ -1578,21 +1584,26 @@ public final class DefaultNBootOptionsBuilder implements NBootOptionsBuilder, Se
 
         return this;
     }
-    private List<NClassLoaderNode> convertNodes(List<NBootClassLoaderNode> dependencies) {
-        return dependencies == null ? null : dependencies.stream().map(this::convertNode).collect(Collectors.toList());
-    }
-    private NClassLoaderNode convertNode(NBootClassLoaderNode n) {
-        if (n == null) {
+
+    private NClassLoaderNode bootArtifactNode(List<NBootArtifact> artifacts) {
+        if (artifacts.isEmpty()) {
             return null;
         }
-        List<NBootClassLoaderNode> dependencies = n.dependencies();
-        List<NClassLoaderNode> children = convertNodes(dependencies);
+        NClassLoaderNode[] dependencies = new NClassLoaderNode[artifacts.size() - 1];
+        for (int i = 0; i < dependencies.length; i++) {
+            NBootArtifact artifact = artifacts.get(i + 1);
+            dependencies[i] = bootArtifactNode(artifact);
+        }
+        return bootArtifactNode(artifacts.get(0), dependencies);
+    }
+
+    private NClassLoaderNode bootArtifactNode(NBootArtifact artifact, NClassLoaderNode... dependencies) {
         return new NDefaultClassLoaderNode(
-                NBlankable.isBlank(n.id()) ? null : NId.get(n.id()).get(),
-                n.url(),
-                n.isEnabled(),
-                n.isIncludedInClasspath(),
-                children == null ? null : children.toArray(new NClassLoaderNode[0])
+                NBlankable.isBlank(artifact.id()) ? null : NId.get(artifact.id()).get(),
+                artifact.url(),
+                false,
+                artifact.isIncludedInClasspath(),
+                dependencies
         );
     }
     public NBootOptionsBuilder cmdLine(String cmdLine) {

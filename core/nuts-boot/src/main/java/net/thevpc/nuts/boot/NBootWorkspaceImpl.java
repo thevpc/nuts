@@ -39,6 +39,7 @@ import net.thevpc.nuts.boot.internal.util.NBootPath;
 import java.io.*;
 import java.net.MalformedURLException;
 import java.net.URL;
+import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -1169,8 +1170,6 @@ public final class NBootWorkspaceImpl implements NBootWorkspace {
             }
             return result.withError(new NBootException(null, 0));
         }
-        URL[] bootClassWorldURLs = null;
-        ClassLoader workspaceClassLoader;
         NWorkspaceBase wsInstance = null;
         String isolationLevel = NBootUtils.firstNonNull(options.isolationLevel(), "");
         try {
@@ -1196,23 +1195,35 @@ public final class NBootWorkspaceImpl implements NBootWorkspace {
             }
             boolean recover = NBootUtils.firstNonNull(options.recover(), false) || NBootUtils.firstNonNull(options.reset(), false);
 
-            List<NBootClassLoaderNode> deps = new ArrayList<>();
-
-            String workspaceBootLibFolder = options.storeType("LIB") + File.separator + NBootConstants.Folders.ID;
-
-            NBootRepositoryLocation[] repositories = options.bootRepositories() == null ? new NBootRepositoryLocation[0] : options.bootRepositories().stream().flatMap(x -> NBootUtils.split(x, "\n;", true, true).stream().map(NBootRepositoryLocation::of)).toArray(NBootRepositoryLocation[]::new);
-
-            NBootRepositoryLocation workspaceBootLibFolderRepo = NBootRepositoryLocation.of("nuts@" + workspaceBootLibFolder);
-            options.runtimeBootDependencyNode(
-                    isRuntimeLoaded() ? null :
-                            createClassLoaderNode(options.runtimeBootDescriptor(), repositories, workspaceBootLibFolderRepo, recover, errorList)
-            );
-
-            deps.add(0, options.runtimeBootDependencyNode());
-
-            bootClassWorldURLs = NBootUtils.resolveClassWorldURLs(deps.toArray(new NBootClassLoaderNode[0]), getContextClassLoader());
+            ClassLoader parent = getContextClassLoader();
+            List<NBootArtifact> artifacts = Collections.emptyList();
+            URL[] loaderURLs = new URL[0];
+            URL[] bootClassWorldURLs = loaderURLs;
+            if (!isRuntimeLoaded()) {
+                String workspaceBootLibFolder = options.storeType("LIB") + File.separator + NBootConstants.Folders.ID;
+                NBootRepositoryLocation[] repositories = options.bootRepositories() == null ? new NBootRepositoryLocation[0] : options.bootRepositories().stream().flatMap(x -> NBootUtils.split(x, "\n;", true, true).stream().map(NBootRepositoryLocation::of)).toArray(NBootRepositoryLocation[]::new);
+                NBootRepositoryLocation workspaceBootLibFolderRepo = NBootRepositoryLocation.of("nuts@" + workspaceBootLibFolder);
+                artifacts = resolveBootArtifacts(options.runtimeBootDescriptor(), repositories, workspaceBootLibFolderRepo, recover, errorList, parent);
+                Set<String> seenIds = new HashSet<>();
+                Set<URL> loaderPaths = new LinkedHashSet<>();
+                Set<URL> reportedPaths = new LinkedHashSet<>();
+                for (NBootArtifact artifact : artifacts) {
+                    if (seenIds.add(NBootDependency.of(artifact.id()).shortName())) {
+                        URL url = artifact.url();
+                        loaderPaths.add(url);
+                        if (artifact.isIncludedInClasspath()) {
+                            log.with().level(Level.WARNING).verbCache().log(NBootMsg.ofC("url will not be loaded (already in classloader) : %s", url));
+                        } else {
+                            reportedPaths.add(url);
+                        }
+                    }
+                }
+                loaderURLs = loaderPaths.toArray(new URL[0]);
+                bootClassWorldURLs = reportedPaths.toArray(new URL[0]);
+            }
+            options.runtimeBootArtifacts(artifacts);
             result.classworld = bootClassWorldURLs;
-            workspaceClassLoader = /*bootClassWorldURLs.length == 0 ? getContextClassLoader() : */ new NBootClassLoader(deps.toArray(new NBootClassLoaderNode[0]), getContextClassLoader());
+            ClassLoader workspaceClassLoader = new URLClassLoader(loaderURLs, parent);
             options.classWorldLoader(workspaceClassLoader);
             if (log.isLoggable(Level.CONFIG)) {
                 if (bootClassWorldURLs.length == 0) {
@@ -1473,11 +1484,9 @@ public final class NBootWorkspaceImpl implements NBootWorkspace {
             log.error(NBootMsg.ofC("  option-progress                  : %s", NBootUtils.desc(options.progressOptions())));
             log.error(NBootMsg.ofC("  option-open-mode                 : %s", NBootUtils.desc(NBootUtils.firstNonNull(options.openMode(), "OPEN_OR_CREATE"))));
 
-            NBootClassLoaderNode rtn = options.runtimeBootDependencyNode();
-            String rtHash = "";
-            if (rtn != null) {
-                rtHash = NBootUtils.getURLDigest(rtn.url());
-            }
+            List<NBootArtifact> bootArtifacts = options.runtimeBootArtifacts();
+            URL runtimeUrl = bootArtifacts.isEmpty() ? null : bootArtifacts.get(0).url();
+            String rtHash = runtimeUrl == null ? "" : NBootUtils.getURLDigest(runtimeUrl);
             log.error(NBootMsg.ofC("  nuts-runtime-digest              : %s", NBootUtils.desc(rtHash)));
 
             if (bootClassWorldURLs == null || bootClassWorldURLs.length == 0) {
@@ -1610,16 +1619,15 @@ public final class NBootWorkspaceImpl implements NBootWorkspace {
         return null;
     }
 
-    private NBootClassLoaderNode createClassLoaderNode(NBootDescriptor descr, NBootRepositoryLocation[] repositories, NBootRepositoryLocation workspaceBootLibFolder, boolean recover, NBootErrorInfoList errorList) throws MalformedURLException {
+    private List<NBootArtifact> resolveBootArtifacts(NBootDescriptor descr, NBootRepositoryLocation[] repositories, NBootRepositoryLocation workspaceBootLibFolder, boolean recover, NBootErrorInfoList errorList, ClassLoader parent) throws MalformedURLException {
         return bContext.callWith(() -> {
             NBootDependency id = descr.id();
             List<NBootDependency> deps = descr.dependencies();
-            NBootClassLoaderNodeBuilder rt = new NBootClassLoaderNodeBuilder();
-            String name ="runtime";
+            List<NBootArtifact> artifacts = new ArrayList<>(deps.size() + 1);
+            String name = "runtime";
             File file = NReservedMavenUtilsBoot.getBootCacheJar(NBootDependency.of(options.runtimeId()), repositories, workspaceBootLibFolder, !recover, name, options.expireTime(), errorList, options, pathExpansionConverter);
-            rt.id(id.toString());
-            rt.url(file.toURI().toURL());
-            rt.includedInClasspath(NBootUtils.isLoadedClassPath(rt.url(), getContextClassLoader()));
+            URL runtimeUrl = file.toURI().toURL();
+            artifacts.add(new NBootArtifact(id.toString(), runtimeUrl, NBootUtils.isLoadedClassPath(runtimeUrl, parent)));
 
             NBootLog log = NBootContext.log();
             if (log.isLoggable(Level.CONFIG)) {
@@ -1634,14 +1642,12 @@ public final class NBootWorkspaceImpl implements NBootWorkspace {
             }
 
             for (NBootDependency s : deps) {
-                NBootClassLoaderNodeBuilder x = new NBootClassLoaderNodeBuilder();
                 if (NBootUtils.isAcceptDependency(s, options)) {
-                    x.id(s.toString()).url(NReservedMavenUtilsBoot.getBootCacheJar(s, repositories, workspaceBootLibFolder, !recover, name + " dependency", options.expireTime(), errorList, options, pathExpansionConverter).toURI().toURL());
-                    x.includedInClasspath(NBootUtils.isLoadedClassPath(x.url(), getContextClassLoader()));
-                    rt.addDependency(x.build());
+                    URL url = NReservedMavenUtilsBoot.getBootCacheJar(s, repositories, workspaceBootLibFolder, !recover, name + " dependency", options.expireTime(), errorList, options, pathExpansionConverter).toURI().toURL();
+                    artifacts.add(new NBootArtifact(s.toString(), url, NBootUtils.isLoadedClassPath(url, parent)));
                 }
             }
-            return rt.build();
+            return artifacts;
         });
     }
 

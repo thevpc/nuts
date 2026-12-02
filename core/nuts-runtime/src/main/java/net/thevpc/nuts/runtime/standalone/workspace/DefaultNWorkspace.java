@@ -369,8 +369,7 @@ public class DefaultNWorkspace extends AbstractNWorkspace implements NWorkspaceE
         this.wsModel.configModel = new DefaultNWorkspaceConfigModel(this);
         String workspaceLocation = data.effectiveBootOptions.workspace().orNull();
         data.bootRepositories = data.effectiveBootOptions.bootRepositories().orNull();
-        NBootWorkspaceFactory bootFactory = data.effectiveBootOptions.bootWorkspaceFactory().orNull();
-        this.wsModel.extensionModel = new DefaultNWorkspaceExtensionModel(this, bootFactory,
+        this.wsModel.extensionModel = new DefaultNWorkspaceExtensionModel(this,
                 data.effectiveBootOptions.excludedExtensions().orElse(Collections.emptyList()));
         this.wsModel.filtersModel = new DefaultNFilterModel(this);
         this.wsModel.sdkModel = new DefaultNPlatformModel(this.wsModel);

@@ -47,7 +47,7 @@ public final class NBootOptionsInfo {
     /**
      * special
      */
-    private NBootClassLoaderNode runtimeBootDependencyNode;
+    private List<NBootArtifact> runtimeBootArtifacts = Collections.emptyList();
 
     /**
      * special
@@ -1587,7 +1587,7 @@ public final class NBootOptionsInfo {
         this.userLauncher(other.userLauncher());
         this.sharedInstance(other.sharedInstance());
         this.previewRepo(other.previewRepo());
-        this.runtimeBootDependencyNode(other.runtimeBootDependencyNode());
+        this.runtimeBootArtifacts = other.runtimeBootArtifacts;
         this.bootWorkspaceFactory(other.bootWorkspaceFactory());
         this.classWorldURLs(other.classWorldURLs());
         this.classWorldLoader(other.classWorldLoader());
@@ -1831,8 +1831,8 @@ public final class NBootOptionsInfo {
             if (o.sharedInstance() != null) {
                 this.sharedInstance(o.sharedInstance());
             }
-            if (o.runtimeBootDependencyNode() != null) {
-                runtimeBootDependencyNode(o.runtimeBootDependencyNode());
+            if (!o.runtimeBootArtifacts.isEmpty()) {
+                this.runtimeBootArtifacts = o.runtimeBootArtifacts;
             }
             if (o.bootWorkspaceFactory() != null) {
                 bootWorkspaceFactory(o.bootWorkspaceFactory());
@@ -2067,13 +2067,14 @@ public final class NBootOptionsInfo {
 
     /// /////////////////////////////////
 
-    public NBootClassLoaderNode runtimeBootDependencyNode() {
-        return runtimeBootDependencyNode;
+    /** The runtime artifact followed by its dependencies, or an empty list. */
+    public List<NBootArtifact> runtimeBootArtifacts() {
+        return runtimeBootArtifacts;
     }
 
-
-    public NBootOptionsInfo runtimeBootDependencyNode(NBootClassLoaderNode runtimeBootDependencyNode) {
-        this.runtimeBootDependencyNode = runtimeBootDependencyNode;
+    public NBootOptionsInfo runtimeBootArtifacts(List<NBootArtifact> artifacts) {
+        this.runtimeBootArtifacts = artifacts == null || artifacts.isEmpty()
+                ? Collections.emptyList() : Collections.unmodifiableList(new ArrayList<>(artifacts));
         return this;
     }
 

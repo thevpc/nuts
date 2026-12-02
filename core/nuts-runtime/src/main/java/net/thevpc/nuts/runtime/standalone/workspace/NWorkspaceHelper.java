@@ -81,7 +81,7 @@ public class NWorkspaceHelper {
 
     public static void runBootCommand(NWorkspace workspace) {
         workspace.runWith(() -> {
-            NBootOptions info2 = new DefaultNBootOptionsBuilder(((NWorkspaceExt) workspace).getCallerBootOptionsInfo()).build();
+            NBootOptions info2 = DefaultNBootOptionsBuilder.forBootCommand(((NWorkspaceExt) workspace).getCallerBootOptionsInfo());
             NApplication.of().id(workspace.apiId());
             NLog LOG = NLog.of(NBootWorkspaceImpl.class);
             LOG.log(NMsg.ofC("running workspace in %s mode", getRunModeString(info2))
@@ -130,7 +130,7 @@ public class NWorkspaceHelper {
 
     public static void completeBootCommand(NWorkspace workspace, NBootCompleteCmdlineRequest completeRequest) {
         workspace.runWith(() -> {
-            NBootOptions info2 = new DefaultNBootOptionsBuilder(((NWorkspaceExt) workspace).getCallerBootOptionsInfo()).build();
+            NBootOptions info2 = DefaultNBootOptionsBuilder.forBootCommand(((NWorkspaceExt) workspace).getCallerBootOptionsInfo());
             NApplication.of().id(workspace.apiId());
             NLog LOG = NLog.of(NBootWorkspaceImpl.class);
             LOG.log(NMsg.ofC("running workspace in %s mode", getRunModeString(info2))

@@ -1155,7 +1155,12 @@ public class DefaultNBootOptions implements NBootOptions {
         r.previewRepo(this.previewRepo().orNull());
 
         r.bootRepositories(this.bootRepositories().orNull());
-        r.runtimeBootDependencyNode(convertNode(this.runtimeBootDependencyNode().orNull()));
+        NClassLoaderNode runtimeNode = this.runtimeBootDependencyNode().orNull();
+        if (runtimeNode != null) {
+            List<NBootArtifact> artifacts = new ArrayList<>();
+            collectBootArtifacts(runtimeNode, artifacts);
+            r.runtimeBootArtifacts(artifacts);
+        }
         r.bootWorkspaceFactory(this.bootWorkspaceFactory().orNull());
         r.classWorldURLs(this.classWorldURLs().orNull());
         r.classWorldLoader(this.classWorldLoader().orNull());
@@ -1165,23 +1170,12 @@ public class DefaultNBootOptions implements NBootOptions {
         return r;
     }
 
-    private List<NBootClassLoaderNode> convertNodes(List<NClassLoaderNode> dependencies) {
-        return dependencies == null ? null : dependencies.stream().map(this::convertNode).collect(Collectors.toList());
-    }
-
-    private NBootClassLoaderNode convertNode(NClassLoaderNode n) {
-        if (n == null) {
-            return null;
+    private void collectBootArtifacts(NClassLoaderNode node, List<NBootArtifact> artifacts) {
+        artifacts.add(new NBootArtifact(node.id() == null ? null : node.id().toString(),
+                node.url(), node.isIncludedInClasspath()));
+        for (NClassLoaderNode dependency : node.dependencies()) {
+            collectBootArtifacts(dependency, artifacts);
         }
-        List<NClassLoaderNode> dependencies = n.dependencies();
-        List<NBootClassLoaderNode> children = convertNodes(dependencies);
-        return new NBootClassLoaderNode(
-                n.id() == null ? null : n.id().toString(),
-                n.url(),
-                n.isEnabled(),
-                n.isIncludedInClasspath(),
-                children == null ? null : children.toArray(new NBootClassLoaderNode[0])
-        );
     }
 
     @Override

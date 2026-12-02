@@ -89,7 +89,6 @@ public class DefaultNWorkspaceExtensionModel {
     private final NListMultiValueMap<String, String> defaultWiredComponents = new NListMultiValueMapImpl<>();
     private final Set<String> exclusions = new HashSet<String>();
     private final NWorkspace workspace;
-    private final NBootWorkspaceFactory bootFactory;
     private final NWorkspaceFactory objectFactory;
     private NMutableClassLoader workspaceExtensionsClassLoader;
     private final ConcurrentHashMap<CachedNutsURLClassLoaderKey, NClassLoader> cachedWorkspaceExtensionsClassLoadersImmutable = new ConcurrentHashMap<>();
@@ -99,12 +98,17 @@ public class DefaultNWorkspaceExtensionModel {
     private final Set<URL> loadedExtensionURLs = new LinkedHashSet<>();
     private final Set<NId> unloadedExtensions = new LinkedHashSet<>();
 
-    public DefaultNWorkspaceExtensionModel(NWorkspace workspace, NBootWorkspaceFactory bootFactory,
-                                           List<String> excludedExtensions) {
+    public DefaultNWorkspaceExtensionModel(NWorkspace workspace, List<String> excludedExtensions) {
         this.workspace = workspace;
         this.objectFactory = new DefaultNWorkspaceFactory(workspace);
-        this.bootFactory = bootFactory;
         setExcludedExtensions(excludedExtensions);
+    }
+
+    /** @deprecated Use {@link #DefaultNWorkspaceExtensionModel(NWorkspace, List)}. */
+    @Deprecated
+    public DefaultNWorkspaceExtensionModel(NWorkspace workspace, NBootWorkspaceFactory bootFactory,
+                                           List<String> excludedExtensions) {
+        this(workspace, excludedExtensions);
     }
 
     protected NLog _LOG() {
