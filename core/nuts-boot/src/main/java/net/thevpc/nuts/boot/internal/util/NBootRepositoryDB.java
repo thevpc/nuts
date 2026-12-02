@@ -20,13 +20,10 @@ public class NBootRepositoryDB {
     ;
 
     public NBootRepositoryDB() {
-        reg(new String[]{NBootConstants.RepoTags.LOCAL}, "system", NBootAddRepositoryOptions.ORDER_SYSTEM_LOCAL, "nuts@" + NBootUtils.getNativePath(
-                        NBootPlatformHome.SYSTEM.getWorkspaceStore(
-                                "LIB",
-                                NBootConstants.Names.DEFAULT_WORKSPACE_NAME) + "/" + NBootConstants.Folders.ID
-                )
-        );
+        reg(new String[]{NBootConstants.RepoTags.LOCAL}, "system", NBootAddRepositoryOptions.ORDER_SYSTEM_LOCAL,
+                "nuts@" + NBootWorkspaceLocator.artifactDirectory(NBootWorkspaceLocator.resolve(null, true)));
         reg(new String[]{NBootConstants.RepoTags.MAIN}, "maven", NBootAddRepositoryOptions.ORDER_USER_LOCAL, "maven@");
+        reg(new String[]{}, "maven-local", NBootAddRepositoryOptions.ORDER_USER_LOCAL, "maven@?local-only=true");
         reg(new String[]{NBootConstants.RepoTags.MAIN}, "maven-central", NBootAddRepositoryOptions.ORDER_USER_REMOTE, "maven@https://repo.maven.apache.org/maven2");
         reg(new String[]{}, "jcenter", NBootAddRepositoryOptions.ORDER_USER_REMOTE, "maven@https://jcenter.bintray.com");
         reg(new String[]{}, "jboss", NBootAddRepositoryOptions.ORDER_USER_REMOTE, "maven@https://repository.jboss.org/nexus/content/repositories/releases");

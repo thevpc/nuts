@@ -26,7 +26,6 @@ import java.util.zip.ZipFile;
 
 public class NReservedMavenUtilsBoot {
     public static final Pattern JAR_POM_PATH = Pattern.compile("META-INF/maven/(?<g>[a-zA-Z0-9_.-]+)/(?<a>[a-zA-Z0-9_-]+)/pom.xml");
-    public static final Pattern JAR_NUTS_JSON_POM_PATH = Pattern.compile("META-INF/nuts/(?<g>[a-zA-Z0-9_.-]+)/(?<a>[a-zA-Z0-9_-]+)/nuts.json");
     public static final Pattern NUTS_OS_ARCH_DEPS_PATTERN = Pattern.compile("^nuts([.](?<os>[a-zA-Z0-9-_]+)-os)?([.](?<arch>[a-zA-Z0-9-_]+)-arch)?-dependencies$");
     public static final Pattern PATTERN_TARGET_CLASSES = Pattern.compile("(?<src>.*)[/\\\\]+target[/\\\\]+classes[/\\\\]*");
     /**
@@ -40,7 +39,7 @@ public class NReservedMavenUtilsBoot {
 
     /**
      * detect artifact ids from a URL. Work in very simplistic way :
-     * It looks for pom.xml or nuts.json files and parses them with simplistic heuristics
+     * It looks for pom.xml files and parses them with simplistic heuristics
      * (do not handle comments or multiline values for XML)
      *
      * @param url to look into!
@@ -94,24 +93,7 @@ public class NReservedMavenUtilsBoot {
                                     }
                                 }
                             }
-                            m = JAR_NUTS_JSON_POM_PATH.matcher(currPath);
-                            if (m.find()) {
-                                String groupId = m.group("g");
-                                String artifactId = m.group("a");
-                                //now detect version from pom
-                                try (InputStream is = zf.getInputStream(entry)) {
-                                    try (Reader r = new InputStreamReader(is)) {
-                                        Object p = new NBootJsonParser(r).parse();
-                                        if (p instanceof Map) {
-                                            Map<?, ?> map = ((Map<?, ?>) p);
-                                            Object v = map.get("version");
-                                            if (v instanceof String) {
-                                                all.add(NBootDependency.of(groupId, artifactId, ((String) v)));
-                                            }
-                                        }
-                                    }
-                                }
-                            }
+
                         }
                     } catch (IOException e) {
                         //
@@ -187,7 +169,6 @@ public class NReservedMavenUtilsBoot {
 
     public static Set<NBootDependency> loadDependenciesFromId(NBootDependency rid, Collection<NBootRepositoryLocation> repos) {
         String pomPath = NBootUtils.resolveFilePath(rid, "pom");
-        String nutsPath = NBootUtils.resolveFilePath(rid, "nuts");
         Set<NBootDependency> deps = null;
         // prefer local repositories (maven local, system, local) over remote ones.
         // the runtime POM is usually already in the local maven repository, so
@@ -214,10 +195,7 @@ public class NReservedMavenUtilsBoot {
                 if (deps != null) {
                     break;
                 }
-                deps = loadDependenciesFromNutsUrl(loc + "/" + nutsPath);
-                if (deps != null) {
-                    break;
-                }
+
             }
         }
         return deps;
@@ -232,31 +210,6 @@ public class NReservedMavenUtilsBoot {
         String s = p.toLowerCase(Locale.ROOT);
         return s.contains("://") || s.startsWith("htmlfs+") || s.startsWith("dotfilefs+");
     }
-
-    public static Set<NBootDependency> loadDependenciesFromNutsUrl(String url) {
-        InputStream inputStream = NBootUtils.resolveInputStream(url);
-        Map<String, Object> descNuts = null;
-        if (inputStream != null) {
-            try {
-                NBootJsonParser parser = null;
-                parser = new NBootJsonParser(new InputStreamReader(inputStream));
-                descNuts = parser.parseObject();
-                List<String> dependencies = (List<String>) descNuts.get("dependencies");
-                if (dependencies == null) {
-                    return new LinkedHashSet<>();
-                }
-                return dependencies.stream().map(x -> NBootDependency.of(x)).collect(Collectors.toSet());
-            } finally {
-                try {
-                    inputStream.close();
-                } catch (IOException e) {
-                    //ignore
-                }
-            }
-        }
-        return null;
-    }
-
 
     private static Set<NBootDependency> loadDependenciesFromPomUrl(String url) {
         return loadDependenciesFromPomUrl(url, null);
@@ -893,21 +846,12 @@ public class NReservedMavenUtilsBoot {
         }
         for (NBootRepositoryLocation repository : repositories) {
             if (useCache && cacheFolder != null && cacheFolder.equals(repository)) {
-                return null; // I do not remember why I did this!
+                continue; // The destination cache was already checked above.
             }
             File file = getBootCacheFile(vid, path, repository, cacheFolder, useCache, expire, errorList, bOptions, pathExpansionConverter);
             if (file != null) {
                 return file;
             }
-        }
-        NBootCache cache = NBootContext.cache();
-        NBootIdCache e = cache.fallbackIdMap.get(vid);
-        if (e != null && e.jar != null) {
-            return new File(e.jar);
-        }
-        e = cache.fallbackIdMap.get(vid.shortId());
-        if (e != null && e.jar != null) {
-            return new File(e.jar);
         }
         return null;
     }
@@ -958,7 +902,7 @@ public class NReservedMavenUtilsBoot {
             } else {
                 repository = repositoryFolder.getPath();
             }
-            File repoFolder = NBootUtils.createFile(NBootUtils.getHome("CONF", bOptions), repository);
+            File repoFolder = NBootUtils.createFile(NBootUtils.firstNonNull(bOptions.workspace(), System.getProperty("user.dir")), repository);
             File ff = null;
 
             if (repoFolder.isDirectory()) {

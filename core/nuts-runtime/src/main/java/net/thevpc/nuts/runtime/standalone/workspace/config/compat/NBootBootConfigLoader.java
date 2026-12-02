@@ -23,11 +23,12 @@
  * <br>
  * ====================================================================
  */
-package net.thevpc.nuts.boot.internal.util;
+package net.thevpc.nuts.runtime.standalone.workspace.config.compat;
+
+import net.thevpc.nuts.boot.internal.util.*;
 
 import net.thevpc.nuts.boot.NBootOptionsInfo;
 import net.thevpc.nuts.boot.NBootWorkspace;
-import net.thevpc.nuts.boot.internal.compat.NReservedBootConfigLoaderOld;
 import net.thevpc.nuts.boot.NBootHomeLocation;
 
 import java.io.File;

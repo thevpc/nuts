@@ -1,12 +1,14 @@
-package net.thevpc.nuts.boot.internal.compat;
+package net.thevpc.nuts.runtime.standalone.workspace.config.compat;
+
+import net.thevpc.nuts.boot.internal.util.*;
 
 import net.thevpc.nuts.boot.NBootException;
 import net.thevpc.nuts.boot.NBootOptionsInfo;
 import net.thevpc.nuts.boot.NBootHomeLocation;
 import net.thevpc.nuts.boot.internal.util.NBootLog;
 import net.thevpc.nuts.boot.internal.util.NBootMsg;
-import net.thevpc.nuts.boot.internal.util.NBootBootConfigLoader;
-import net.thevpc.nuts.boot.internal.util.NBootPlatformHome;
+import net.thevpc.nuts.platform.NOsFamily;
+import net.thevpc.nuts.platform.NStoreType;
 import net.thevpc.nuts.boot.internal.util.NBootUtils;
 
 import java.util.*;
@@ -97,7 +99,8 @@ public class NReservedBootConfigLoaderOld {
         config.javaOptions((String) jsonObject.get("bootJavaOptions"));
         Map<String, String> storeLocations = new LinkedHashMap<>();
         Map<NBootHomeLocation, String> homeLocations = new LinkedHashMap<>();
-        for (String folder : NBootPlatformHome.storeTypes()) {
+        for (NStoreType storeType : NStoreType.values()) {
+            String folder = storeType.name();
             String folderName502 = folder;
             if (NBootUtils.sameEnum(folder, "BIN")) {
                 folderName502 = "programs";
@@ -109,7 +112,8 @@ public class NReservedBootConfigLoaderOld {
             k = folderName502.toLowerCase() + "SystemHome";
             v = (String) jsonObject.get(k);
             homeLocations.put(NBootHomeLocation.of(null, folder), v);
-            for (String osFamily : NBootPlatformHome.osFamilies()) {
+            for (NOsFamily family : NOsFamily.values()) {
+                String osFamily = family.name();
                 switch (osFamily) {
                     case "MACOS": {
                         k = folderName502.toLowerCase() + "MacOs" + "Home";

@@ -30,7 +30,7 @@ import net.thevpc.nuts.*;
 import net.thevpc.nuts.artifact.NDescriptorStyle;
 import net.thevpc.nuts.artifact.NId;
 import net.thevpc.nuts.artifact.NVersion;
-import net.thevpc.nuts.boot.internal.util.NBootJsonParser;
+import net.thevpc.nuts.runtime.standalone.workspace.config.compat.NBootJsonParser;
 import net.thevpc.nuts.core.NBootOptionsBuilder;
 import net.thevpc.nuts.command.NFetchStrategy;
 import net.thevpc.nuts.core.NConstants;

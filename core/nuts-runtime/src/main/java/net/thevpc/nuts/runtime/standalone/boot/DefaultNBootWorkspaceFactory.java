@@ -28,6 +28,7 @@ package net.thevpc.nuts.runtime.standalone.boot;
 import net.thevpc.nuts.boot.NBootOptionsInfo;
 import net.thevpc.nuts.boot.NBootWorkspaceFactory;
 import net.thevpc.nuts.boot.internal.util.NBootRuntimeRecord;
+import net.thevpc.nuts.boot.internal.util.NBootUtils;
 import net.thevpc.nuts.core.NBootOptions;
 import net.thevpc.nuts.core.NWorkspace;
 
@@ -38,6 +39,8 @@ import net.thevpc.nuts.runtime.standalone.workspace.config.NWorkspaceConfigApi;
 import net.thevpc.nuts.reflect.NScorable;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -60,7 +63,7 @@ public class DefaultNBootWorkspaceFactory implements NBootWorkspaceFactory {
         if (bOptions == null) {
             bOptions = new NBootOptionsInfo();
         }
-        NBootOptions info2 = new DefaultNBootOptionsBuilder(bOptions).build();
+        NBootOptions info2 = new DefaultNBootOptionsBuilder(NRuntimeWorkspaceMaintenance.prepare(bOptions)).build();
         String workspaceLocation = info2.workspace().orNull();
         if(workspaceLocation!=null && workspaceLocation.matches("[a-z-]+://.*")){
             String protocol=workspaceLocation.substring(0,workspaceLocation.indexOf("://"));
@@ -81,8 +84,24 @@ public class DefaultNBootWorkspaceFactory implements NBootWorkspaceFactory {
                     try {
                         NWorkspaceConfigApi config = workspace.getConfigModel().getStoreModelApi();
                         if (config.getRuntimeId() == null || bootOptions.runtimeId().equals(config.getRuntimeId().toString())) {
-                            NBootRuntimeRecord.save(Paths.get(workspaceLocation), bootOptions,
+                            Path root = Paths.get(workspaceLocation).toAbsolutePath().normalize();
+                            Path requestedRoot = Paths.get(bootOptions.workspace()).toAbsolutePath().normalize();
+                            boolean alias = !requestedRoot.equals(root);
+                            Path runtimeJar = NBootUtils.toFile(bootOptions.runtimeBootArtifacts().get(0).url())
+                                    .toPath().toAbsolutePath().normalize();
+                            NBootOptionsInfo published = bootOptions;
+                            if (Boolean.TRUE.equals(bootOptions.reset()) || Boolean.TRUE.equals(bootOptions.resetHard())
+                                    || (alias && runtimeJar.startsWith(requestedRoot) && !runtimeJar.startsWith(root))) {
+                                Path generation = Files.createTempDirectory(root, ".nuts-runtime-");
+                                published = bootOptions.copy().runtimeBootArtifacts(
+                                        NBootRuntimeRecord.copyArtifacts(bootOptions.runtimeBootArtifacts(), generation));
+                            }
+                            NBootRuntimeRecord.save(root, published,
                                     config.getJavaCommand(), config.getJavaOptions());
+                            if (alias) {
+                                NBootRuntimeRecord.save(requestedRoot, published,
+                                        config.getJavaCommand(), config.getJavaOptions());
+                            }
                         }
                     } catch (IOException ex) {
                         Logger.getLogger(DefaultNBootWorkspaceFactory.class.getName())

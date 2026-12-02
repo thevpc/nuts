@@ -168,6 +168,76 @@ public final class NBootUtils {
         return null;
     }
 
+    public static boolean isWindows() {
+        return "WINDOWS".equals(currentOsFamily());
+    }
+
+    public static String currentOsFamily() {
+        return NBootUtils.enumName(NBootUtils.firstNonBlank(parseOsFamily(System.getProperty("os.name")),"UNKNOWN"));
+    }
+
+    private static String parseOsFamily(String value) {
+        String e = NBootUtils.enumName(value);
+        switch (e) {
+            case "W":
+            case "WIN":
+            case "WINDOWS":
+                return "WINDOWS";
+            case "L":
+            case "LINUX":
+                return "LINUX";
+            case "M":
+            case "MAC":
+            case "MACOS":
+                return "macos";
+            case "U":
+            case "UNIX":
+                return "UNIX";
+            case "unknown":
+                return "UNKNOWN";
+        }
+        if (e.startsWith("LINUX")) {
+            return "LINUX";
+        }
+        if (e.startsWith("WIN")) {
+            return "WINDOWS";
+        }
+        if (e.startsWith("MAC")) {
+            return "MACOS";
+        }
+        if (e.startsWith("SUNOS") || e.startsWith("SUN_OS")) {
+            return "UNIX";
+        }
+        if (e.startsWith("FREEBSD") || e.startsWith("FREE_BSD")) {
+            return "UNIX";
+        }
+        //process plexus os families
+        switch (e) {
+            case "DOS":
+            case "MSDOS":
+            case "MS_DOS":
+                return "WINDOWS";
+            case "NETWARE":
+            case "NET_WARE":
+                return "UNKNOWN";
+            case "OS2":
+            case "OS_2":
+                return "UNKNOWN";
+            case "TANDEM":
+                return "UNKNOWN";
+            case "Z_OS":
+            case "ZOS":
+                return "UNKNOWN";
+            case "OS400":
+            case "OS_400":
+                return "UNIX";
+            case "OPENVMS":
+            case "OPEN_VMS":
+                return "UNKNOWN";
+        }
+        return null;
+    }
+
     public static boolean isValidWorkspaceName(String workspace) {
         if (isBlank(workspace)) {
             return true;
@@ -202,7 +272,7 @@ public final class NBootUtils {
     }
 
     public static String resolveJavaCommand(String javaHome) {
-        String exe = NBootPlatformHome.isWindows() ? "java.exe" : "java";
+        String exe = isWindows() ? "java.exe" : "java";
         if (javaHome == null || javaHome.isEmpty()) {
             javaHome = System.getProperty("java.home");
             if (isBlank(javaHome) || "null".equals(javaHome)) {
@@ -302,16 +372,7 @@ public final class NBootUtils {
         return false;
     }
 
-    public static String getHome(String storeFolder, NBootOptionsInfo bOptions) {
-        return (firstNonNull(bOptions.system(), false) ?
-                NBootPlatformHome.ofSystem(bOptions.storeLayout()) :
-                NBootPlatformHome.of(bOptions.storeLayout()))
-                .getWorkspaceLocation(
-                        storeFolder,
-                        bOptions.homeLocations(),
-                        bOptions.name()
-                );
-    }
+
 
 
     public static String getIdShortName(String groupId, String artifactId) {
@@ -343,7 +404,7 @@ public final class NBootUtils {
         List<String> oss = uniqueNonBlankStringList(cond.conditionOs());
         List<String> archs = uniqueNonBlankStringList(cond.conditionArch());
         if (!oss.isEmpty()) {
-            String eos = NBootPlatformHome.currentOsFamily();
+            String eos = currentOsFamily();
             boolean osOk = false;
             for (String e : oss) {
                 NBootDependency ee = NBootDependency.of(e);
@@ -517,7 +578,7 @@ public final class NBootUtils {
     public static void ndiUndo(String wsName, boolean update) {
         //need to unset settings configuration.
         //what is the safest way to do so?
-        String os = NBootPlatformHome.currentOsFamily();
+        String os = currentOsFamily();
         //windows is ignored because it does not define a global nuts environment
         if (NBootUtils.sameEnum(os, "LINUX") || NBootUtils.sameEnum(os, "MACOS")) {
             String bashrc = NBootUtils.sameEnum(os, "LINUX") ? ".bashrc" : ".bash_profile";
@@ -2059,7 +2120,7 @@ public final class NBootUtils {
 
     private static long deleteAndConfirm(Path directory, boolean force, NBootDeleteFilesContextBoot refForceAll,
                                          NBootOptionsInfo bOptions, Supplier<String> readline) {
-        String confirm = _confirm(bOptions);
+        String confirm = enumName(firstNonNull(bOptions.confirm(), "ASK"));
         boolean bot = firstNonNull(bOptions.bot(), false);
         boolean gui = firstNonNull(bOptions.gui(), false);
         if (Files.exists(directory)) {
@@ -2116,7 +2177,7 @@ public final class NBootUtils {
                         try {
                             Files.delete(file);
                         } catch (IOException e) {
-                            if(NBootPlatformHome.isWindows()){
+                            if(isWindows()){
                                 // in windows just ignore because used log files cannot be deleted
                                 log.with().level(Level.FINEST).verbAlert().log(NBootMsg.ofC("unable to delete : %s (%s). Ignored!", file, e).asWarning());
                             }else {
@@ -2141,7 +2202,7 @@ public final class NBootUtils {
                                 // the children (asynchronous)
                                 //try three times and then exit!
                             } catch (IOException e) {
-                                if(NBootPlatformHome.isWindows()){
+                                if(isWindows()){
                                     // in windows just ignore because used log files cannot be deleted
                                     log.with().level(Level.FINEST).verbAlert().log(NBootMsg.ofC("unable to delete : %s (%s). Ignored!", dir, e).asWarning());
                                 }else {
@@ -2159,7 +2220,7 @@ public final class NBootUtils {
                             try {
                                 Files.delete(dir);
                             } catch (IOException e) {
-                                if(NBootPlatformHome.isWindows()){
+                                if(isWindows()){
                                     // in windows just ignore becau used log files cannot be deleted
                                     log.with().level(Level.FINEST).verbAlert().log(NBootMsg.ofC("unable to delete : %s (%s). Ignored!", dir, e).asWarning());
                                 }else {
@@ -2190,192 +2251,6 @@ public final class NBootUtils {
         }
         return url.toString();
     }
-
-    public static String getStoreLocationPath(NBootOptionsInfo bOptions, String storeType) {
-        Map<String, String> storeLocations = bOptions.storeLocations();
-        if (storeLocations != null) {
-            return storeLocations.get(enumId(storeType));
-        }
-        return null;
-    }
-
-    /**
-     * @param includeRoot       true if include root
-     * @param storeTypesOrPaths of type NutsStoreLocation, Path of File
-     * @param readline readline
-     */
-    public static long deleteStoreLocations(NBootOptionsInfo lastBootOptions, NBootOptionsInfo o, boolean includeRoot,
-                                            Object[] storeTypesOrPaths, Supplier<String> readline) {
-        if (lastBootOptions == null) {
-            return 0;
-        }
-        String confirm = _confirm(o);
-        if (sameEnum(confirm, "ASK")
-                && !sameEnum(enumId(firstNonNull(o.outputFormat(), "PLAIN")), "PLAIN")) {
-            throw new NBootException(
-                    NBootMsg.ofPlain("unable to switch to interactive mode for non plain text output format. "
-                            + "You need to provide default response (-y|-n) for resetting/recovering workspace. "
-                            + "You was asked to confirm deleting folders as part as recover/reset option."), 255);
-        }
-        NBootLog log = NBootContext.log();
-        log.with().level(Level.FINEST).verbAlert().log(NBootMsg.ofC("delete workspace location(s) at : %s",
-                lastBootOptions.workspace()
-        ));
-        boolean force = false;
-        switch (confirm) {
-            case "ASK": {
-                break;
-            }
-            case "YES": {
-                force = true;
-                break;
-            }
-            case "NO":
-            case "ERROR": {
-                log.with().level(Level.WARNING).verbAlert().log(NBootMsg.ofPlain("reset cancelled (applied '--no' argument)"));
-                throw new NBootCancelException();
-            }
-        }
-        List<Path> folders = new ArrayList<>();
-        if (includeRoot) {
-            folders.add(Paths.get(lastBootOptions.workspace()));
-        }
-        NBootPlatformHome hh = (firstNonNull(o.system(), false) ?
-                NBootPlatformHome.ofSystem(o.storeLayout()) :
-                NBootPlatformHome.of(o.storeLayout()));
-
-        for (Object ovalue : storeTypesOrPaths) {
-            if (ovalue != null) {
-                if (ovalue instanceof String) {
-                    String p = getStoreLocationPath(lastBootOptions, (String) ovalue);
-                    if (p != null) {
-                        folders.add(Paths.get(p));
-                    }else{
-                        folders.add(Paths.get(hh.getStore(
-                                (String)ovalue
-                        )));
-                    }
-                } else if (ovalue instanceof Path) {
-                    folders.add(((Path) ovalue));
-                } else if (ovalue instanceof File) {
-                    folders.add(((File) ovalue).toPath());
-                } else {
-                    throw new NBootException(NBootMsg.ofC("unsupported path type : %s", ovalue));
-                }
-            }
-        }
-        NBootOptionsInfo optionsCopy = o.copy();
-        if (firstNonNull(optionsCopy.bot(), false) || !isGraphicalDesktopEnvironment()) {
-            optionsCopy.gui(false);
-        }
-        return deleteAndConfirmAll(folders.toArray(new Path[0]), force,
-                "ATTENTION ! You are about to delete nuts workspace files."
-                , optionsCopy, readline);
-    }
-
-    private static String _confirm(NBootOptionsInfo o) {
-        return enumName(firstNonNull(o.confirm(), "ASK"));
-    }
-
-    /**
-     * @param readline
-     */
-    public static long deleteStoreLocationsHard(NBootOptionsInfo lastBootOptions, NBootOptionsInfo bOptions,
-                                                Supplier<String> readline) {
-        String confirm = _confirm(bOptions);
-        if (sameEnum(confirm, "ASK")
-                && !sameEnum(enumName(firstNonNull(bOptions.outputFormat(), "PLAIN")), "PLAIN")) {
-            throw new NBootException(
-                    NBootMsg.ofPlain("unable to switch to interactive mode for non plain text output format. "
-                            + "You need to provide default response (-y|-n) for resetting/recovering workspace. "
-                            + "You was asked to confirm deleting folders as part as recover/reset option."), 255);
-        }
-        NBootLog log = NBootContext.log();
-        log.with().level(Level.FINEST).verbAlert().log(NBootMsg.ofC("hard reset nuts to remove all workspaces and all configuration files."));
-        boolean force = false;
-        switch (confirm) {
-            case "ASK": {
-                break;
-            }
-            case "YES": {
-                force = true;
-                break;
-            }
-            case "NO":
-            case "ERROR": {
-                log.with().level(Level.WARNING).verbAlert().log(NBootMsg.ofPlain("reset cancelled (applied '--no' argument)"));
-                throw new NBootCancelException();
-            }
-        }
-        LinkedHashSet<Path> folders = new LinkedHashSet<>();
-
-        NBootPlatformHome hh = (firstNonNull(bOptions.system(), false) ?
-                NBootPlatformHome.ofSystem(bOptions.storeLayout()) :
-                NBootPlatformHome.of(bOptions.storeLayout()));
-        folders.add(Paths.get(hh.getHome()).resolve("ws"));
-
-
-        for (String storeType : NBootPlatformHome.storeTypes()) {
-            folders.add(Paths.get(hh.getStore(
-                    storeType
-            )));
-        }
-
-        ///  current WS
-
-        if (lastBootOptions != null) {
-            folders.add(Paths.get(lastBootOptions.workspace()));
-            for (Object ovalue : NBootPlatformHome.storeTypes()) {
-                if (ovalue != null) {
-                    if (ovalue instanceof String) {
-                        String p = getStoreLocationPath(lastBootOptions, (String) ovalue);
-                        if (p != null) {
-                            folders.add(Paths.get(p));
-                        }
-                    } else if (ovalue instanceof Path) {
-                        folders.add(((Path) ovalue));
-                    } else if (ovalue instanceof File) {
-                        folders.add(((File) ovalue).toPath());
-                    } else {
-                        throw new NBootException(NBootMsg.ofC("unsupported path type : %s", ovalue));
-                    }
-                }
-            }
-        }
-
-        String _ws = bOptions.workspace();
-        if (!isRemoteWorkspaceLocation(_ws)) {
-            Boolean systemWorkspace = NBootUtils.firstNonNull(bOptions.system(), false);
-            String lastNutsWorkspaceJsonConfigPath = NBootUtils.isValidWorkspaceName(_ws) ? NBootPlatformHome.of(null, systemWorkspace)
-                    .getWorkspaceLocation(NBootUtils.resolveValidWorkspaceName(_ws)) : NBootUtils.getAbsolutePath(_ws);
-            folders.add(Paths.get(lastNutsWorkspaceJsonConfigPath));
-        }
-        for (Object ovalue : NBootPlatformHome.storeTypes()) {
-            if (ovalue != null) {
-                if (ovalue instanceof String) {
-                    String p = getStoreLocationPath(bOptions, (String) ovalue);
-                    if (p != null) {
-                        folders.add(Paths.get(p));
-                    }
-                } else if (ovalue instanceof Path) {
-                    folders.add(((Path) ovalue));
-                } else if (ovalue instanceof File) {
-                    folders.add(((File) ovalue).toPath());
-                } else {
-                    throw new NBootException(NBootMsg.ofC("unsupported path type : %s", ovalue));
-                }
-            }
-        }
-
-        NBootOptionsInfo optionsCopy = bOptions.copy();
-        if (firstNonNull(optionsCopy.bot(), false) || !isGraphicalDesktopEnvironment()) {
-            optionsCopy.gui(false);
-        }
-        return deleteAndConfirmAll(folders.stream().sorted().toArray(Path[]::new), force,
-                "ATTENTION ! You are about to delete workspaces and all nuts configuration files."
-                , optionsCopy, readline);
-    }
-
 
     public static long deleteAndConfirmAll(Path[] folders, boolean force, String header,
                                            NBootOptionsInfo bOptions, Supplier<String> readline) {

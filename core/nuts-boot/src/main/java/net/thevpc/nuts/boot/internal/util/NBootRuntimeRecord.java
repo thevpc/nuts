@@ -27,6 +27,18 @@ public final class NBootRuntimeRecord {
     private NBootRuntimeRecord() {
     }
 
+    public static List<NBootArtifact> copyArtifacts(List<NBootArtifact> artifacts, Path directory) throws IOException {
+        List<NBootArtifact> copies = new ArrayList<>(artifacts.size());
+        for (int i = 0; i < artifacts.size(); i++) {
+            NBootArtifact artifact = artifacts.get(i);
+            Path source = NBootUtils.toFile(artifact.url()).toPath();
+            Path target = Files.createDirectory(directory.resolve(Integer.toString(i))).resolve(source.getFileName());
+            Files.copy(source, target);
+            copies.add(new NBootArtifact(artifact.id(), target.toUri().toURL(), artifact.isIncludedInClasspath()));
+        }
+        return copies;
+    }
+
     public static boolean load(Path workspace, String apiVersion, NBootOptionsInfo options) throws IOException {
         Path file = workspace.resolve(FILE_NAME);
         if (!Files.isRegularFile(file) || Files.size(file) > 1024 * 1024) {

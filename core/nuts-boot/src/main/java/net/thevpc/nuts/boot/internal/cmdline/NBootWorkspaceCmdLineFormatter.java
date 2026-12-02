@@ -4,7 +4,6 @@ import net.thevpc.nuts.boot.NBootOptionsInfo;
 import net.thevpc.nuts.boot.NBootHomeLocation;
 import net.thevpc.nuts.boot.NBootLogConfig;
 import net.thevpc.nuts.boot.internal.NBootVersion;
-import net.thevpc.nuts.boot.internal.util.NBootPlatformHome;
 import net.thevpc.nuts.boot.internal.util.NBootUtils;
 
 import java.io.File;
@@ -496,34 +495,18 @@ public class NBootWorkspaceCmdLineFormatter {
         fillOptionEnum("--store-layout", null, options.storeLayout(), "NOsFamily", arguments, false);
         fillOptionEnum("--store-strategy", null, options.storeStrategy(), "NStoreStrategy", arguments, false);
         fillOptionEnum("--repo-store-strategy", null, options.repositoryStoreStrategy(), "NStoreStrategy", arguments, false);
-        Map<String, String> storeLocations = options.storeLocations();
-        if (storeLocations == null) {
-            storeLocations = new HashMap<>();
-        }
-        for (String location : NBootPlatformHome.storeTypes()) {
-            String s = storeLocations.get(location);
-            if (!NBootUtils.isBlank(s)) {
-                fillOption("--" + NBootUtils.enumId(location) + "-location", null, s, arguments, false);
+        NBootUtils.nonNullMap(options.storeLocations()).forEach((location, path) -> {
+            if (!NBootUtils.isBlank(path)) {
+                fillOption("--" + NBootUtils.enumId(location) + "-location", null, path, arguments, false);
             }
-        }
-
-        Map<NBootHomeLocation, String> homeLocations = options.homeLocations();
-        if (homeLocations != null) {
-            for (String location : NBootPlatformHome.storeTypes()) {
-                String s = homeLocations.get(NBootHomeLocation.of(null, location));
-                if (!NBootUtils.isBlank(s)) {
-                    fillOption("--system-" + NBootUtils.enumId(location) + "-home", null, s, arguments, false);
-                }
+        });
+        NBootUtils.nonNullMap(options.homeLocations()).forEach((location, path) -> {
+            if (!NBootUtils.isBlank(path) && location.storeLocation() != null) {
+                String os = NBootUtils.enumId(NBootUtils.firstNonNull(location.osFamily(), "system"));
+                fillOption("--" + os + "-" + NBootUtils.enumId(location.storeLocation()) + "-home",
+                        null, path, arguments, false);
             }
-            for (String osFamily : NBootPlatformHome.osFamilies()) {
-                for (String location : NBootPlatformHome.storeTypes()) {
-                    String s = homeLocations.get(NBootHomeLocation.of(osFamily, location));
-                    if (!NBootUtils.isBlank(s)) {
-                        fillOption("--" + NBootUtils.enumId(osFamily) + "-" + NBootUtils.enumId(location) + "-home", null, s, arguments, false);
-                    }
-                }
-            }
-        }
+        });
         if (isApiVersionOrAfter(V080)) {
             if (options.switchWorkspace() != null) {
                 fillOption("--switch", null, options.switchWorkspace(), false, arguments, false);

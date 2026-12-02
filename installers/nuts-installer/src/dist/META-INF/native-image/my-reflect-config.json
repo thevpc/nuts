@@ -2154,7 +2154,7 @@
     "allowWrite": true
   },
   {
-    "name": "net.thevpc.nuts.boot.internal.compat.NReservedBootConfigLoaderOld",
+    "name": "net.thevpc.nuts.runtime.standalone.workspace.config.compat.NReservedBootConfigLoaderOld",
     "allPublicMethods": true,
     "queryAllPublicMethods": true,
     "allPublicFields": true,
@@ -2266,7 +2266,7 @@
     "allowWrite": true
   },
   {
-    "name": "net.thevpc.nuts.boot.internal.util.NBootBootConfigLoader",
+    "name": "net.thevpc.nuts.runtime.standalone.workspace.config.compat.NBootBootConfigLoader",
     "allPublicMethods": true,
     "queryAllPublicMethods": true,
     "allPublicFields": true,
@@ -2560,21 +2560,7 @@
     "allowWrite": true
   },
   {
-    "name": "net.thevpc.nuts.boot.internal.util.NBootIdCache",
-    "allPublicMethods": true,
-    "queryAllPublicMethods": true,
-    "allPublicFields": true,
-    "allPublicConstructors": true,
-    "allDeclaredFields": true,
-    "allDeclaredMethods": true,
-    "allDeclaredConstructors": true,
-    "queryAllDeclaredMethods": true,
-    "queryAllPublicConstructors": true,
-    "queryAllDeclaredConstructors": true,
-    "allowWrite": true
-  },
-  {
-    "name": "net.thevpc.nuts.boot.internal.util.NBootJsonParser",
+    "name": "net.thevpc.nuts.runtime.standalone.workspace.config.compat.NBootJsonParser",
     "allPublicMethods": true,
     "queryAllPublicMethods": true,
     "allPublicFields": true,
@@ -2673,20 +2659,6 @@
   },
   {
     "name": "net.thevpc.nuts.boot.internal.util.NBootPath$NRef",
-    "allPublicMethods": true,
-    "queryAllPublicMethods": true,
-    "allPublicFields": true,
-    "allPublicConstructors": true,
-    "allDeclaredFields": true,
-    "allDeclaredMethods": true,
-    "allDeclaredConstructors": true,
-    "queryAllDeclaredMethods": true,
-    "queryAllPublicConstructors": true,
-    "queryAllDeclaredConstructors": true,
-    "allowWrite": true
-  },
-  {
-    "name": "net.thevpc.nuts.boot.internal.util.NBootPlatformHome",
     "allPublicMethods": true,
     "queryAllPublicMethods": true,
     "allPublicFields": true,

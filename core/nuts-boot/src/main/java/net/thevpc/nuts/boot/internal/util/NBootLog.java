@@ -27,11 +27,9 @@
 package net.thevpc.nuts.boot.internal.util;
 
 import net.thevpc.nuts.boot.NBootOptionsInfo;
-import net.thevpc.nuts.boot.NBootWorkspace;
 import net.thevpc.nuts.boot.NBootLogConfig;
 
 import java.io.*;
-import java.nio.file.Paths;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -211,6 +209,9 @@ public class NBootLog {
             {
                 Level level = nLogConfig.logFileLevel();
                 String folder = nLogConfig.logFileBase();
+                if (NBootUtils.isBlank(folder)) {
+                    return;
+                }
                 String name = nLogConfig.logFileName();
                 int maxSize = nLogConfig.logFileSize();
                 int count = nLogConfig.logFileCount();
@@ -246,7 +247,7 @@ public class NBootLog {
                                     break;
                                 }
                                 case 't': {
-                                    String tempFolder = Paths.get(NBootPlatformHome.of(options.storeLayout()).getWorkspaceStore("TEMP", options.workspace())).toString();
+                                    String tempFolder = System.getProperty("java.io.tmpdir");
                                     realName.append(tempFolder);
                                     break;
                                 }
@@ -265,10 +266,6 @@ public class NBootLog {
                             realName.append(c);
                         }
                     }
-                }
-                if (folder == null || NBootUtils.isBlank(folder)) {
-                    String logFolder = Paths.get(NBootPlatformHome.of(options.storeLayout()).getWorkspaceStore("LOG", options.workspace())).toString();
-                    folder = logFolder + "/" + NBootConstants.Folders.ID + "/net/thevpc/nuts/nuts/" + NBootWorkspace.NUTS_BOOT_VERSION;
                 }
                 String pattern = (folder + "/" + realName).replace('/', File.separatorChar);
                 if (maxSize <= 0) {

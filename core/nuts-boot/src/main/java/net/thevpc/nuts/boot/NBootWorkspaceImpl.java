@@ -33,7 +33,6 @@ import net.thevpc.nuts.boot.internal.util.*;
 import net.thevpc.nuts.boot.internal.util.NReservedErrorInfo;
 import net.thevpc.nuts.boot.internal.util.NBootErrorInfoList;
 import net.thevpc.nuts.boot.internal.maven.NReservedMavenUtilsBoot;
-import net.thevpc.nuts.boot.internal.util.NBootJsonParser;
 import net.thevpc.nuts.boot.internal.util.NBootPath;
 
 import java.io.*;
@@ -53,15 +52,8 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * NutsBootWorkspace is responsible of loading initial nuts-runtime.jar and its
- * dependencies and for creating workspaces using the method
- * {@link #workspace()} . NutsBootWorkspace is also responsible of managing
- * local jar cache folder located at ~/.cache/nuts/default-workspace/boot
- * <br>
- * Default Bootstrap implementation. This class is responsible of loading
- * initial nuts-runtime.jar and its dependencies and for creating workspaces
- * using the method {@link #workspace()}.
- * <br>
+ * Loads the runtime and its bootstrap dependencies, then delegates workspace
+ * creation and maintenance to the runtime provider.
  *
  * @author thevpc
  * @app.category SPI Base
@@ -71,63 +63,20 @@ public final class NBootWorkspaceImpl implements NBootWorkspace {
     public static final boolean DEFAULT_PREVIEW = true;
     private final Instant creationTime = Instant.now();
     private NBootOptionsInfo options;
-    private boolean newWorkspace = true;
-    private List<String> previousRepositories = new ArrayList<>();
     private final NBootContext bContext = new NBootContext();
     private final NBootRepositoryDB repositoryDB = new NBootRepositoryDB();
-    private final Function<String, String> pathExpansionConverter = new Function<String, String>() {
-        @Override
-        public String apply(String from) {
-            switch (from) {
-                case "workspace":
-                    return options.workspace();
-                case "user.home":
-                    return System.getProperty("user.home");
-                case "home.apps":
-                case "home.bin":
-                case "home.conf":
-                case "home.config":
-                case "home.lib":
-                case "home.temp":
-                case "home.var":
-                case "home.cache":
-                case "home.run":
-                case "home.log": {
-                    String sub = from.substring("home.".length());
-                    if ("config".equalsIgnoreCase(sub)) {
-                        sub = "CONF";
-                    }
-                    return NBootUtils.getHome(sub.toUpperCase(), options);
-                }
-                case "apps":
-                case "bin":
-                case "conf":
-                case "config":
-                case "lib":
-                case "cache":
-                case "run":
-                case "temp":
-                case "log":
-                case "var": {
-                    String storeType = "config".equalsIgnoreCase(from) ? "CONF" : from;
-                    String v = options.storeType(storeType);
-                    if (v == null) {
-                        return "${" + from + "}";
-                    }
-                    return v;
-                }
-            }
-            return "${" + from + "}";
+    private final Function<String, String> pathExpansionConverter = key -> {
+        if ("workspace".equals(key)) {
+            return options.workspace();
         }
+        return "user.home".equals(key) ? System.getProperty("user.home") : "${" + key + "}";
     };
     private int newInstanceRequirements = 0;
-    private NBootOptionsInfo lastWorkspaceOptions;
     //private Set<NRepositoryLocationBoot> parsedBootRuntimeDependenciesRepositories;
     private Set<NBootRepositoryLocation> parsedBootRuntimeRepositories;
     private boolean preparedWorkspace;
     private boolean usingWorkspaceRuntimeRecord;
     private boolean repairingWorkspaceRuntime;
-    private Scanner scanner;
     Boolean runtimeLoaded;
     NBootDependency runtimeLoadedId;
     NBootArguments unparsedOptions;
@@ -148,8 +97,6 @@ public final class NBootWorkspaceImpl implements NBootWorkspace {
                 userOptions.stdout(userOptionsUnparsed.out());
                 userOptions.stderr(userOptionsUnparsed.err());
                 userOptions.creationTime(userOptionsUnparsed.startTime());
-                InputStream in = userOptions.stdin();
-                scanner = new Scanner(in == null ? System.in : in);
                 NBootContext.context().log = new NBootLog(userOptions);
                 if (userOptionsUnparsed.complete() != null) {
                     this.complete = userOptionsUnparsed.complete();
@@ -192,7 +139,7 @@ public final class NBootWorkspaceImpl implements NBootWorkspace {
                 }
                 if (complete != null) {
                     userOptions.bot(true);
-                    if (isAskConfirm(userOptions)) {
+                    if (NBootUtils.sameEnum(NBootUtils.firstNonNull(userOptions.confirm(), "ASK"), "ASK")) {
                         userOptions.confirm("ERROR");
                     }
                     userOptions.openMode("OPEN_OR_NULL");
@@ -250,56 +197,8 @@ public final class NBootWorkspaceImpl implements NBootWorkspace {
             if (this.options.creationTime() == null) {
                 this.options.creationTime(creationTime);
             }
-            if (scanner == null) {
-                InputStream in = options.stdin();
-                scanner = new Scanner(in == null ? System.in : in);
-            }
             NBootContext.log().setOptions(this.options);
         });
-    }
-
-    private static void revalidateLocations(NBootOptionsInfo bootOptions, String workspaceName, boolean immediateLocation, String isolationLevel) {
-        if (NBootUtils.isBlank(bootOptions.name())) {
-            bootOptions.name(workspaceName);
-        }
-        boolean system = NBootUtils.firstNonNull(bootOptions.system(), false);
-        if (NBootUtils.sameEnum(isolationLevel, "SANDBOX") || NBootUtils.sameEnum(isolationLevel, "MEMORY")) {
-            bootOptions.storeStrategy("STANDALONE");
-            bootOptions.repositoryStoreStrategy("EXPLODED");
-            system = false;
-        } else {
-            if (bootOptions.storeStrategy() == null) {
-                bootOptions.storeStrategy(immediateLocation ? "EXPLODED" : "STANDALONE");
-            }
-            if (bootOptions.repositoryStoreStrategy() == null) {
-                bootOptions.repositoryStoreStrategy("EXPLODED");
-            }
-        }
-        Map<String, String> storeLocations =
-                NBootPlatformHome.of(bootOptions.storeLayout(), system)
-                        .buildLocations(bootOptions.storeStrategy(), bootOptions.storeLocations(), bootOptions.homeLocations(), bootOptions.workspace() //no session!
-                        );
-        if (new HashSet<>(storeLocations.values()).size() != storeLocations.size()) {
-            Map<String, List<String>> conflicts = new LinkedHashMap<>();
-            for (Map.Entry<String, String> e : storeLocations.entrySet()) {
-                conflicts.computeIfAbsent(e.getValue(), k -> new ArrayList<>()).add(e.getKey());
-            }
-            StringBuilder error = new StringBuilder();
-            error.append(NBootI18n.of("invalid store locations. Two or more stores point to the same location:"));
-            List<Object> errorParams = new ArrayList<>();
-            for (Map.Entry<String, List<String>> e : conflicts.entrySet()) {
-                List<String> ev = e.getValue();
-                if (ev.size() > 1) {
-                    String ek = e.getKey();
-                    error.append("\n");
-                    error.append("all of (").append(ev.stream().map(x -> "%s").collect(Collectors.joining(","))).append(") point to %s");
-                    errorParams.addAll(ev);
-                    errorParams.add(ek);
-                }
-            }
-            throw new NBootException(NBootMsg.ofC(error.toString(), errorParams.toArray()));
-        }
-        bootOptions.storeLocations(storeLocations);
     }
 
     private static final class ApiDigestHolder {
@@ -370,7 +269,7 @@ public final class NBootWorkspaceImpl implements NBootWorkspace {
                     repositories == null ? "[]" : repositories.toString(),
                     initRepositories == null ? "[]" : initRepositories));
 
-            NBootRepositorySelector[] available = NBootRepositorySelectorList.of(previousRepositories, repositoryDB).toArray();
+            NBootRepositorySelector[] available = NBootRepositorySelectorList.of(initRepositories, repositoryDB).toArray();
             NBootRepositoryLocation[] result;
             if (available.length == 0) {
                 //no previous config, use defaults!
@@ -398,52 +297,6 @@ public final class NBootWorkspaceImpl implements NBootWorkspace {
             NBootRepositorySelectorList bootRepositoriesSelector = NBootRepositorySelectorList.of(repositories, repositoryDB);
 
             result = bootRepositoriesSelector.resolve(Arrays.stream(available).map(x -> NBootRepositoryLocation.of(x.name(), x.url())).toArray(NBootRepositoryLocation[]::new), repositoryDB);
-            result = Arrays.stream(result).map(
-                    r -> {
-                        if (NBootUtils.isBlank(r.locationType()) || NBootUtils.isBlank(r.name())) {
-                            boolean fileExists = false;
-                            if (r.path() != null) {
-                                NBootPath r1 = new NBootPath(r.path()).toAbsolute();
-                                if (!r.path().equals(r1.getPath())) {
-                                    r = r.path(r1.getPath());
-                                }
-                                NBootPath r2 = r1.resolve(".nuts-repository");
-                                NBootJsonParser parser = null;
-                                try {
-                                    byte[] bytes = r2.readAllBytes();
-                                    if (bytes != null) {
-                                        fileExists = true;
-                                        parser = new NBootJsonParser(new InputStreamReader(new ByteArrayInputStream(bytes)));
-                                        Map<String, Object> jsonObject = parser.parseObject();
-                                        if (NBootUtils.isBlank(r.locationType())) {
-                                            Object o = jsonObject.get("repositoryType");
-                                            if (o instanceof String && !NBootUtils.isBlank((String) o)) {
-                                                r = r.locationType(String.valueOf(o));
-                                            }
-                                        }
-                                        if (NBootUtils.isBlank(r.name())) {
-                                            Object o = jsonObject.get("repositoryName");
-                                            if (o == null || NBootUtils.isBlank(String.valueOf(o))) {
-                                                o = jsonObject.get("name");
-                                            }
-                                            if (o instanceof String && !NBootUtils.isBlank((String) o)) {
-                                                r = r.name(String.valueOf(o));
-                                            }
-                                        }
-                                    }
-                                } catch (Exception e) {
-                                    log.log(Level.CONFIG, NBootLog.INTENT_ALERT, NBootMsg.ofC(NBootI18n.of("unable to load %s"), r2));
-                                }
-                            }
-                            if (fileExists) {
-                                if (NBootUtils.isBlank(r.locationType())) {
-                                    r = r.locationType(NBootConstants.RepoTypes.NUTS);
-                                }
-                            }
-                        }
-                        return r;
-                    }
-            ).toArray(NBootRepositoryLocation[]::new);
             Set<NBootRepositoryLocation> rr = Arrays.stream(result).collect(Collectors.toCollection(LinkedHashSet::new));
 //        if (dependencies) {
 //            parsedBootRuntimeDependenciesRepositories = rr;
@@ -462,7 +315,9 @@ public final class NBootWorkspaceImpl implements NBootWorkspace {
             prepareWorkspace();
             NBootLog log = NBootContext.log();
             log.log(Level.FINE, NBootLog.INTENT_START, NBootMsg.ofC(NBootI18n.of("running version %s.  %s"), options.apiVersion(), getRequirementsHelpString(true)));
-            String defaultWorkspaceLibFolder = options.storeType("LIB") + File.separator + NBootConstants.Folders.ID;
+            String defaultWorkspaceLibFolder = options.workspace() == null
+                    ? Files.createTempDirectory("nuts-api-").toString()
+                    : NBootWorkspaceLocator.artifactDirectory(Paths.get(options.workspace())).toString();
             List<NBootRepositoryLocation> repos = new ArrayList<>();
             repos.add(NBootRepositoryLocation.of("nuts@" + defaultWorkspaceLibFolder));
             Collection<NBootRepositoryLocation> bootRepositories = resolveBootRuntimeRepositories();
@@ -525,104 +380,11 @@ public final class NBootWorkspaceImpl implements NBootWorkspace {
         });
     }
 
-    private NBootIdCache getFallbackCache(NBootDependency baseId, boolean lastWorkspace, boolean copyTemp) {
-        return bContext.callWith(() -> {
-            NBootCache cache = NBootContext.cache();
-            NBootIdCache old = cache.fallbackIdMap.get(baseId);
-            if (old != null) {
-                return old;
-            }
-
-            NBootIdCache fid = new NBootIdCache();
-            NBootOptionsInfo curr = (lastWorkspace ? lastWorkspaceOptions : options);
-            String libFolder = curr == null ? null : curr.storeType("LIB");
-            if (libFolder == null) {
-                return fid;
-            }
-            String s = libFolder + "/id/"
-                    + NBootUtils.resolveIdPath(baseId.shortId());
-            //
-            Path ss = Paths.get(s);
-            NBootDependency bestId = null;
-            NBootVersion bestVersion = null;
-            Path bestPath = null;
-
-            if (Files.isDirectory(ss)) {
-                try (Stream<Path> stream = Files.list(ss)) {
-                    for (Path path : stream.collect(Collectors.toList())) {
-                        NBootVersion version = NBootVersion.of(path.getFileName().toString());
-                        if (version != null) {
-                            if (!(baseId.equals(NBootDependency.RUNTIME_ID) && !version.toString().startsWith(NBootWorkspaceImpl.NUTS_BOOT_VERSION + "."))) {
-                                if (Files.isDirectory(path)) {
-                                    NBootDependency rId = baseId.copy().version(version.value());
-                                    Path jar = ss.resolve(version.toString()).resolve(NBootUtils.resolveFileName(
-                                            rId,
-                                            "jar"
-                                    ));
-                                    if (Files.isRegularFile(jar)) {
-                                        if (bestVersion == null || bestVersion.compareTo(version) < 0) {
-                                            bestVersion = version;
-                                            bestPath = jar;
-                                            bestId = rId;
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                } catch (Exception ex) {
-                    // ignore any error
-                }
-            }
-            if (bestVersion != null) {
-                Path descNutsPath = bestPath.resolveSibling(NBootUtils.resolveFileName(bestId, "nuts"));
-                Set<NBootDependency> dependencies = NReservedMavenUtilsBoot.loadDependenciesFromNutsUrl(descNutsPath.toString());
-                if (dependencies != null) {
-                    fid.deps = dependencies.stream()
-                            .filter(x -> NBootUtils.isAcceptDependency(x.toDependency(), options))
-                            .collect(Collectors.toSet());
-                    fid.depsData = fid.deps.stream()
-                            .map(x -> {
-                                try {
-                                    return getFallbackCache(x, lastWorkspace, copyTemp);
-                                } catch (RuntimeException e) {
-                                    if (!x.toDependency().isOptional()) {
-                                        throw e;
-                                    }
-                                    //
-                                }
-                                return null;
-                            })
-                            .filter(Objects::nonNull)
-                            .collect(Collectors.toList());
-                }
-                fid.id = bestId;
-                if (copyTemp) {
-                    Path temp = null;
-                    try {
-                        temp = Files.createTempFile("old-", bestPath.getFileName().toString());
-                        Files.copy(bestPath, temp, StandardCopyOption.REPLACE_EXISTING);
-                    } catch (IOException e) {
-                        throw new NBootException(NBootMsg.ofC(NBootI18n.of("error storing %s"), "nuts-runtime.jar"), e);
-                    }
-                    fid.jar = temp.toString();
-                    fid.expected = bestPath.toString();
-                    fid.temp = true;
-
-                } else {
-                    fid.jar = bestPath.toString();
-                }
-            }
-
-            return fid;
-        });
-    }
-
     private boolean isRuntimeLoaded() {
         if (runtimeLoaded == null) {
             runtimeLoaded = false;
             try {
-                Class<?> c = Class.forName("net.thevpc.nuts.runtime.standalone.workspace.DefaultNWorkspace");
+                Class<?> c = Class.forName("net.thevpc.nuts.runtime.standalone.workspace.DefaultNWorkspace", false, getContextClassLoader());
                 String runtimeVersionString = (String) c.getField("RUNTIME_VERSION").get(null);
                 runtimeLoadedId = NBootDependency.of(NBootConstants.Ids.NUTS_GROUP_ID,NBootConstants.Ids.NUTS_RUNTIME_ARTIFACT_ID,runtimeVersionString);
                 runtimeLoaded = true;
@@ -633,17 +395,9 @@ public final class NBootWorkspaceImpl implements NBootWorkspace {
         return runtimeLoaded;
     }
 
-    private void rollbackInvalidWorkspace() {
-        preparedWorkspace = false;
-        newWorkspace = false;
-    }
-
     @SuppressWarnings("unchecked")
     private synchronized boolean prepareWorkspace() {
         return bContext.callWith(() -> {
-            boolean resetHardFlag = NBootUtils.firstNonNull(options.resetHard(), false);
-            boolean dryFlag = NBootUtils.firstNonNull(options.dry(), false);
-            boolean resetFlag = NBootUtils.firstNonNull(options.reset(), false);
             NBootLog log = NBootContext.log();
             if (!preparedWorkspace) {
                 String isolationLevel = NBootUtils.firstNonBlank(options.isolationLevel(), "SYSTEM");
@@ -686,368 +440,40 @@ public final class NBootWorkspaceImpl implements NBootWorkspace {
                         log.log(Level.CONFIG, NBootLog.INTENT_START, NBootMsg.ofC("    %s = %s", NBootUtils.formatAlign(k, max, NBootPositionTypeBoot.FIRST), NBootUtils.formatStringLiteral(m.get(k))));
                     }
                 }
-                String workspaceName = null;
-                NBootOptionsInfo lastConfigLoaded = null;
-                String lastNutsWorkspaceJsonConfigPath = null;
-                boolean immediateLocation = false;
-                String _ws = options.workspace();
-                Boolean systemWorkspace = NBootUtils.firstNonNull(options.system(), false);
+                String selector = options.workspace();
+                boolean system = Boolean.TRUE.equals(options.system());
                 if (NBootUtils.sameEnum(isolationLevel, "SANDBOX")) {
-                    newWorkspace = true;
-                    Path t = null;
+                    if (system || !NBootUtils.isBlank(selector)
+                            || (!NBootUtils.isBlank(options.storeStrategy()) && !NBootUtils.sameEnum(options.storeStrategy(), "STANDALONE"))) {
+                        throw new NBootException(NBootMsg.ofPlain("sandbox mode requires its own workspace and store layout"));
+                    }
                     try {
-                        // Do not clean this up on JVM exit: an application launched by the
-                        // runtime may still be using the sandbox after the boot process exits.
-                        t = Files.createTempDirectory("nuts-sandbox-" + Instant.now().toString().replace(':', '-'));
-                    } catch (IOException e) {
-                        throw new NBootException(NBootMsg.ofPlain(NBootI18n.of("unable to create temporary/sandbox folder")), e);
+                        Path sandbox = Files.createTempDirectory("nuts-sandbox-");
+                        options.workspace(sandbox.toString());
+                    } catch (IOException ex) {
+                        throw new NBootException(NBootMsg.ofPlain("unable to create a workspace sandbox"), ex);
                     }
-                    lastNutsWorkspaceJsonConfigPath = t.toString();
-                    immediateLocation = true;
-                    workspaceName = t.getFileName().toString();
-                    resetFlag = false; //no need for reset
-                    if (systemWorkspace) {
-                        throw new NBootException(NBootMsg.ofPlain(NBootI18n.of("you cannot specify option option '--global' in sandbox mode")));
-                    }
-                    if (!NBootUtils.isBlank(options.workspace())) {
-                        throw new NBootException(NBootMsg.ofPlain(NBootI18n.of("you cannot specify option '--workspace' in sandbox mode")));
-                    }
-                    if (!NBootUtils.isBlank(options.storeStrategy()) && !NBootUtils.sameEnum(options.storeStrategy(), "STANDALONE")) {
-                        throw new NBootException(NBootMsg.ofPlain(NBootI18n.of("you cannot specify option '--exploded' in sandbox mode")));
-                    }
-                    options.workspace(lastNutsWorkspaceJsonConfigPath);
                 } else if (NBootUtils.sameEnum(isolationLevel, "MEMORY")) {
-                    newWorkspace = true;
+                    options.workspace(null);
                 } else {
-                    newWorkspace = true;
-                    if (!NBootUtils.sameEnum(isolationLevel, "SYSTEM") && systemWorkspace) {
-                        if (NBootUtils.firstNonNull(options.reset(), false)) {
-                            throw new NBootException(NBootMsg.ofC(NBootI18n.of("invalid option 'global' in %s mode"), isolationLevel));
-                        }
-                    }
-                    if (NBootUtils.isRemoteWorkspaceLocation(_ws)) {
-                        //this is a protocol based workspace
-                        //String protocol=ws.substring(0,ws.indexOf("://"));
-                        workspaceName = "remote-bootstrap";
-                        lastNutsWorkspaceJsonConfigPath = NBootPlatformHome.of(systemWorkspace).getWorkspaceLocation(NBootUtils.resolveValidWorkspaceName(workspaceName));
-                        lastConfigLoaded = NBootBootConfigLoader.loadBootConfig(lastNutsWorkspaceJsonConfigPath);
-                        immediateLocation = true;
-
-                    } else {
-                        immediateLocation = NBootUtils.isValidWorkspaceName(_ws);
-                        int maxDepth = 36;
-                        for (int i = 0; i < maxDepth; i++) {
-                            lastNutsWorkspaceJsonConfigPath = NBootUtils.isValidWorkspaceName(_ws) ? NBootPlatformHome.of(systemWorkspace).getWorkspaceLocation(NBootUtils.resolveValidWorkspaceName(_ws)) : NBootUtils.getAbsolutePath(_ws);
-
-                            NBootOptionsInfo configLoaded = NBootBootConfigLoader.loadBootConfig(lastNutsWorkspaceJsonConfigPath);
-                            if (configLoaded == null) {
-                                //not loaded
-                                break;
-                            }
-                            if (NBootUtils.isBlank(configLoaded.workspace())) {
-                                lastConfigLoaded = configLoaded;
-                                break;
-                            }
-                            _ws = configLoaded.workspace();
-                            if (i >= maxDepth - 1) {
-                                throw new NBootException(NBootMsg.ofPlain(NBootI18n.of("cyclic workspace resolution")));
-                            }
-                        }
-                        workspaceName = NBootUtils.resolveValidWorkspaceName(options.workspace());
-                    }
+                    String localSelector = NBootUtils.isRemoteWorkspaceLocation(selector) ? "remote-bootstrap" : selector;
+                    options.workspace(NBootWorkspaceLocator.resolve(localSelector, system).toString());
                 }
-                options.workspace(lastNutsWorkspaceJsonConfigPath);
-                if (lastConfigLoaded != null) {
-                    newWorkspace = false;
-                    previousRepositories = lastConfigLoaded.bootRepositories();
-                    options.workspace(lastNutsWorkspaceJsonConfigPath);
-                    options.name(lastConfigLoaded.name());
-                    options.uuid(lastConfigLoaded.uuid());
-                    NBootOptionsInfo curr;
-                    if (!resetFlag && !resetHardFlag) {
-                        curr = options;
-                    } else {
-                        lastWorkspaceOptions = new NBootOptionsInfo();
-                        curr = lastWorkspaceOptions;
-                        curr.workspace(lastNutsWorkspaceJsonConfigPath);
-                        curr.name(lastConfigLoaded.name());
-                        curr.uuid(lastConfigLoaded.uuid());
-                    }
-                    curr.bootRepositories(lastConfigLoaded.bootRepositories());
-                    curr.javaCommand(lastConfigLoaded.javaCommand());
-                    curr.javaOptions(lastConfigLoaded.javaOptions());
-                    curr.storeStrategy(lastConfigLoaded.storeStrategy());
-                    curr.repositoryStoreStrategy(lastConfigLoaded.repositoryStoreStrategy());
-                    curr.storeLayout(lastConfigLoaded.storeLayout());
-                    curr.storeLocations(NBootUtils.nonNullMap(lastConfigLoaded.storeLocations()));
-                    curr.homeLocations(NBootUtils.nonNullMap(lastConfigLoaded.homeLocations()));
-                } else {
-                    newWorkspace = false;
-                    previousRepositories = new ArrayList<>();
+                if (system && Boolean.TRUE.equals(options.reset()) && !NBootUtils.sameEnum(isolationLevel, "SYSTEM")) {
+                    throw new NBootException(NBootMsg.ofC("invalid option 'global' in %s mode", isolationLevel));
                 }
-                revalidateLocations(options, workspaceName, immediateLocation, isolationLevel);
-                if (!resetHardFlag && !resetFlag && !Boolean.TRUE.equals(options.recover()) && useWorkspaceRuntimeRecord()) {
+                if (useWorkspaceRuntimeRecord()) {
                     options.javaCommand(null);
                     options.javaOptions(null);
                     newInstanceRequirements = 0;
                     preparedWorkspace = true;
                     return true;
                 }
-                long countDeleted = 0;
-                //now that config is prepared proceed to any cleanup
-                if (resetHardFlag) {
-                    //force loading version early, it will be used later-on
-                    log.log(isAskConfirm(options()) ? Level.OFF : Level.WARNING, NBootLog.INTENT_ALERT, NBootMsg.ofPlain(NBootI18n.of("reset hard all workspaces")));
-                    if (lastWorkspaceOptions != null) {
-                        revalidateLocations(lastWorkspaceOptions, workspaceName, immediateLocation, isolationLevel);
-                    }
-                    if (dryFlag) {
-                        //
-                    } else {
-                        countDeleted = NBootUtils.deleteStoreLocationsHard(lastWorkspaceOptions, options(), () -> scanner.nextLine());
-                        NBootUtils.ndiUndo(null, false);
-                    }
-                    newWorkspace = true;
-                    previousRepositories = new ArrayList<>();
-                } else if (resetFlag) {
-                    boolean sandboxOrInMemory = NBootUtils.sameEnum(isolationLevel, "SANDBOX") || NBootUtils.sameEnum(isolationLevel, "MEMORY");
-                    if (!sandboxOrInMemory) {
-                        //force loading version early, it will be used later-on
-                        log.log(isAskConfirm(options()) ? Level.OFF : Level.FINE, NBootLog.INTENT_ALERT, NBootMsg.ofPlain(NBootI18n.of("reset workspace")));
-                        if (dryFlag) {
-                            //
-                        } else {
-                            if (lastWorkspaceOptions != null) {
-                                revalidateLocations(lastWorkspaceOptions, workspaceName, immediateLocation, isolationLevel);
-                                getFallbackCache(NBootDependency.RUNTIME_ID, true, true);
-                                countDeleted = NBootUtils.deleteStoreLocations(lastWorkspaceOptions, options(), true, NBootPlatformHome.storeTypes(), () -> scanner.nextLine());
-                            } else {
-                                getFallbackCache(NBootDependency.RUNTIME_ID, false, true);
-                                countDeleted = NBootUtils.deleteStoreLocations(options, options(), true, NBootPlatformHome.storeTypes(), () -> scanner.nextLine());
-                            }
-                            NBootUtils.ndiUndo(workspaceName, true);
-                        }
-                    }
-                    newWorkspace = true;
-                    // retain all existing repositories
-                    previousRepositories = lastConfigLoaded == null ? null : lastConfigLoaded.repositories();
-                } else if (NBootUtils.firstNonNull(options.recover(), false)) {
-                    log.log(isAskConfirm(options()) ? Level.OFF : Level.FINE, NBootLog.INTENT_ALERT, NBootMsg.ofPlain(NBootI18n.of("recover workspace.")));
-                    if (dryFlag) {
-                        //log.log(Level.INFO, "DEBUG", NBootMsg.ofPlain("[dry] [recover] delete CACHE/TEMP workspace folders"));
-                    } else {
-                        List<Object> folders = new ArrayList<>();
-                        folders.add("CACHE");
-                        folders.add("TEMP");
-                        //delete nuts.jar and nuts-runtime.jar in the lib folder. They will be re-downloaded.
-                        String p = NBootUtils.getStoreLocationPath(options, "LIB");
-                        if (p != null) {
-                            folders.add(Paths.get(p).resolve("id/net/thevpc/nuts/nuts"));
-                            folders.add(Paths.get(p).resolve("id/net/thevpc/nuts/nuts-runtime"));
-                        }
-                        countDeleted = NBootUtils.deleteStoreLocations(options, options(), false, folders.toArray(), () -> scanner.nextLine());
-                    }
-                    // retain all existing repositories
-                    previousRepositories = lastConfigLoaded == null ? null : lastConfigLoaded.repositories();
-                }
-                if (options.homeLocations() == null) {
-                    if (lastWorkspaceOptions != null && !resetFlag && !resetHardFlag) {
-                        options.homeLocations(NBootUtils.firstNonNull(lastWorkspaceOptions.homeLocations(), Collections.emptyMap()));
-                    } else {
-                        options.homeLocations(Collections.emptyMap());
-                    }
-                }
-                if (options.storeLayout() == null) {
-                    if (lastWorkspaceOptions != null && !resetFlag && !resetHardFlag) {
-                        options.storeLayout(NBootUtils.firstNonNull(lastWorkspaceOptions.storeLayout(), NBootPlatformHome.currentOsFamily()));
-//                    } else {
-//                        options.setHomeLocations(Collections.emptyMap());
-                    }
-                }
-
-                //if recover or reset mode with -Q option (SkipBoot)
-                //as long as there are no applications to run, will exit before creating workspace
-                if (
-                        NBootUtils.isEmptyList(options.applicationArguments())
-                                && NBootUtils.firstNonNull(options.skipBoot(), true)
-                                && resetHardFlag
-                ) {
-                    if (isPlainTrace()) {
-                        if (countDeleted > 0) {
-                            log.warn(NBootMsg.ofC(NBootI18n.of("nuts hard reset successfully")));
-                        } else {
-                            log.warn(NBootMsg.ofC(NBootI18n.of("nuts hard reset did not require to delete any file. system is clean.")));
-                        }
-                    }
-                    throw new NBootException(NBootMsg.ofPlain(""), 0);
-                } else if (
-                        NBootUtils.isEmptyList(options.applicationArguments())
-                                && NBootUtils.firstNonNull(options.skipBoot(), false)
-                                && (NBootUtils.firstNonNull(options.recover(), false) || resetFlag)
-                ) {
-                    if (isPlainTrace()) {
-                        if (countDeleted > 0) {
-                            log.warn(NBootMsg.ofC(NBootI18n.of("workspace erased : %s"), options.workspace()));
-                        } else {
-                            log.warn(NBootMsg.ofC(NBootI18n.of("workspace is not erased because it does not exist : %s"), options.workspace()));
-                        }
-                    }
-                    throw new NBootException(NBootMsg.ofPlain(""), 0);
-                }
-                //after eventual clean up
-                if (NBootUtils.firstNonNull(options.inherited(), false)) {
-                    //when Inherited, always use the current Api version!
-                    options.apiVersion(NBootWorkspaceImpl.NUTS_BOOT_VERSION);
-                } else {
-                    NBootVersion nutsVersion = NBootVersion.of(options.apiVersion());
-                    if (nutsVersion.isLatestVersion() || nutsVersion.isReleaseVersion()) {
-                        NBootDependency s = NReservedMavenUtilsBoot.resolveLatestMavenId(NBootDependency.ofApi(""), null, resolveBootRuntimeRepositories(), options);
-                        if (s == null) {
-                            throw new NBootException(NBootMsg.ofPlain(NBootI18n.of("unable to load latest nuts version")));
-                        }
-                        options.apiVersion(s.version());
-                    }
-                    if (nutsVersion.isBlank()) {
-                        options.apiVersion(NBootWorkspaceImpl.NUTS_BOOT_VERSION);
-                    }
-                }
-
-                NBootDependency bootApiId = NBootDependency.ofApi(options.apiVersion());
-                Path nutsApiConfigBootPath = Paths.get(options.storeType("CONF") + File.separator + NBootConstants.Folders.ID).resolve(NBootUtils.resolveIdPath(bootApiId)).resolve(NBootConstants.Files.API_BOOT_CONFIG_FILE_NAME);
-                boolean loadedApiConfig = false;
-
-                //This is not cache, but still, if recover or reset, config will be ignored!
-                if (isLoadFromCache() && NBootUtils.isFileAccessible(nutsApiConfigBootPath, options.expireTime())) {
-                    try {
-                        Map<String, Object> obj = NBootJsonParser.parse(nutsApiConfigBootPath);
-                        if (!obj.isEmpty()) {
-                            log.log(Level.CONFIG, NBootLog.INTENT_READ, NBootMsg.ofC(NBootI18n.of("loaded %s file : %s"), nutsApiConfigBootPath.getFileName(), nutsApiConfigBootPath.toString()));
-                            loadedApiConfig = true;
-                            if (options.runtimeId() == null) {
-                                String runtimeId = (String) obj.get("runtimeId");
-                                if (NBootUtils.isBlank(runtimeId)) {
-                                    log.log(Level.CONFIG, NBootLog.INTENT_FAIL, NBootMsg.ofC(NBootI18n.of("%s does not contain %s"), nutsApiConfigBootPath, "runtime-id"));
-                                }
-                                options.runtimeId(runtimeId);
-                            }
-                            if (options.javaCommand() == null) {
-                                options.javaCommand((String) obj.get("javaCommand"));
-                            }
-                            if (options.javaOptions() == null) {
-                                options.javaOptions((String) obj.get("javaOptions"));
-                            }
-                        }
-                    } catch (UncheckedIOException e) {
-                        log.log(Level.CONFIG, NBootLog.INTENT_READ, NBootMsg.ofC(NBootI18n.of("unable to read %s : %s"), nutsApiConfigBootPath, e));
-                    }
-                }
-                if (!loadedApiConfig || options.runtimeId() == null || options.runtimeBootDescriptor() == null) {
-
-                    NBootVersion apiVersion = NBootVersion.of(options.apiVersion());
-                    if (isRuntimeLoaded() && (apiVersion.isBlank() || NBootWorkspaceImpl.NUTS_BOOT_VERSION.equals(apiVersion.toString()))) {
-                        if (options.runtimeId() == null) {
-                            options.runtimeId(runtimeLoadedId == null ? null : runtimeLoadedId.toString());
-                            options.runtimeBootDescriptor(null);
-                        }
-                    }
-                    //resolve runtime id
-                    if (options.runtimeId() == null) {
-                        //load from local lib folder
-                        NBootDependency runtimeId = null;
-                        if (!resetFlag && !resetHardFlag && !NBootUtils.firstNonNull(options.recover(), false)) {
-                            runtimeId = NReservedMavenUtilsBoot.resolveLatestMavenId(NBootDependency.of(NBootConstants.Ids.NUTS_RUNTIME), (rtVersion) -> rtVersion.value().startsWith(apiVersion + "."), Collections.singletonList(NBootRepositoryLocation.of("nuts@" + options.storeType("LIB") + File.separatorChar + NBootConstants.Folders.ID)), options);
-                        }
-                        if (runtimeId == null) {
-                            runtimeId = NReservedMavenUtilsBoot.resolveLatestMavenId(NBootDependency.of(NBootConstants.Ids.NUTS_RUNTIME), (rtVersion) -> rtVersion.value().startsWith(apiVersion + "."), resolveBootRuntimeRepositories(), options);
-                        }
-                        if (runtimeId == null) {
-                            runtimeId = getFallbackCache(NBootDependency.RUNTIME_ID, false, false).id;
-                        }
-                        if (runtimeId == null) {
-                            log.log(Level.FINEST, NBootLog.INTENT_FAIL, NBootMsg.ofPlain(NBootI18n.of("unable to resolve latest runtime-id version (is connection ok?)")));
-                        }
-                        options.runtimeId(runtimeId == null ? null : runtimeId.toString());
-                        options.runtimeBootDescriptor(null);
-                    }
-                    if (options.runtimeId() == null) {
-                        options.runtimeId((resolveDefaultRuntimeId(options.apiVersion())));
-                        log.log(Level.CONFIG, NBootLog.INTENT_READ, NBootMsg.ofC(NBootI18n.of("consider default runtime-id : %s"), options.runtimeId()));
-                    }
-                    NBootDependency runtimeIdObject = NBootDependency.of(options.runtimeId());
-                    if (NBootUtils.isBlank(runtimeIdObject.version())) {
-                        options.runtimeId(resolveDefaultRuntimeId(options.apiVersion()));
-                    }
-
-                    //resolve runtime libraries
-                    if (options.runtimeBootDescriptor() == null && !isRuntimeLoaded()) {
-                        Set<NBootDependency> loadedDeps = null;
-                        String rid = options.runtimeId();
-                        Path nutsRuntimeCacheConfigPath = Paths.get(options.storeType("CONF") + File.separator + NBootConstants.Folders.ID)
-                                .resolve(NBootUtils.resolveIdPath(NBootDependency.of(rid)))
-                                .resolve(NBootConstants.Files.RUNTIME_BOOT_CONFIG_FILE_NAME);
-                        try {
-                            boolean cacheLoaded = false;
-                            if (!NBootUtils.firstNonNull(options.recover(), false) && !resetFlag && !resetHardFlag && NBootUtils.isFileAccessible(nutsRuntimeCacheConfigPath, options.expireTime())) {
-                                try {
-                                    Map<String, Object> obj = NBootJsonParser.parse(nutsRuntimeCacheConfigPath);
-                                    log.log(Level.CONFIG, NBootLog.INTENT_READ, NBootMsg.ofC(NBootI18n.of("loaded %s file : %s"), nutsRuntimeCacheConfigPath.getFileName(), nutsRuntimeCacheConfigPath.toString()));
-                                    loadedDeps = NBootDependency.ofSet((String) obj.get("dependencies"));
-                                    if (loadedDeps == null) {
-                                        loadedDeps = new LinkedHashSet<>();
-                                    }
-                                    // An incomplete cache (for example a runtime-only
-                                    // classpath without the nuts API) must never be
-                                    // trusted: it causes ClassNotFoundException for
-                                    // net.thevpc.nuts.core.NWorkspace when the
-                                    // runtime factory is loaded.
-                                    if (loadedDeps.stream().noneMatch(
-                                            d -> "net.thevpc.nuts".equals(d.groupId())
-                                                    && NBootConstants.Ids.NUTS_API_ARTIFACT_ID.equals(d.artifactId()))) {
-                                        log.log(Level.CONFIG, NBootLog.INTENT_FAIL,
-                                                NBootMsg.ofC(NBootI18n.of("ignored incomplete runtime dependency cache %s"), nutsRuntimeCacheConfigPath.toString()));
-                                        loadedDeps = null;
-                                    }
-                                } catch (Exception ex) {
-                                    log.log(Level.FINEST, NBootLog.INTENT_FAIL, NBootMsg.ofC(NBootI18n.of("unable to load %s file : %s : %s"), nutsRuntimeCacheConfigPath.getFileName(), nutsRuntimeCacheConfigPath.toString(), ex.toString()));
-                                    //ignore...
-                                }
-                                cacheLoaded = true;
-                            }
-
-                            if (!cacheLoaded || loadedDeps == null) {
-                                loadedDeps = NReservedMavenUtilsBoot.loadDependenciesFromId(NBootDependency.of(options.runtimeId()), resolveBootRuntimeRepositories());
-                                log.log(Level.CONFIG, NBootLog.INTENT_SUCCESS, NBootMsg.ofC(NBootI18n.of("detect runtime dependencies : %s"), loadedDeps));
-                            }
-                        } catch (Exception ex) {
-                            log.log(Level.FINEST, NBootLog.INTENT_FAIL, NBootMsg.ofC(NBootI18n.of("unable to load %s file : %s"), nutsRuntimeCacheConfigPath.getFileName(), ex.toString()));
-                            //
-                        }
-                        if (loadedDeps == null) {
-                            NBootIdCache r = getFallbackCache(NBootDependency.RUNTIME_ID, false, false);
-                            loadedDeps = r.deps;
-                        }
-
-                        if (loadedDeps == null) {
-                            throw new NBootException(NBootMsg.ofC(NBootI18n.of("unable to load dependencies for %s"), rid));
-                        }
-                        options.runtimeBootDescriptor(new NBootDescriptor().id(options.runtimeId()).dependencies(loadedDeps.stream().map(NBootDependency::toDependency).collect(Collectors.toList())));
-                        Set<NBootRepositoryLocation> bootRepositories = resolveBootRuntimeRepositories();
-                        if (log.isLoggable(Level.CONFIG)) {
-                            if (bootRepositories.isEmpty()) {
-                                log.log(Level.CONFIG, NBootLog.INTENT_FAIL, NBootMsg.ofPlain(NBootI18n.of("workspace bootRepositories could not be resolved")));
-                            } else if (bootRepositories.size() == 1) {
-                                log.log(Level.CONFIG, NBootLog.INTENT_NOTICE, NBootMsg.ofC(NBootI18n.of("workspace bootRepositories resolved to : %s"), bootRepositories.toArray()[0]));
-                            } else {
-                                log.log(Level.CONFIG, NBootLog.INTENT_NOTICE, NBootMsg.ofPlain(NBootI18n.of("workspace bootRepositories resolved to : ")));
-                                for (NBootRepositoryLocation repository : bootRepositories) {
-                                    log.log(Level.CONFIG, NBootLog.INTENT_NOTICE, NBootMsg.ofC("    %s", repository));
-                                }
-                            }
-                        }
-                        options.bootRepositories(bootRepositories.stream().map(NBootRepositoryLocation::toString).collect(Collectors.toList()));
-                    }
-                }
+                selectApiVersion();
                 newInstanceRequirements = checkRequirements(true);
+                if (newInstanceRequirements == 0) {
+                    resolveRuntimeDescriptor();
+                }
                 if (newInstanceRequirements == 0) {
                     options.javaCommand(null);
                     options.javaOptions(null);
@@ -1059,18 +485,50 @@ public final class NBootWorkspaceImpl implements NBootWorkspace {
         });
     }
 
-    private boolean isAskConfirm(NBootOptionsInfo o) {
-        return NBootUtils.sameEnum(NBootUtils.enumName(NBootUtils.firstNonNull(o.confirm(), "ASK")), "ASK");
+    private void selectApiVersion() {
+        if (Boolean.TRUE.equals(options.inherited()) || NBootUtils.isBlank(options.apiVersion())) {
+            options.apiVersion(NUTS_BOOT_VERSION);
+            return;
+        }
+        NBootVersion apiVersion = NBootVersion.of(options.apiVersion());
+        if (apiVersion.isLatestVersion() || apiVersion.isReleaseVersion()) {
+            NBootDependency selected = NReservedMavenUtilsBoot.resolveLatestMavenId(
+                    NBootDependency.ofApi(""), null, resolveBootRuntimeRepositories(), options);
+            if (selected == null) {
+                throw new NBootException(NBootMsg.ofPlain("unable to resolve the requested Nuts API version"));
+            }
+            options.apiVersion(selected.version());
+        }
     }
 
-    private boolean isPlainTrace() {
-        return NBootUtils.firstNonNull(options.trace(), true)
-                && !NBootUtils.firstNonNull(options.bot(), false)
-                && (NBootUtils.sameEnum(options.outputFormat(), "PLAIN") || NBootUtils.isBlank(options.outputFormat()));
-    }
-
-    private boolean isLoadFromCache() {
-        return !NBootUtils.firstNonNull(options.recover(), false) && !NBootUtils.firstNonNull(options.reset(), false);
+    private void resolveRuntimeDescriptor() {
+        if (isRuntimeLoaded()) {
+            if (options.runtimeId() != null && !runtimeLoadedId.equals(NBootDependency.of(options.runtimeId()))) {
+                throw new NBootException(NBootMsg.ofC("requested runtime %s but the parent loader provides %s",
+                        options.runtimeId(), runtimeLoadedId));
+            }
+            options.runtimeId(runtimeLoadedId.toString());
+            return;
+        }
+        options.bootRepositories(resolveBootRuntimeRepositories().stream()
+                .map(NBootRepositoryLocation::toString).collect(Collectors.toList()));
+        if (options.runtimeId() == null) {
+            NBootDependency selected = NReservedMavenUtilsBoot.resolveLatestMavenId(
+                    NBootDependency.RUNTIME_ID, version -> version.value().startsWith(options.apiVersion() + "."),
+                    resolveBootRuntimeRepositories(), options);
+            options.runtimeId(selected == null ? resolveDefaultRuntimeId(options.apiVersion()) : selected.toString());
+        } else if (NBootUtils.isBlank(NBootDependency.of(options.runtimeId()).version())) {
+            options.runtimeId(resolveDefaultRuntimeId(options.apiVersion()));
+        }
+        if (options.runtimeBootDescriptor() == null) {
+            NBootDependency runtime = NBootDependency.of(options.runtimeId());
+            Set<NBootDependency> dependencies = NReservedMavenUtilsBoot.loadDependenciesFromId(runtime, resolveBootRuntimeRepositories());
+            if (dependencies == null) {
+                throw new NBootException(NBootMsg.ofC("unable to load dependencies for %s", runtime));
+            }
+            options.runtimeBootDescriptor(new NBootDescriptor().id(runtime)
+                    .dependencies(dependencies.stream().map(NBootDependency::toDependency).collect(Collectors.toList())));
+        }
     }
 
     private boolean useWorkspaceRuntimeRecord() {
@@ -1140,7 +598,6 @@ public final class NBootWorkspaceImpl implements NBootWorkspace {
                     NBootLog log = NBootContext.log();
                     log.error(NBootMsg.ofPlain(NBootI18n.of("incompatible classes detected, force reload binaries...")));
                     preparedWorkspace = false;
-                    newWorkspace = false;
                     options.expireTime(Instant.now()); // force expire all cache
                     NWorkspaceBaseAndError e2 = doNormalBootstrap();
                     if (e2.error != null) {
@@ -1198,43 +655,20 @@ public final class NBootWorkspaceImpl implements NBootWorkspace {
             result.withError(new NBootUnsatisfiedRequirementsException(NBootMsg.ofC(NBootI18n.of("unable to open a distinct version : %s from nuts#%s"), getRequirementsHelpString(true), NBootWorkspaceImpl.NUTS_BOOT_VERSION)));
             return result;
         }
-        //if recover or reset mode with -K option (SkipWelcome)
-        //as long as there are no applications to run, will exit before creating workspace
         NBootLog log = NBootContext.log();
-        if (NBootUtils.isEmptyList(options.applicationArguments())
-                && NBootUtils.firstNonNull(options.skipBoot(), false) && (NBootUtils.firstNonNull(options.recover(), false) || NBootUtils.firstNonNull(options.reset(), false))) {
-            if (isPlainTrace()) {
-                log.warn(NBootMsg.ofC(NBootI18n.of("workspace erased : %s"), options.workspace()));
-            }
-            return result.withError(new NBootException(null, 0));
-        }
         NWorkspaceBase wsInstance = null;
-        String isolationLevel = NBootUtils.firstNonNull(options.isolationLevel(), "");
         URLClassLoader workspaceClassLoader = null;
         Path repairFolder = null;
+        Path scratchFolder = null;
         boolean providerReady = false;
         try {
-            boolean sandboxOrInMemory = NBootUtils.sameEnum(isolationLevel, "SANDBOX") || NBootUtils.sameEnum(isolationLevel, "MEMORY");
-            if (!sandboxOrInMemory) {
-                Path configFile = Paths.get(options.workspace()).resolve(NBootConstants.Files.WORKSPACE_CONFIG_FILE_NAME);
-                if (NBootUtils.sameEnum(options.openMode(), "OPEN_OR_ERROR")) {
-                    //add fail fast test!!
-                    if (!Files.isRegularFile(configFile)) {
-                        return result.withError(new NBootWorkspaceNotFoundException(options.workspace()));
-                    }
-                } else if (NBootUtils.sameEnum(options.openMode(), "CREATE_OR_ERROR")) {
-                    if (Files.exists(configFile)) {
-                        return result.withError(new NBootWorkspaceAlreadyExistsException(options.workspace()));
-                    }
-                }
-            }
+            boolean reset = Boolean.TRUE.equals(options.reset()) || Boolean.TRUE.equals(options.resetHard());
             if (NBootUtils.isBlank(options.apiVersion())
                     || NBootUtils.isBlank(options.runtimeId())
                     || (!isRuntimeLoaded() && options.runtimeBootDescriptor() == null)
             ) {
                 return result.withError(new NBootException(NBootMsg.ofPlain(NBootI18n.of("invalid workspace state"))));
             }
-            boolean recover = NBootUtils.firstNonNull(options.recover(), false) || NBootUtils.firstNonNull(options.reset(), false);
 
             ClassLoader parent = getContextClassLoader();
             List<NBootArtifact> artifacts = Collections.emptyList();
@@ -1244,16 +678,25 @@ public final class NBootWorkspaceImpl implements NBootWorkspace {
                 if (usingWorkspaceRuntimeRecord) {
                     artifacts = options.runtimeBootArtifacts();
                     NBootRuntimeRecord.checkArtifacts(artifacts);
-                } else {
-                    if (repairingWorkspaceRuntime) {
-                        repairFolder = Files.createTempDirectory(Paths.get(options.workspace()), ".nuts-runtime-");
+                    if (reset) {
+                        scratchFolder = Files.createTempDirectory("nuts-runtime-");
+                        artifacts = NBootRuntimeRecord.copyArtifacts(artifacts, scratchFolder);
                     }
-                    String workspaceBootLibFolder = repairFolder == null
-                            ? options.storeType("LIB") + File.separator + NBootConstants.Folders.ID
-                            : repairFolder.toString();
+                } else {
+                    Path artifactFolder;
+                    if (reset || options.workspace() == null) {
+                        scratchFolder = Files.createTempDirectory("nuts-runtime-");
+                        artifactFolder = scratchFolder;
+                    } else if (repairingWorkspaceRuntime || Boolean.TRUE.equals(options.recover())) {
+                        repairFolder = Files.createTempDirectory(Files.createDirectories(Paths.get(options.workspace())), ".nuts-runtime-");
+                        artifactFolder = repairFolder;
+                    } else {
+                        artifactFolder = NBootWorkspaceLocator.artifactDirectory(Paths.get(options.workspace()));
+                    }
+                    String workspaceBootLibFolder = artifactFolder.toString();
                     NBootRepositoryLocation[] repositories = options.bootRepositories() == null ? new NBootRepositoryLocation[0] : options.bootRepositories().stream().flatMap(x -> NBootUtils.split(x, "\n;", true, true).stream().map(NBootRepositoryLocation::of)).toArray(NBootRepositoryLocation[]::new);
                     NBootRepositoryLocation workspaceBootLibFolderRepo = NBootRepositoryLocation.of("nuts@" + workspaceBootLibFolder);
-                    artifacts = resolveBootArtifacts(options.runtimeBootDescriptor(), repositories, workspaceBootLibFolderRepo, recover, errorList, parent);
+                    artifacts = resolveBootArtifacts(options.runtimeBootDescriptor(), repositories, workspaceBootLibFolderRepo, false, errorList, parent);
                 }
                 Set<String> seenIds = new HashSet<>();
                 Set<URL> loaderPaths = new LinkedHashSet<>();
@@ -1333,8 +776,8 @@ public final class NBootWorkspaceImpl implements NBootWorkspace {
                     if (log.isLoggable(Level.CONFIG)) {
                         log.log(Level.CONFIG, NBootLog.INTENT_NOTICE, NBootMsg.ofC(NBootI18n.of("create workspace using %s"), factoryInstance.getClass().getName()));
                     }
-                    options.bootWorkspaceFactory(factoryInstance);
                     result.factory = factoryInstance;
+                    options.bootWorkspaceFactory(factoryInstance);
                     wsInstance = a.createWorkspace(options);
                 } catch (NBootWorkspaceAlreadyExistsException ex) {
                     log.error(NBootMsg.ofPlain(ex.getMessage()), ex);
@@ -1348,6 +791,11 @@ public final class NBootWorkspaceImpl implements NBootWorkspace {
                         return result.withError(ex);
                     }
                     return result;
+                } catch (NBootException ex) {
+                    if (ex.exitCode() == 0) {
+                        return result;
+                    }
+                    return result.withError(ex);
                 } catch (UnsatisfiedLinkError | Exception ex) {
                     exceptions.add(NBootUtils.stacktrace(ex));
                     log.error(NBootMsg.ofC(NBootI18n.of("unable to create workspace using factory %s"), a), ex);
@@ -1418,10 +866,20 @@ public final class NBootWorkspaceImpl implements NBootWorkspace {
             if (repairFolder != null && result.workspace == null) {
                 discardFailedRuntimeRepair(repairFolder, workspaceClassLoader);
             }
+            if (scratchFolder != null) {
+                if (result.workspace == null) {
+                    discardFailedRuntimeRepair(scratchFolder, workspaceClassLoader);
+                } else {
+                    try (Stream<Path> paths = Files.walk(scratchFolder)) {
+                        paths.sorted().forEach(path -> path.toFile().deleteOnExit());
+                    } catch (IOException ex) {
+                        log.log(Level.FINE, NBootLog.INTENT_NOTICE, NBootMsg.ofC("unable to schedule runtime scratch cleanup : %s", ex));
+                    }
+                }
+            }
         }
         return result;
     }
-
 
     private void discardFailedRuntimeRepair(Path folder, URLClassLoader loader) {
         try {
@@ -1560,16 +1018,6 @@ public final class NBootWorkspaceImpl implements NBootWorkspace {
             log.error(NBootMsg.ofC("  nuts-boot-runtime                : %s", NBootUtils.desc(options.runtimeId())));
             log.error(NBootMsg.ofC("  nuts-boot-repositories           : %s", NBootUtils.desc(options.bootRepositories())));
             log.error(NBootMsg.ofC("  workspace-location               : %s", NBootUtils.firstNonNull(workspace, "<default-location>")));
-            log.error(NBootMsg.ofC("  nuts-store-bin                   : %s", NBootUtils.desc(options.storeType("BIN"))));
-            log.error(NBootMsg.ofC("  nuts-store-conf                  : %s", NBootUtils.desc(options.storeType("CONF"))));
-            log.error(NBootMsg.ofC("  nuts-store-var                   : %s", NBootUtils.desc(options.storeType("VAR"))));
-            log.error(NBootMsg.ofC("  nuts-store-log                   : %s", NBootUtils.desc(options.storeType("LOG"))));
-            log.error(NBootMsg.ofC("  nuts-store-temp                  : %s", NBootUtils.desc(options.storeType("TEMP"))));
-            log.error(NBootMsg.ofC("  nuts-store-cache                 : %s", NBootUtils.desc(options.storeType("CACHE"))));
-            log.error(NBootMsg.ofC("  nuts-store-run                   : %s", NBootUtils.desc(options.storeType("RUN"))));
-            log.error(NBootMsg.ofC("  nuts-store-lib                   : %s", NBootUtils.desc(options.storeType("LIB"))));
-            log.error(NBootMsg.ofC("  nuts-store-strategy              : %s", NBootUtils.desc(options.storeStrategy())));
-            log.error(NBootMsg.ofC("  nuts-store-layout                : %s", NBootUtils.desc(options.storeLayout())));
             log.error(NBootMsg.ofC("  nuts-boot-args                   : %s", asCmdLine(options, null)));
             log.error(NBootMsg.ofC("  nuts-app-args                    : %s", NBootUtils.nonNullStrList(options.applicationArguments())));
             log.error(NBootMsg.ofC("  option-read-only                 : %s", NBootUtils.firstNonNull(options.readOnly(), false)));
