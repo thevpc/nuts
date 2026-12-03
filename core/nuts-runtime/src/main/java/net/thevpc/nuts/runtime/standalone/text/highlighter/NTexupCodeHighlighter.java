@@ -73,15 +73,29 @@ public class NTexupCodeHighlighter extends TsonCodeHighlighter {
     ));
 
     /**
-     * Common ntexup property names.
+     * Common ntexup property names. Bare flags (font-bold, draw-grid, threed...)
+     * are only recognizable through this list, so it must cover every flag the
+     * engine accepts (NTxStyleParser.COMMON_FLAG_STYLE_PROPS) and the common
+     * style properties (NTxPropName).
      */
     public static final Set<String> attrs = new LinkedHashSet<>(Arrays.asList(
-            "anchor", "at", "background", "bg", "bottom", "class", "color", "columns", "columns-weight",
-            "ctrl", "ctrl1", "debug", "disabled", "draw-contour", "end-arrow", "fg", "fill", "font-bold",
-            "font-crossthrough", "font-family", "font-italic", "font-size", "font-underline", "from",
-            "grid-color", "hide", "left", "line-color", "margin", "name", "origin", "position",
-            "preserve-aspect-ratio", "right", "rotate", "rows", "rows-weight", "show", "size", "sphere",
-            "start-arrow", "stroke", "template", "to", "top", "weights"
+            // flags
+            "debug", "disabled", "draw-contour", "draw-grid", "fill-background", "font-bold",
+            "font-italic", "font-strike", "font-underline", "font-underlined", "font-crossthrough",
+            "hide", "overflow", "overflow-fade", "preserve-aspect-ratio", "raised", "shadow", "show",
+            "threed", "visible", "pending",
+            // common properties
+            "anchor", "at", "background", "background-color", "bg", "bottom", "bullet-align",
+            "bullet-color", "bullet-image", "bullet-round", "bullet-shape", "bullet-size", "class",
+            "color", "colors", "col-span", "colspan", "columns", "columns-weight", "col-weight",
+            "content-origin", "content-position", "contour-color", "ctrl", "ctrl1", "ctrl2", "dash",
+            "debug-color", "end-angle", "end-arrow", "extent-angle", "fg", "fill", "font-family",
+            "font-size", "foreground-color", "from", "grid-color", "grid-weight", "inner-radius",
+            "left", "letter-spacing", "line-color", "margin", "mesh-color", "name", "origin",
+            "overflow-margin", "padding", "position", "right", "rotate", "round-corner", "rows",
+            "row-span", "rowspan", "rows-weight", "row-weight", "size", "sphere", "start-angle",
+            "start-arrow", "stroke", "template", "text-align", "text-halign", "text-wrap", "to",
+            "top", "top-color", "weights"
     ));
 
     /**
