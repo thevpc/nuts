@@ -19,7 +19,6 @@ Comprehensive API reference for the Nuts Core API (nuts-api).
 | [net.thevpc.nuts.boot.core](#pkg-net-thevpc-nuts-boot-core) | Types and interfaces for `net.thevpc.nuts.boot.core` |
 | [net.thevpc.nuts.boot.internal](#pkg-net-thevpc-nuts-boot-internal) | Types and interfaces for `net.thevpc.nuts.boot.internal` |
 | [net.thevpc.nuts.boot.internal.cmdline](#pkg-net-thevpc-nuts-boot-internal-cmdline) | Types and interfaces for `net.thevpc.nuts.boot.internal.cmdline` |
-| [net.thevpc.nuts.boot.internal.compat](#pkg-net-thevpc-nuts-boot-internal-compat) | Types and interfaces for `net.thevpc.nuts.boot.internal.compat` |
 | [net.thevpc.nuts.boot.internal.maven](#pkg-net-thevpc-nuts-boot-internal-maven) | Types and interfaces for `net.thevpc.nuts.boot.internal.maven` |
 | [net.thevpc.nuts.boot.internal.util](#pkg-net-thevpc-nuts-boot-internal-util) | Types and interfaces for `net.thevpc.nuts.boot.internal.util` |
 | [net.thevpc.nuts.cmdline](#pkg-net-thevpc-nuts-cmdline) | Command-line parsing, matching, completion, formatting, and history contracts. |
