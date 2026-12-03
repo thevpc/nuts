@@ -721,6 +721,15 @@ public final class NConstants {
     public static final class Env {
         public static final String NUTS_BOOT_ARGS="NUTS_BOOT_ARGS";
         public static final String NUTS_BOOT_ID="NUTS_BOOT_ID";
+        /**
+         * how many times the current process chain has been re-entered through nuts ; set on every
+         * spawned child (see {@code NExecDepth}) so a launcher that resolves back to itself stops.
+         */
+        public static final String NUTS_EXEC_DEPTH="NUTS_EXEC_DEPTH";
+        /**
+         * the ceiling {@link #NUTS_EXEC_DEPTH} must not cross (default 24, hard cap 64).
+         */
+        public static final String NUTS_EXEC_MAX_DEPTH="NUTS_EXEC_MAX_DEPTH";
         private Env(){
         }
     }

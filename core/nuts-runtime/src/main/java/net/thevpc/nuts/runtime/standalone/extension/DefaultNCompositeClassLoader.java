@@ -138,7 +138,7 @@ class DefaultNCompositeClassLoader extends ClassLoader implements NClassLoader, 
     @Override
     public Class<?> loadClassFromChildren(ClassLoader requester, String name)
             throws ClassNotFoundException {
-        NClassLoaderContext.beginSiblingLookup();
+        NClassLoaderContext.beginSiblingLookup(name);
         try {
         for (NClassLoader child : children) {
             if (child.asClassLoader() == requester) {
@@ -156,13 +156,13 @@ class DefaultNCompositeClassLoader extends ClassLoader implements NClassLoader, 
         }
         throw new ClassNotFoundException(name);
         } finally {
-            NClassLoaderContext.endSiblingLookup();
+            NClassLoaderContext.endSiblingLookup(name);
         }
     }
 
     @Override
     public List<URL> loadResourcesFromChildren(ClassLoader requester, String name) throws IOException {
-        NClassLoaderContext.beginSiblingLookup();
+        NClassLoaderContext.beginSiblingLookup(name);
         try {
             List<URL> all = new ArrayList<>();
             for (NClassLoader child : children) {
@@ -185,7 +185,7 @@ class DefaultNCompositeClassLoader extends ClassLoader implements NClassLoader, 
             }
             return all;
         } finally {
-            NClassLoaderContext.endSiblingLookup();
+            NClassLoaderContext.endSiblingLookup(name);
         }
     }
 

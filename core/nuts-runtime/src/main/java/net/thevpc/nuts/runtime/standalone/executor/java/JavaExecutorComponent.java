@@ -293,21 +293,8 @@ public class JavaExecutorComponent implements NExecutorComponent {
                         joptions.getJvmArgs().add("-D" + sk + "=" + sysProperties.getProperty(sk));
                     }
                 }
-                // fix infinite recursion
-                int maxDepth = Math.abs(NLiteral.of(sysProperties.getProperty("nuts.export.watchdog.max-depth")).asInt().orElse(24));
-                if (maxDepth > 64) {
-                    maxDepth = 64;
-                }
-                int currentDepth = NLiteral.of(sysProperties.getProperty("nuts.export.watchdog.depth")).asInt().orElse(-1);
-                currentDepth++;
-                if (currentDepth > maxDepth) {
-                    session.err().println("[[Process Stack Overflow Error]]");
-                    session.err().println("It's very likely that you executed an infinite process creation recursion in your program.");
-                    session.err().println("at least " + currentDepth + " (>=" + maxDepth + ") processes were created.");
-                    session.err().println("are you aware of such misconception ?");
-                    session.err().println("sorry but we need to end all of this disgracefully...");
-                    System.exit(233);
-                }
+                // the process chain depth is carried by the environment, never by a -D : a child may
+                // be a shell script that re-launches nuts (see NExecDepth, applied by ProcessBuilder2)
 
                 List<NText> xargs = new ArrayList<>();
                 List<String> args = new ArrayList<>();

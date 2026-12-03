@@ -471,7 +471,7 @@ public abstract class NClassLoaderBase extends URLClassLoader implements NClassL
     @Override
     public Class<?> loadClassFromChildren(ClassLoader requester, String name)
             throws ClassNotFoundException {
-        NClassLoaderContext.beginSiblingLookup();
+        NClassLoaderContext.beginSiblingLookup(name);
         try {
         for (NClassLoader child : children) {
             if (child.asClassLoader() == requester) {
@@ -489,7 +489,7 @@ public abstract class NClassLoaderBase extends URLClassLoader implements NClassL
         }
         throw new ClassNotFoundException(name);
         } finally {
-            NClassLoaderContext.endSiblingLookup();
+            NClassLoaderContext.endSiblingLookup(name);
         }
     }
 
@@ -532,7 +532,7 @@ public abstract class NClassLoaderBase extends URLClassLoader implements NClassL
 
     @Override
     public List<URL> loadResourcesFromChildren(ClassLoader requester, String name) throws IOException {
-        NClassLoaderContext.beginSiblingLookup();
+        NClassLoaderContext.beginSiblingLookup(name);
         try {
             List<URL> all = new ArrayList<>();
             for (NClassLoader child : children) {
@@ -555,7 +555,7 @@ public abstract class NClassLoaderBase extends URLClassLoader implements NClassL
             }
             return all;
         } finally {
-            NClassLoaderContext.endSiblingLookup();
+            NClassLoaderContext.endSiblingLookup(name);
         }
     }
 

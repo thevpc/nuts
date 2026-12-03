@@ -87,6 +87,11 @@ public class ServiceTypeIterator<T> implements Iterator<Class<? extends T>>, Aut
                         }
                     } catch (Exception ex) {
                         //
+                    } catch (LinkageError ex) {
+                        // A service entry that was compiled against another
+                        // generation of the API (typically an old runtime jar
+                        // dragged in as a dependency) cannot be linked here.
+                        // It is not a candidate, exactly like a missing class.
                     }
                 }
                 br.close();

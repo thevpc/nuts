@@ -140,7 +140,7 @@ class DefaultNLeafClassLoader extends URLClassLoader implements NClassLoader {
                     @Override
                     public Class<?> tryResolve(DefaultNLeafClassLoader requester, String key) {
                         ClassLoader tccl = Thread.currentThread().getContextClassLoader();
-                        if (!NClassLoaderContext.isSiblingLookup()
+                        if (!NClassLoaderContext.isSiblingLookup(key)
                                 && tccl != null && tccl != requester && tccl != requester.getParent()
                                 && !(tccl instanceof NClassLoaderPeer)) {
                             try {
@@ -161,7 +161,7 @@ class DefaultNLeafClassLoader extends URLClassLoader implements NClassLoader {
                     @Override
                     public Class<?> tryResolve(DefaultNLeafClassLoader requester, String key) {
                         NClassLoaderPeer peer = NClassLoaderContext.peerFor(requester);
-                        if (peer != null && !NClassLoaderContext.isSiblingLookup()) {
+                        if (peer != null && !NClassLoaderContext.isSiblingLookup(key)) {
                             try {
                                 return peer.loadClassFromChildren(requester, key);
                             } catch (ClassNotFoundException ignored) {
@@ -179,7 +179,7 @@ class DefaultNLeafClassLoader extends URLClassLoader implements NClassLoader {
 
                     @Override
                     public Class<?> tryResolve(DefaultNLeafClassLoader requester, String key) {
-                        if (NClassLoaderContext.isSiblingLookup()) {
+                        if (NClassLoaderContext.isSiblingLookup(key)) {
                             // The owning composite is already iterating its
                             // siblings; it must not pull in unrelated leaves
                             // from the VM-wide registry.
@@ -225,7 +225,7 @@ class DefaultNLeafClassLoader extends URLClassLoader implements NClassLoader {
                     @Override
                     public URL tryResolve(DefaultNLeafClassLoader requester, String key) {
                         ClassLoader tccl = Thread.currentThread().getContextClassLoader();
-                        if (!NClassLoaderContext.isSiblingLookup()
+                        if (!NClassLoaderContext.isSiblingLookup(key)
                                 && tccl != null && tccl != requester && tccl != requester.getParent()
                                 && !(tccl instanceof NClassLoaderPeer)) {
                             return tccl.getResource(key);
@@ -242,7 +242,7 @@ class DefaultNLeafClassLoader extends URLClassLoader implements NClassLoader {
                     @Override
                     public URL tryResolve(DefaultNLeafClassLoader requester, String key) {
                         NClassLoaderPeer peer = NClassLoaderContext.peerFor(requester);
-                        if (peer != null && !NClassLoaderContext.isSiblingLookup()) {
+                        if (peer != null && !NClassLoaderContext.isSiblingLookup(key)) {
                             try {
                                 List<URL> urls = peer.loadResourcesFromChildren(requester, key);
                                 if (urls != null && !urls.isEmpty()) {
@@ -263,7 +263,7 @@ class DefaultNLeafClassLoader extends URLClassLoader implements NClassLoader {
 
                     @Override
                     public URL tryResolve(DefaultNLeafClassLoader requester, String key) {
-                        if (NClassLoaderContext.isSiblingLookup()) {
+                        if (NClassLoaderContext.isSiblingLookup(key)) {
                             return null;
                         }
                         if (NClassLoaderContext.peerFor(requester) != null) {
@@ -317,7 +317,7 @@ class DefaultNLeafClassLoader extends URLClassLoader implements NClassLoader {
                     @Override
                     public List<URL> tryResolve(DefaultNLeafClassLoader requester, String key) {
                         ClassLoader tccl = Thread.currentThread().getContextClassLoader();
-                        if (!NClassLoaderContext.isSiblingLookup()
+                        if (!NClassLoaderContext.isSiblingLookup(key)
                                 && tccl != null && tccl != requester && tccl != requester.getParent()
                                 && !(tccl instanceof NClassLoaderPeer)) {
                             try {
@@ -348,7 +348,7 @@ class DefaultNLeafClassLoader extends URLClassLoader implements NClassLoader {
                     @Override
                     public List<URL> tryResolve(DefaultNLeafClassLoader requester, String key) {
                         NClassLoaderPeer peer = NClassLoaderContext.peerFor(requester);
-                        if (peer != null && !NClassLoaderContext.isSiblingLookup()) {
+                        if (peer != null && !NClassLoaderContext.isSiblingLookup(key)) {
                             try {
                                 return peer.loadResourcesFromChildren(requester, key);
                             } catch (IOException ignored) {
@@ -366,7 +366,7 @@ class DefaultNLeafClassLoader extends URLClassLoader implements NClassLoader {
 
                     @Override
                     public List<URL> tryResolve(DefaultNLeafClassLoader requester, String key) {
-                        if (NClassLoaderContext.isSiblingLookup()) {
+                        if (NClassLoaderContext.isSiblingLookup(key)) {
                             return Collections.emptyList();
                         }
                         if (NClassLoaderContext.peerFor(requester) != null) {

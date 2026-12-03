@@ -464,6 +464,36 @@ public class NClassLoaderResolutionTest {
                 "Deferred class linking must stay scoped to the composite that loaded the caller, not the VM-wide registry");
     }
 
+    @Test
+    public void test12_SuperTypeFromSiblingLeafIsLinked() throws Exception {
+        NIdClassLoaderRegistry.invalidateAll();
+        Path tempDir = Files.createTempDirectory("nuts-test-link12");
+
+        // The interface and its implementation live in two different jars, as
+        // any library split into api/impl does. Loading the implementation from
+        // the composite must link its super-interface from the sibling leaf.
+        File jarApi = compileAndJar(tempDir, "SiblingApi", "test.api",
+                "public interface SiblingApi { String hello(); }", null);
+        File jarImpl = compileAndJar(tempDir, "SiblingImpl", "test.impl",
+                "public class SiblingImpl implements test.api.SiblingApi { public String hello() { return \"ok\"; } }",
+                null, tempDir.toString());
+
+        NPath pathApi = NPath.of(jarApi);
+        NPath pathImpl = NPath.of(jarImpl);
+        registerLeaf(NId.of("test:sibling-api#1.0.0"), pathApi);
+        registerLeaf(NId.of("test:sibling-impl#1.0.0"), pathImpl);
+
+        NClassLoader composite = NClassLoader.of("compLink12", null,
+                NClasspathEntry.of(pathImpl),
+                NClasspathEntry.of(pathApi));
+
+        Class<?> impl = composite.loadClass("test.impl.SiblingImpl");
+        Assertions.assertNotNull(impl);
+        Object value = impl.getMethod("hello").invoke(impl.getConstructor().newInstance());
+        Assertions.assertEquals("ok", value,
+                "A class loaded from one leaf must be able to link a super-interface held by a sibling leaf");
+    }
+
     private static ClassLoader registerLeaf(NId id, NPath path) throws Exception {
         Method getOrCreate = NIdClassLoaderRegistry.class.getDeclaredMethod("getOrCreate", NId.class, NPath.class);
         getOrCreate.setAccessible(true);

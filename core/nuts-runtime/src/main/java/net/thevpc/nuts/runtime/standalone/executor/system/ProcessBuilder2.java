@@ -27,6 +27,7 @@ import net.thevpc.nuts.cmdline.DefaultNArg;
 import net.thevpc.nuts.cmdline.NCmdLine;
 import net.thevpc.nuts.cmdline.NCmdLineFormatStrategy;
 import net.thevpc.nuts.command.NExecutionException;
+import net.thevpc.nuts.core.NConstants;
 import net.thevpc.nuts.platform.NShellFamily;
 import net.thevpc.nuts.io.*;
 import net.thevpc.nuts.log.NMsgIntent;
@@ -415,8 +416,8 @@ public class ProcessBuilder2 {
 
         base.directory(directory);
         base.command(command);
+        Map<String, String> environment = base.environment();
         if (env != null) {
-            Map<String, String> environment = base.environment();
             for (Map.Entry<String, String> e : env.entrySet()) {
                 String k = e.getKey();
                 String v = e.getValue();
@@ -428,8 +429,31 @@ public class ProcessBuilder2 {
                 }
             }
         }
+        applyExecDepth(environment);
         proc = base.start();
         return this;
+    }
+
+    /**
+     * Refuses to spawn when this chain has already re-entered itself {@code NUTS_EXEC_MAX_DEPTH}
+     * times (a launcher script named like the command it launches re-runs nuts for ever, see
+     * {@link NExecDepth}), and otherwise declares the child's depth in its environment. Every local
+     * spawn goes through this method, so the counter is kept whatever the executor is (system,
+     * java, detached).
+     */
+    private void applyExecDepth(Map<String, String> environment) {
+        try {
+            NExecDepth.applyTo(environment);
+        } catch (NExecDepthException ex) {
+            PrintStream err = System.err;
+            err.println("NUTS: process stack overflow error");
+            err.println("command '" + getCommandString() + "' would be the " + ex.getDepth()
+                    + "-th nested process (maximum " + ex.getMaxDepth() + ").");
+            err.println("It is very likely that a launcher resolves back to itself: a script on PATH named like the nuts command it launches, creating an infinite process creation recursion.");
+            err.println("Set " + NConstants.Env.NUTS_EXEC_MAX_DEPTH + " to allow a deeper chain (hard cap " + NExecDepth.HARD_MAX_DEPTH + ").");
+            err.flush();
+            System.exit(233);
+        }
     }
 
     public ProcessBuilder2 waitFor() throws IOException {

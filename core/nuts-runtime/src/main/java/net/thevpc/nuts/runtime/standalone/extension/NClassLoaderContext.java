@@ -32,6 +32,7 @@ import java.net.URL;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -48,8 +49,18 @@ final class NClassLoaderContext {
 
     private static final ThreadLocal<Deque<NClassLoaderPeer>> ACTIVE =
             ThreadLocal.withInitial(ArrayDeque::new);
-    private static final ThreadLocal<Boolean> SIBLING_LOOKUP =
-            ThreadLocal.withInitial(() -> false);
+    /**
+     * Names (class or resource paths) currently being resolved by a sibling scan,
+     * with the number of nested scans in progress for the same name.
+     * <p>
+     * The guard must be per name rather than global: while a leaf defines a class
+     * it may need a type from another leaf (its superclass/interface), and that
+     * must be resolvable. Re-entering the scan for the <em>same</em> name is what
+     * has to be refused, otherwise two leaves delegating to each other for a
+     * missing class would recurse forever.
+     */
+    private static final ThreadLocal<Map<String, Integer>> SIBLING_LOOKUP =
+            ThreadLocal.withInitial(LinkedHashMap::new);
 
     /**
      * Last composite that delegated through a given leaf on this thread.
@@ -70,16 +81,20 @@ final class NClassLoaderContext {
      */
     public static final class Snapshot implements AutoCloseable {
         private final List<NClassLoaderPeer> peers;
-        private final boolean siblingLookup;
+        private final Map<String, Integer> siblingLookup;
 
-        Snapshot(List<NClassLoaderPeer> peers, boolean siblingLookup) {
+        Snapshot(List<NClassLoaderPeer> peers, Map<String, Integer> siblingLookup) {
             this.peers = peers;
-            this.siblingLookup = siblingLookup;
+            this.siblingLookup = new LinkedHashMap<>(siblingLookup);
         }
 
         public void restore() {
             ACTIVE.set(new ArrayDeque<>(peers));
-            SIBLING_LOOKUP.set(siblingLookup);
+            if (siblingLookup.isEmpty()) {
+                SIBLING_LOOKUP.remove();
+            } else {
+                SIBLING_LOOKUP.set(new LinkedHashMap<>(siblingLookup));
+            }
         }
 
         @Override
@@ -160,16 +175,37 @@ final class NClassLoaderContext {
         return peer != null ? peer : lastPeer(requester);
     }
 
-    static boolean isSiblingLookup() {
-        return SIBLING_LOOKUP.get();
+    static boolean isSiblingLookup(String key) {
+        if (key == null) {
+            return !SIBLING_LOOKUP.get().isEmpty();
+        }
+        return SIBLING_LOOKUP.get().containsKey(key);
     }
 
-    static void beginSiblingLookup() {
-        SIBLING_LOOKUP.set(true);
+    static void beginSiblingLookup(String key) {
+        if (key == null) {
+            return;
+        }
+        SIBLING_LOOKUP.get().merge(key, 1, Integer::sum);
     }
 
-    static void endSiblingLookup() {
-        SIBLING_LOOKUP.remove();
+    static void endSiblingLookup(String key) {
+        if (key == null) {
+            return;
+        }
+        Map<String, Integer> map = SIBLING_LOOKUP.get();
+        Integer count = map.get(key);
+        if (count == null) {
+            return;
+        }
+        if (count <= 1) {
+            map.remove(key);
+        } else {
+            map.put(key, count - 1);
+        }
+        if (map.isEmpty()) {
+            SIBLING_LOOKUP.remove();
+        }
     }
 }
 
