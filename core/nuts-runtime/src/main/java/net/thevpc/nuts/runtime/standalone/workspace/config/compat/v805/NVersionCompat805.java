@@ -15,7 +15,7 @@ public class NVersionCompat805 extends AbstractNVersionCompat {
 
     @Override
     public NWorkspaceConfigBoot parseConfig(byte[] bytes) {
-        return bytes==null?null: NElementReader.ofJson().read(bytes, NWorkspaceConfigBoot.class);
+        return bytes==null?null: NElementReader.ofTson().read(bytes, NWorkspaceConfigBoot.class);
     }
 
     @Override

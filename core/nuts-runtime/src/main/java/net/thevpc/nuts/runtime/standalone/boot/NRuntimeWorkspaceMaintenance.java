@@ -54,14 +54,14 @@ final class NRuntimeWorkspaceMaintenance {
                     resolveStores(stored, options);
                 }
                 deleteStoreLocationsHard(stored, options, input::nextLine);
-                NBootUtils.ndiUndo(null, false);
+                NBootUtils.ndiUndo();
             } else if (options.workspace() != null && !(reset && NBootUtils.sameEnum(options.isolationLevel(), "SANDBOX"))) {
                 NBootOptionsInfo locations = stored == null ? options.copy() : stored;
                 resolveStores(locations, options);
                 deleteStoreLocations(locations, options, reset,
                         reset ? NStoreType.values() : new NStoreType[]{NStoreType.CACHE, NStoreType.TEMP}, input::nextLine);
                 if (reset) {
-                    NBootUtils.ndiUndo(options.name(), true);
+                    resetSysRc(locations, options);
                 }
             }
         }
@@ -78,6 +78,38 @@ final class NRuntimeWorkspaceMaintenance {
         }
         resolveStores(options, options);
         return options;
+    }
+
+    /**
+     * A reset re-creates the workspace at the same location. If the user's
+     * shell startup files (~/.bashrc, ~/.profile, ...) point to this workspace,
+     * keep it reachable: the sections are refreshed when the new workspace
+     * installs its launchers (unless '--!switch' is requested, in which case they
+     * are removed). Sections pointing to other workspaces are never touched.
+     */
+    private static void resetSysRc(NBootOptionsInfo locations, NBootOptionsInfo options) {
+        List<String> owned = new ArrayList<>();
+        if (!NBootUtils.isBlank(locations.workspace())) {
+            owned.add(withTrailingSeparator(locations.workspace()));
+        }
+        for (String path : nonNullMap(locations.storeLocations()).values()) {
+            if (!NBootUtils.isBlank(path)) {
+                owned.add(withTrailingSeparator(path));
+            }
+        }
+        if (!NBootUtils.ndiSysRcSections(owned, false)) {
+            return;
+        }
+        if (Boolean.FALSE.equals(options.switchWorkspace())) {
+            NBootUtils.ndiSysRcSections(owned, true);
+        } else if (options.switchWorkspace() == null) {
+            options.switchWorkspace(true);
+        }
+    }
+
+    private static String withTrailingSeparator(String path) {
+        String p = Paths.get(path).toAbsolutePath().normalize().toString();
+        return p.endsWith(java.io.File.separator) ? p : p + java.io.File.separator;
     }
 
     private static void applyStoreDefaults(NBootOptionsInfo options) {

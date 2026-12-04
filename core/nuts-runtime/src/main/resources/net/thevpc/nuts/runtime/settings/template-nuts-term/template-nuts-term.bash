@@ -9,10 +9,6 @@
 #
 # START-COMMAND
 
-if [ -f "~/.bashrc" ]; then
-    . "~/.bashrc"
-fi
-
-/bin/bash --init-file $$SCRIPT_NUTS_TERM_INIT$$
+/bin/bash --init-file "$$SCRIPT_NUTS_TERM_INIT$$"
 
 # END-COMMAND

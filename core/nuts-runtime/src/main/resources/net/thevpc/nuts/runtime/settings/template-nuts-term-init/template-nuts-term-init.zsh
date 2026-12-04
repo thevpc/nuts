@@ -9,11 +9,12 @@
 #
 # START-COMMAND
 
-if [ -f "~/.bashrc" ]; then
-    . "~/.bashrc"
+if [ -f "$HOME/.zshrc" ]; then
+    . "$HOME/.zshrc"
 fi
 
-. $$SCRIPT_NUTS_INIT$$
-. $$SCRIPT_NUTS$$ welcome
+. "$$SCRIPT_NUTS_INIT$$"
+# run (do not source) : the launcher ends with 'exec java' and would replace this shell
+"$$SCRIPT_NUTS$$" welcome
 
 # END-COMMAND

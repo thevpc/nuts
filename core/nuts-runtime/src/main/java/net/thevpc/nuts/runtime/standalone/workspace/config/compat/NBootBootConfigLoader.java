@@ -47,6 +47,13 @@ public final class NBootBootConfigLoader {
 
     public static NBootOptionsInfo loadBootConfig(String workspaceLocation) {
         File bootFile = new File(workspaceLocation, NBootConstants.Files.WORKSPACE_CONFIG_FILE_NAME);
+        if (!bootFile.isFile()) {
+            // workspace created before 1.2.0
+            File legacy = new File(workspaceLocation, net.thevpc.nuts.runtime.standalone.util.CoreNConfigFiles.legacyName(bootFile.getName()));
+            if (legacy.isFile()) {
+                bootFile = legacy;
+            }
+        }
         NBootLog log = NBootContext.log();
         try {
             if (bootFile.isFile()) {

@@ -123,7 +123,7 @@ public class NFolderRepository extends NFolderRepositoryBase {
                     name = NInputSource.of(stream).metaData().name().orElse("no-name");
                     nutsDescriptor = NDescriptorParser.of()
                             .descriptorStyle(NDescriptorStyle.NUTS)
-                            .parse(CoreIOUtils.createBytesStream(bytes, NMsg.ofNtf(name), "application/json", StandardCharsets.UTF_8.name(), "nuts.json"))
+                            .parse(CoreIOUtils.createBytesStream(bytes, NMsg.ofNtf(name), "application/json", StandardCharsets.UTF_8.name(), NConstants.Files.DESCRIPTOR_FILE_NAME))
                             //ignore if unparsable (think of result as html : 404 not found)
                             .orNull();
                 } finally {
@@ -133,7 +133,7 @@ public class NFolderRepository extends NFolderRepositoryBase {
                 }
                 if(nutsDescriptor!=null) {
                     checkSHA1Hash(id.builder().face(NConstants.QueryFaces.DESCRIPTOR_HASH).build(),
-                            CoreIOUtils.createBytesStream(bytes, name == null ? null : NMsg.ofNtf(name), "application/json", StandardCharsets.UTF_8.name(), "nuts.json")
+                            CoreIOUtils.createBytesStream(bytes, name == null ? null : NMsg.ofNtf(name), "application/json", StandardCharsets.UTF_8.name(), NConstants.Files.DESCRIPTOR_FILE_NAME)
                             , "artifact descriptor");
                 }
                 return nutsDescriptor;

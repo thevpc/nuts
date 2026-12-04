@@ -9,10 +9,7 @@
 #
 # START-COMMAND
 
-if test -f "~/.config/fish/config.fish"
-    . "~/.config/fish/config.fish"
-end
-
-/bin/fish --init-file $$SCRIPT_NUTS_TERM_INIT$$
+# fish has no --init-file option : run the init script as an init command
+fish --init-command "source '$$SCRIPT_NUTS_TERM_INIT$$'"
 
 # END-COMMAND

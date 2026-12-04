@@ -21,7 +21,7 @@ public class NVersionCompat803 extends AbstractNVersionCompat {
 
     @Override
     public NWorkspaceConfigBoot parseConfig(byte[] bytes) {
-        NWorkspaceConfigBoot507 w = bytes == null ? null : NElementReader.ofJson().read(bytes, NWorkspaceConfigBoot507.class);
+        NWorkspaceConfigBoot507 w = bytes == null ? null : NElementReader.ofTson().read(bytes, NWorkspaceConfigBoot507.class);
         NWorkspaceConfigBoot v=new NWorkspaceConfigBoot();
          v.setUuid(w.getUuid());
         v.setSystem(w.isSystem());

@@ -308,17 +308,18 @@ public final class NBootConstants {
         /**
          * workspace config file name
          */
-        public static final String WORKSPACE_CONFIG_FILE_NAME = "nuts-workspace.json";
+        public static final String WORKSPACE_CONFIG_FILE_NAME = "nuts-workspace.tson";
 
         /**
          * repository config file name
          */
-        public static final String REPOSITORY_CONFIG_FILE_NAME = "nuts-repository.json";
+        public static final String REPOSITORY_CONFIG_FILE_NAME = "nuts-repository.tson";
 
         /**
          * nuts artifact descriptor file name
          */
-        public static final String DESCRIPTOR_FILE_NAME = "nuts.json";
+        public static final String DESCRIPTOR_FILE_NAME = "nuts.tson";
+        public static final String LEGACY_DESCRIPTOR_FILE_NAME = "nuts.json";
 
         /**
          * artifact descriptor file extension
@@ -327,15 +328,15 @@ public final class NBootConstants {
         /**
          * workspace boot config file name for a particular nuts-api version
          */
-        public static final String API_BOOT_CONFIG_FILE_NAME = "nuts-api-boot-config.json";
+        public static final String API_BOOT_CONFIG_FILE_NAME = "nuts-api-boot-config.tson";
         /**
          * workspace boot config file name for a particular nuts-runtime version
          */
-        public static final String RUNTIME_BOOT_CONFIG_FILE_NAME = "nuts-runtime-boot-config.json";
+        public static final String RUNTIME_BOOT_CONFIG_FILE_NAME = "nuts-runtime-boot-config.tson";
         /**
          * workspace boot config file name for a particular nuts-extension version
          */
-        public static final String EXTENSION_BOOT_CONFIG_FILE_NAME = "nuts-extension-boot-config.json";
+        public static final String EXTENSION_BOOT_CONFIG_FILE_NAME = "nuts-extension-boot-config.tson";
 
         /**
          * private constructor

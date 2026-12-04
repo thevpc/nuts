@@ -230,7 +230,8 @@ public class JavaJarUtils {
                     }
                     return true;
                 });
-            } else if (path.startsWith("META-INF/nuts/") && path.endsWith("/nuts.json") || path.equals("META-INF/" + NConstants.Files.DESCRIPTOR_FILE_NAME)) {
+            } else if (path.startsWith("META-INF/nuts/") && (path.endsWith("/" + NConstants.Files.DESCRIPTOR_FILE_NAME) || path.endsWith("/" + NConstants.Files.LEGACY_DESCRIPTOR_FILE_NAME))
+                    || path.equals("META-INF/" + NConstants.Files.DESCRIPTOR_FILE_NAME) || path.equals("META-INF/" + NConstants.Files.LEGACY_DESCRIPTOR_FILE_NAME)) {
                 NDescriptor descriptor = NDescriptorParser.of().parse(inputStream).get();
                 NArtifactCall executor = descriptor.executor();
                 if (executor != null) {

@@ -27,7 +27,7 @@ public class NVersionCompat507 extends AbstractNVersionCompat {
 
     @Override
     public NWorkspaceConfigBoot parseConfig(byte[] bytes) {
-        NWorkspaceConfigBoot507 w = bytes == null ? null : NElementReader.ofJson().read(bytes, NWorkspaceConfigBoot507.class);
+        NWorkspaceConfigBoot507 w = bytes == null ? null : NElementReader.ofTson().read(bytes, NWorkspaceConfigBoot507.class);
         NWorkspaceConfigBoot v=new NWorkspaceConfigBoot();
          v.setUuid(w.getUuid());
         v.setSystem(w.isSystem());
@@ -61,7 +61,7 @@ public class NVersionCompat507 extends AbstractNVersionCompat {
         NPath path = NPath.of(NStoreKey.ofConf(nutsApiId))
                 .resolve(NConstants.Files.API_BOOT_CONFIG_FILE_NAME);
         byte[] bytes = CompatUtils.readAllBytes(path);
-        NWorkspaceConfigApi c = bytes==null?null: NElementReader.ofJson().read(bytes, NWorkspaceConfigApi.class);
+        NWorkspaceConfigApi c = bytes==null?null: NElementReader.ofTson().read(bytes, NWorkspaceConfigApi.class);
         // Removed test because we would have incoherence between ApiVersion and RuntimeVersion
         // Actually I dont know was the initial need was for doing this test!
 //        if (c != null) {
@@ -75,7 +75,7 @@ public class NVersionCompat507 extends AbstractNVersionCompat {
         NPath path = NPath.of(NStoreKey.ofConf(NWorkspace.of().runtimeId()))
                 .resolve(NConstants.Files.RUNTIME_BOOT_CONFIG_FILE_NAME);
         byte[] bytes = CompatUtils.readAllBytes(path);
-        NWorkspaceConfigRuntime c = bytes==null?null: NElementReader.ofJson().read(bytes, NWorkspaceConfigRuntime.class);
+        NWorkspaceConfigRuntime c = bytes==null?null: NElementReader.ofTson().read(bytes, NWorkspaceConfigRuntime.class);
         return c;
     }
 
@@ -84,7 +84,7 @@ public class NVersionCompat507 extends AbstractNVersionCompat {
         NPath path = NPath.of(NStoreKey.ofConf(nutsApiId))
                 .resolve(CoreNConstants.Files.WORKSPACE_SECURITY_CONFIG_FILE_NAME);
         byte[] bytes = CompatUtils.readAllBytes(path);
-        NWorkspaceConfigSecurity c = bytes==null?null: NElementReader.ofJson().read(bytes, NWorkspaceConfigSecurity.class);
+        NWorkspaceConfigSecurity c = bytes==null?null: NElementReader.ofTson().read(bytes, NWorkspaceConfigSecurity.class);
         return c;
     }
 
@@ -93,7 +93,7 @@ public class NVersionCompat507 extends AbstractNVersionCompat {
         NPath path = NPath.of(NStoreKey.ofConf(nutsApiId))
                 .resolve(CoreNConstants.Files.WORKSPACE_MAIN_CONFIG_FILE_NAME);
         byte[] bytes = CompatUtils.readAllBytes(path);
-        NWorkspaceConfigMain507 c = bytes==null?null: NElementReader.ofJson().read(bytes, NWorkspaceConfigMain507.class);
+        NWorkspaceConfigMain507 c = bytes==null?null: NElementReader.ofTson().read(bytes, NWorkspaceConfigMain507.class);
         if(c==null){
             return null;
         }

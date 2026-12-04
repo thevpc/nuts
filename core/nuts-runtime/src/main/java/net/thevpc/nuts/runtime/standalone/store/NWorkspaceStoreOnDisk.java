@@ -30,6 +30,7 @@ import net.thevpc.nuts.runtime.standalone.io.util.NAtomicFileWriter;
 import net.thevpc.nuts.runtime.standalone.repository.impl.main.DefaultNInstalledRepository;
 import net.thevpc.nuts.runtime.standalone.repository.impl.main.InstallInfoConfig;
 import net.thevpc.nuts.runtime.standalone.repository.index.NanoDBNIdSerializer;
+import net.thevpc.nuts.runtime.standalone.util.CoreNConfigFiles;
 import net.thevpc.nuts.runtime.standalone.util.CoreNConstants;
 import net.thevpc.nuts.runtime.standalone.util.CoreNUtils;
 import net.thevpc.nuts.runtime.standalone.workspace.config.*;
@@ -95,7 +96,7 @@ public class NWorkspaceStoreOnDisk extends AbstractNWorkspaceStore {
     @Override
     public boolean isValidWorkspaceFolder() {
         Path file = NWorkspace.of().workspaceLocation().toPath().get().resolve(NConstants.Files.WORKSPACE_CONFIG_FILE_NAME);
-        return Files.isRegularFile(file);
+        return CoreNConfigFiles.exists(file);
     }
 
     @Override
@@ -109,9 +110,9 @@ public class NWorkspaceStoreOnDisk extends AbstractNWorkspaceStore {
         NPath file = NWorkspace.of().workspaceLocation().resolve(NConstants.Files.WORKSPACE_CONFIG_FILE_NAME);
         withConfigLock(file, () -> {
             NWorkspaceConfigBoot toSave = value;
-            if (file.isRegularFile()) {
+            if (CoreNConfigFiles.exists(file)) {
                 try {
-                    NWorkspaceConfigBoot current = loadWorkspaceConfigBoot(file);
+                    NWorkspaceConfigBoot current = loadWorkspaceConfigBoot(NWorkspace.of().workspaceLocation());
                     if (current != null
                             && !NBlankable.isBlank(current.getUuid())
                             && !NBlankable.isBlank(value.getUuid())
@@ -193,17 +194,17 @@ public class NWorkspaceStoreOnDisk extends AbstractNWorkspaceStore {
     }
 
     public void storeObject(Object anyObject, String file) {
-        NElementWriter.ofJson().write(anyObject, NPath.of(file));
+        CoreNConfigFiles.write(anyObject, NPath.of(file));
     }
 
     public NWorkspaceConfigBoot loadWorkspaceConfigBoot(NPath workspacePath) {
-        Path file = workspacePath.toPath().get().resolve(NConstants.Files.WORKSPACE_CONFIG_FILE_NAME);
+        Path file = CoreNConfigFiles.readable(workspacePath.toPath().get().resolve(NConstants.Files.WORKSPACE_CONFIG_FILE_NAME));
         byte[] bytes = CompatUtils.readAllBytes(file);
         if (bytes == null) {
             return null;
         }
         try {
-            Map<String, Object> a_config0 = NElementReader.ofJson().read(bytes, Map.class);
+            Map<String, Object> a_config0 = CoreNConfigFiles.reader().read(bytes, Map.class);
             NVersion version = NVersion.get((String) a_config0.get("configVersion")).onBlankEmpty().orNull();
             if (version == null) {
                 version = NVersion.get((String) a_config0.get("createApiVersion")).onBlankEmpty().orNull();
@@ -228,8 +229,8 @@ public class NWorkspaceStoreOnDisk extends AbstractNWorkspaceStore {
         }
         NPath path = NPath.of(NStoreKey.ofConf(apiId))
                 .resolve(NConstants.Files.API_BOOT_CONFIG_FILE_NAME);
-        byte[] bytes = CompatUtils.readAllBytes(path);
-        NWorkspaceConfigApi c = bytes == null ? null : NElementReader.ofJson().read(bytes, NWorkspaceConfigApi.class);
+        byte[] bytes = CompatUtils.readAllBytes(CoreNConfigFiles.readable(path));
+        NWorkspaceConfigApi c = bytes == null ? null : CoreNConfigFiles.reader().read(bytes, NWorkspaceConfigApi.class);
 //        if (c != null) {
 //            c.setApiVersion(getApiVersion());
 //        }
@@ -241,8 +242,8 @@ public class NWorkspaceStoreOnDisk extends AbstractNWorkspaceStore {
         NWorkspace workspace = NWorkspace.of();
         NPath path = NPath.of(NStoreKey.ofConf(workspace.runtimeId()))
                 .resolve(NConstants.Files.RUNTIME_BOOT_CONFIG_FILE_NAME);
-        byte[] bytes = CompatUtils.readAllBytes(path);
-        NWorkspaceConfigRuntime c = bytes == null ? null : NElementReader.ofJson().read(bytes, NWorkspaceConfigRuntime.class);
+        byte[] bytes = CompatUtils.readAllBytes(CoreNConfigFiles.readable(path));
+        NWorkspaceConfigRuntime c = bytes == null ? null : CoreNConfigFiles.reader().read(bytes, NWorkspaceConfigRuntime.class);
         return c;
     }
 
@@ -254,8 +255,8 @@ public class NWorkspaceStoreOnDisk extends AbstractNWorkspaceStore {
         }
         NPath path = NPath.of(NStoreKey.ofConf(apiId))
                 .resolve(CoreNConstants.Files.WORKSPACE_SECURITY_CONFIG_FILE_NAME);
-        byte[] bytes = CompatUtils.readAllBytes(path);
-        NWorkspaceConfigSecurity c = bytes == null ? null : NElementReader.ofJson().read(bytes, NWorkspaceConfigSecurity.class);
+        byte[] bytes = CompatUtils.readAllBytes(CoreNConfigFiles.readable(path));
+        NWorkspaceConfigSecurity c = bytes == null ? null : CoreNConfigFiles.reader().read(bytes, NWorkspaceConfigSecurity.class);
         return c;
     }
 
@@ -267,8 +268,8 @@ public class NWorkspaceStoreOnDisk extends AbstractNWorkspaceStore {
         }
         NPath path = NPath.of(NStoreKey.ofConf(apiId))
                 .resolve(CoreNConstants.Files.WORKSPACE_MAIN_CONFIG_FILE_NAME);
-        byte[] bytes = CompatUtils.readAllBytes(path);
-        NWorkspaceConfigMain c = bytes == null ? null : NElementReader.ofJson().read(bytes, NWorkspaceConfigMain.class);
+        byte[] bytes = CompatUtils.readAllBytes(CoreNConfigFiles.readable(path));
+        NWorkspaceConfigMain c = bytes == null ? null : CoreNConfigFiles.reader().read(bytes, NWorkspaceConfigMain.class);
         return c;
     }
 
@@ -281,7 +282,7 @@ public class NWorkspaceStoreOnDisk extends AbstractNWorkspaceStore {
                 created = true;
             }
             repository.config().storeLocation().mkdirs();
-            NElementWriter.ofJson().write(config, file);
+            CoreNConfigFiles.write(config, file);
             return created;
         });
     }
@@ -289,12 +290,12 @@ public class NWorkspaceStoreOnDisk extends AbstractNWorkspaceStore {
     @Override
     public NRepositoryConfig loadRepoConfig(String location, String name) {
         NWorkspace workspace = NWorkspace.of();
-        NPath file = NPath.of(location).resolve(NConstants.Files.REPOSITORY_CONFIG_FILE_NAME);
+        NPath file = CoreNConfigFiles.readable(NPath.of(location).resolve(NConstants.Files.REPOSITORY_CONFIG_FILE_NAME));
         NRepositoryConfig conf = null;
         if (file.isRegularFile() && file.permissions().contains(NPathPermission.CAN_READ)) {
             byte[] bytes = file.readBytes();
             try {
-                Map<String, Object> a_config0 = NElementReader.ofJson().read(bytes, Map.class);
+                Map<String, Object> a_config0 = CoreNConfigFiles.reader().read(bytes, Map.class);
                 NVersion version = NVersion.get((String) a_config0.get("configVersion")).orNull();
                 if (version == null || version.isBlank()) {
                     version = workspace.apiVersion();
@@ -303,7 +304,7 @@ public class NWorkspaceStoreOnDisk extends AbstractNWorkspaceStore {
                 if (buildNumber < 506) {
 
                 }
-                conf = NElementReader.ofJson().read(file, NRepositoryConfig.class);
+                conf = CoreNConfigFiles.reader().read(file, NRepositoryConfig.class);
             } catch (RuntimeException ex) {
                 if (workspace.bootOptions().recover().orElse(false)) {
                     onLoadRepositoryError(file, name, null, ex);
@@ -330,7 +331,7 @@ public class NWorkspaceStoreOnDisk extends AbstractNWorkspaceStore {
         } catch (Exception ex1) {
             throw new NIOException(NMsg.ofC("unable to log repository error while loading config file %s : %s", file, ex1), ex);
         }
-        NPath newfile = logError.resolve(fileName + ".json");
+        NPath newfile = logError.resolve(fileName + "-" + file.name());
         _LOG()
                 .log(NMsg.ofC("erroneous repository config file will be replaced by a fresh one. Old config is copied to %s", newfile).asError());
         try {
@@ -360,7 +361,7 @@ public class NWorkspaceStoreOnDisk extends AbstractNWorkspaceStore {
         NWorkspaceLockUtils.withLock(
                 NWorkspaceLockUtils.idLock(installInfoConfig.getId(), DefaultNInstalledRepository.NUTS_INSTALL_FILE, NWorkspaceLockUtils.SHORT_LEASE),
                 NWorkspaceLockUtils.SHORT_TIMEOUT,
-                () -> NElementWriter.ofJson().write(installInfoConfig, path)
+                () -> CoreNConfigFiles.write(installInfoConfig, path)
         );
         updateShortNameIndex(installInfoConfig.getId(), true);
     }
@@ -378,7 +379,7 @@ public class NWorkspaceStoreOnDisk extends AbstractNWorkspaceStore {
                                 @Override
                                 public NVersion apply(NPath folder) {
                                     if (folder.isDirectory()
-                                            && folder.resolve(DefaultNInstalledRepository.NUTS_INSTALL_FILE).isRegularFile()) {
+                                            && CoreNConfigFiles.exists(folder.resolve(DefaultNInstalledRepository.NUTS_INSTALL_FILE))) {
                                         NVersion vv = NVersion.get(folder.name()).get();
                                         if (filter0.acceptVersion(vv)) {
                                             return vv;
@@ -402,13 +403,16 @@ public class NWorkspaceStoreOnDisk extends AbstractNWorkspaceStore {
                 null, -1, new FolderObjectIterator.FolderIteratorModel<InstallInfoConfig>() {
             @Override
             public boolean isObjectFile(NPath pathname) {
-                return pathname.name().equals(DefaultNInstalledRepository.NUTS_INSTALL_FILE);
+                // a legacy file is only considered when there is no tson file next to it
+                return pathname.name().equals(DefaultNInstalledRepository.NUTS_INSTALL_FILE)
+                        || (CoreNConfigFiles.isConfigFileName(pathname.name(), DefaultNInstalledRepository.NUTS_INSTALL_FILE)
+                        && !pathname.resolveSibling(DefaultNInstalledRepository.NUTS_INSTALL_FILE).isRegularFile());
             }
 
             @Override
             public InstallInfoConfig parseObject(NPath path) {
                 try {
-                    InstallInfoConfig u = NElementReader.ofJson().read(path, InstallInfoConfig.class);
+                    InstallInfoConfig u = CoreNConfigFiles.reader().read(path, InstallInfoConfig.class);
                     if (u != null && u.getId() != null) {
                         return loadInstallInfoConfig(u.getId());
                     }
@@ -433,8 +437,7 @@ public class NWorkspaceStoreOnDisk extends AbstractNWorkspaceStore {
     }
 
     public void remove(NId id, String name) {
-        NPath path = getPath(id, name);
-        path.delete();
+        CoreNConfigFiles.delete(getPath(id, name));
     }
 
     public NPath getPath(NId id, String name) {
@@ -445,7 +448,7 @@ public class NWorkspaceStoreOnDisk extends AbstractNWorkspaceStore {
     public InstallInfoConfig loadInstallInfoConfig(NId id) {
         CoreNIdUtils.checkShortId(id);
         NWorkspace workspace = NWorkspace.of();
-        NPath path = getPath(id, DefaultNInstalledRepository.NUTS_INSTALL_FILE);
+        NPath path = CoreNConfigFiles.readable(getPath(id, DefaultNInstalledRepository.NUTS_INSTALL_FILE));
 //        if (id == null) {
 //            path = getPath(id, NUTS_INSTALL_FILE);
 //        }
@@ -453,7 +456,7 @@ public class NWorkspaceStoreOnDisk extends AbstractNWorkspaceStore {
             InstallInfoConfig c = NWorkspaceLockUtils.idLock(
                             id, DefaultNInstalledRepository.NUTS_INSTALL_FILE, NWorkspaceLockUtils.SHORT_LEASE)
                     .callWith(
-                            () -> NElementReader.ofJson().read(path, InstallInfoConfig.class),
+                            () -> CoreNConfigFiles.reader().read(path, InstallInfoConfig.class),
                             CoreNUtils.LOCK_TIME, CoreNUtils.LOCK_TIME_UNIT
                     ).orNull();
             if (c != null) {
@@ -484,7 +487,7 @@ public class NWorkspaceStoreOnDisk extends AbstractNWorkspaceStore {
                                 _LOG()
                                         .log(NMsg.ofC("install-info upgraded %s", path).asConfig());
                                 c.configVersion(workspace.apiVersion());
-                                NElementWriter.ofJson().write(c, path);
+                                CoreNConfigFiles.write(c, getPath(c.getId(), DefaultNInstalledRepository.NUTS_INSTALL_FILE));
                             },
                             CoreNUtils.LOCK_TIME, CoreNUtils.LOCK_TIME_UNIT
                     );
@@ -520,7 +523,7 @@ public class NWorkspaceStoreOnDisk extends AbstractNWorkspaceStore {
         List<NId> result = new ArrayList<>(ids.size());
         for (String s : ids) {
             NId id = NId.get(s).orNull();
-            if (id != null && getPath(id, DefaultNInstalledRepository.NUTS_INSTALL_FILE).isRegularFile()) {
+            if (id != null && CoreNConfigFiles.exists(getPath(id, DefaultNInstalledRepository.NUTS_INSTALL_FILE))) {
                 result.add(id);
             }
         }
@@ -528,7 +531,7 @@ public class NWorkspaceStoreOnDisk extends AbstractNWorkspaceStore {
     }
 
     private NPath shortNameIndexPath() {
-        return NPath.of(NStoreKey.ofConf()).resolve(".short-names-index.json");
+        return NPath.of(NStoreKey.ofConf()).resolve(".short-names-index.tson");
     }
 
     private Map<String, Set<String>> readShortNameIndex() {
@@ -561,10 +564,11 @@ public class NWorkspaceStoreOnDisk extends AbstractNWorkspaceStore {
     }
 
     private Map<String, Set<String>> readShortNameIndexOrNull() {
+        // a legacy (json) index is never read : it is rebuilt from install information
         NPath path = shortNameIndexPath();
         if (path.isRegularFile()) {
             try {
-                Object raw = NElementReader.ofJson().read(path, Map.class);
+                Object raw = CoreNConfigFiles.reader().read(path, Map.class);
                 Map<String, Set<String>> index = new LinkedHashMap<>();
                 if (raw instanceof Map) {
                     for (Map.Entry<?, ?> e : ((Map<?, ?>) raw).entrySet()) {
@@ -613,12 +617,17 @@ public class NWorkspaceStoreOnDisk extends AbstractNWorkspaceStore {
         // index lock.
         String rootPath = root.toString();
         for (NPath path : root.walk().toList()) {
-            if (!path.isRegularFile() || !DefaultNInstalledRepository.NUTS_INSTALL_FILE.equals(path.name())) {
+            if (!path.isRegularFile() || !CoreNConfigFiles.isConfigFileName(path.name(), DefaultNInstalledRepository.NUTS_INSTALL_FILE)) {
+                continue;
+            }
+            if (!DefaultNInstalledRepository.NUTS_INSTALL_FILE.equals(path.name())
+                    && path.resolveSibling(DefaultNInstalledRepository.NUTS_INSTALL_FILE).isRegularFile()) {
+                // legacy file shadowed by the tson one
                 continue;
             }
             NId id = null;
             try {
-                InstallInfoConfig info = NElementReader.ofJson().read(path, InstallInfoConfig.class);
+                InstallInfoConfig info = CoreNConfigFiles.reader().read(path, InstallInfoConfig.class);
                 if (info != null) {
                     id = info.getId();
                 }
@@ -706,7 +715,7 @@ public class NWorkspaceStoreOnDisk extends AbstractNWorkspaceStore {
                 }
             }
             path.mkParentDirs();
-            NElementWriter.ofJson().write(raw, temp);
+            CoreNConfigFiles.write(raw, temp);
             temp.moveTo(path, NPathOption.REPLACE_EXISTING);
         } finally {
             if (temp.isRegularFile()) {

@@ -479,144 +479,115 @@ public final class NBootUtils {
     }
 
 
-    private static boolean ndiAddFileLine(Path filePath, String commentLine, String goodLine, boolean force,
-                                          String ensureHeader, String headerReplace) {
-        boolean found = false;
-        boolean updatedFile = false;
-        List<String> lines = new ArrayList<>();
-        if (Files.isRegularFile(filePath)) {
-            String fileContent = null;
-            try {
-                fileContent = new String(Files.readAllBytes(filePath));
-            } catch (IOException ex) {
-                throw new UncheckedIOException(ex);
-            }
-            String[] fileRows = fileContent.split("\n");
-            if (ensureHeader != null) {
-                if (fileRows.length == 0 || !fileRows[0].trim().matches(ensureHeader)) {
-                    lines.add(headerReplace);
-                    updatedFile = true;
-                }
-            }
-            for (int i = 0; i < fileRows.length; i++) {
-                String row = fileRows[i];
-                if (row.trim().equals("# " + (commentLine))) {
-                    lines.add(row);
-                    found = true;
-                    i++;
-                    if (i < fileRows.length) {
-                        if (!fileRows[i].trim().equals(goodLine)) {
-                            updatedFile = true;
-                        }
-                    }
-                    lines.add(goodLine);
-                    i++;
-                    for (; i < fileRows.length; i++) {
-                        lines.add(fileRows[i]);
-                    }
-                } else {
-                    lines.add(row);
-                }
-            }
-        }
-        if (!found) {
-            if (ensureHeader != null && headerReplace != null && lines.isEmpty()) {
-                lines.add(headerReplace);
-            }
-            lines.add("# " + (commentLine));
-            lines.add(goodLine);
-            updatedFile = true;
-        }
-        if (force || updatedFile) {
-            try {
-                Files.createDirectories(filePath.getParent());
-                Files.write(filePath, (String.join("\n", lines) + "\n").getBytes());
-            } catch (IOException ex) {
-                throw new UncheckedIOException(ex);
-            }
-        }
-        return updatedFile;
-    }
+    /**
+     * shell startup files (relative to the user home) where nuts may have
+     * registered a "net.thevpc.nuts configuration" section (see the runtime
+     * shell helpers getSysRcName()).
+     */
+    private static final String[] NDI_SYSRC_FILES = {
+            ".bashrc", ".bash_profile", ".profile", ".zshenv", ".kshrc", ".cshrc", ".config/fish/config.fish"
+    };
 
-    static boolean ndiRemoveFileCommented2Lines(Path filePath, String commentLine, boolean force) {
-        boolean found = false;
-        boolean updatedFile = false;
-        try {
-            List<String> lines = new ArrayList<>();
-            if (Files.isRegularFile(filePath)) {
-                String fileContent = new String(Files.readAllBytes(filePath));
-                String[] fileRows = fileContent.split("\n");
-                for (int i = 0; i < fileRows.length; i++) {
-                    String row = fileRows[i];
-                    if (row.trim().equals("# " + (commentLine))) {
-                        found = true;
-                        i += 2;
-                        for (; i < fileRows.length; i++) {
-                            lines.add(fileRows[i]);
-                        }
-                    } else {
-                        lines.add(row);
-                    }
-                }
-            }
-            if (found) {
-                updatedFile = true;
-            }
-            if (force || updatedFile) {
-                if (!Files.exists(filePath.getParent())) {
-                    Files.createDirectories(filePath.getParent());
-                }
-                Files.write(filePath, (String.join("\n", lines) + "\n").getBytes());
-            }
-            return updatedFile;
-        } catch (IOException ex) {
-            NBootContext.log().with().level(Level.WARNING).verbAlert().error(ex).log(NBootMsg.ofPlain("unable to update update " + filePath));
+    /**
+     * section headers written by nuts, current one first. The two others were
+     * used before 0.8.0.
+     */
+    private static final String[] NDI_SYSRC_HEADERS = {
+            "net.thevpc.nuts configuration",
+            "net.thevpc.app.nuts.toolbox.ndi configuration",
+            "net.thevpc.app.nuts configuration"
+    };
+
+    private static boolean isNdiSysRcHeader(String row) {
+        String t = row.trim();
+        if (!t.startsWith("#")) {
             return false;
         }
-    }
-
-    public static void ndiUndo(String wsName, boolean update) {
-        //need to unset settings configuration.
-        //what is the safest way to do so?
-        String os = currentOsFamily();
-        //windows is ignored because it does not define a global nuts environment
-        if (NBootUtils.sameEnum(os, "LINUX") || NBootUtils.sameEnum(os, "MACOS")) {
-            String bashrc = NBootUtils.sameEnum(os, "LINUX") ? ".bashrc" : ".bash_profile";
-            Path sysrcFile = Paths.get(System.getProperty("user.home")).resolve(bashrc);
-            if (Files.exists(sysrcFile)) {
-
-                //these two lines will remove older versions of nuts (before 0.8.0)
-                ndiRemoveFileCommented2Lines(sysrcFile, "net.thevpc.app.nuts.toolbox.ndi configuration", true);
-                ndiRemoveFileCommented2Lines(sysrcFile, "net.thevpc.app.nuts configuration", true);
-
-                //this line will remove 0.8.0+ versions of nuts
-                ndiRemoveFileCommented2Lines(sysrcFile, "net.thevpc.nuts configuration", true);
-            }
-
-            // if we have deleted a non default workspace, we will fall back to the default one
-            // and will consider the latest version of it.
-            // this is helpful if we are playing with multiple workspaces. The default workspace will always be
-            // accessible when deleting others
-            if (update && !Objects.equals(NBootConstants.Names.DEFAULT_WORKSPACE_NAME, wsName)) {
-                String latestDefaultVersion = null;
-                try {
-                    Path nbase = Paths.get(System.getProperty("user.home")).resolve(".local/share/nuts/apps/" + NBootConstants.Names.DEFAULT_WORKSPACE_NAME + "/id/net/thevpc/nuts/nuts");
-                    if (Files.isDirectory(nbase)) {
-                        latestDefaultVersion = Files.list(nbase).filter(f -> Files.exists(f.resolve(".nuts-bashrc")))
-                                .map(x -> sysrcFile.getFileName().toString()).min((o1, o2) -> NBootVersion.of(o2).compareTo(NBootVersion.of(o1)))
-                                .orElse(null);
-                    }
-                    if (latestDefaultVersion != null) {
-                        ndiAddFileLine(sysrcFile, "net.thevpc.nuts configuration",
-                                "source " + nbase.resolve(latestDefaultVersion).resolve(".nuts-bashrc"),
-                                true, "#!.*", "#!/bin/sh");
-                    }
-                } catch (Exception e) {
-                    //ignore
-                    NBootContext.log().with().level(Level.FINEST).verbFail().log(NBootMsg.ofC("unable to undo NDI : %s", e.toString()));
-                }
+        t = t.substring(1).trim();
+        for (String h : NDI_SYSRC_HEADERS) {
+            if (t.equals(h)) {
+                return true;
             }
         }
+        return false;
+    }
+
+    private static boolean ndiSectionMatches(String body, Collection<String> workspacePaths) {
+        if (workspacePaths == null) {
+            return true;
+        }
+        for (String p : workspacePaths) {
+            if (p != null && !p.isEmpty() && body.contains(p)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Finds (and optionally removes) the nuts sections registered in the
+     * user's shell startup files.
+     * <p>
+     * A section is the "# net.thevpc.nuts configuration" comment line followed
+     * by one command line. Only sections whose command line references one of
+     * {@code workspacePaths} are considered, so that resetting a workspace
+     * never unregisters another one (typically the default workspace).
+     * Files without a matching section are never rewritten.
+     *
+     * @param workspacePaths path prefixes (each ending with a separator) owned
+     *                       by the workspace, or null to match any nuts section
+     * @param remove         when true, matching sections are removed
+     * @return true if at least one matching section was found
+     */
+    public static boolean ndiSysRcSections(Collection<String> workspacePaths, boolean remove) {
+        String os = currentOsFamily();
+        //windows is ignored because it does not define a global nuts environment
+        if (!NBootUtils.sameEnum(os, "LINUX") && !NBootUtils.sameEnum(os, "MACOS") && !NBootUtils.sameEnum(os, "UNIX")) {
+            return false;
+        }
+        Path home = Paths.get(System.getProperty("user.home"));
+        boolean anyFound = false;
+        for (String name : NDI_SYSRC_FILES) {
+            Path filePath = home.resolve(name);
+            if (!Files.isRegularFile(filePath)) {
+                continue;
+            }
+            try {
+                String fileContent = new String(Files.readAllBytes(filePath));
+                String[] fileRows = fileContent.split("\n", -1);
+                List<String> lines = new ArrayList<>();
+                boolean found = false;
+                for (int i = 0; i < fileRows.length; i++) {
+                    String row = fileRows[i];
+                    if (isNdiSysRcHeader(row)) {
+                        String body = i + 1 < fileRows.length ? fileRows[i + 1] : "";
+                        if (ndiSectionMatches(body, workspacePaths)) {
+                            found = true;
+                            i++;
+                            continue;
+                        }
+                    }
+                    lines.add(row);
+                }
+                if (found) {
+                    anyFound = true;
+                    if (remove) {
+                        Files.write(filePath, String.join("\n", lines).getBytes());
+                    }
+                }
+            } catch (IOException ex) {
+                NBootContext.log().with().level(Level.WARNING).verbAlert().error(ex).log(NBootMsg.ofPlain("unable to update " + filePath));
+            }
+        }
+        return anyFound;
+    }
+
+    /**
+     * removes every nuts section from the user's shell startup files.
+     * Used when all workspaces are deleted (hard reset).
+     */
+    public static void ndiUndo() {
+        ndiSysRcSections(null, true);
     }
 
     public static String formatIdList(List<NBootDependency> s) {

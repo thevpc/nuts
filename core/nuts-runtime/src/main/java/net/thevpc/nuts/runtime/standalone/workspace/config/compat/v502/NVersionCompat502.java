@@ -86,7 +86,7 @@ public class NVersionCompat502 extends AbstractNVersionCompat {
     }
 
     private NWorkspaceConfigBoot502 parseConfig502(byte[] bytes) {
-        return NElementReader.ofJson().read(bytes, NWorkspaceConfigBoot502.class);
+        return NElementReader.ofTson().read(bytes, NWorkspaceConfigBoot502.class);
     }
 
 

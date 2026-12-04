@@ -133,7 +133,11 @@ public class CompatUtils {
         return pp;
     }
 
+    /**
+     * reads a config file, falling back to its legacy (json) counterpart.
+     */
     public static byte[] readAllBytes(Path file) {
+        file = net.thevpc.nuts.runtime.standalone.util.CoreNConfigFiles.readable(file);
         if (!Files.isRegularFile(file)) {
             return null;
         }
@@ -144,6 +148,7 @@ public class CompatUtils {
         }
     }
     public static byte[] readAllBytes(NPath file) {
+        file = net.thevpc.nuts.runtime.standalone.util.CoreNConfigFiles.readable(file);
         if (!file.isRegularFile()) {
             return null;
         }

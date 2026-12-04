@@ -32,8 +32,8 @@ public class DefaultNWorkspaceList implements NWorkspaceList {
         NWorkspace ws = NWorkspace.of();
         name(null);
         NPath file = getConfigFile();
-        if (file.exists()) {
-            this.config = NElementReader.ofJson().read(file, NWorkspaceListConfig.class);
+        if (net.thevpc.nuts.runtime.standalone.util.CoreNConfigFiles.exists(file)) {
+            this.config = net.thevpc.nuts.runtime.standalone.util.CoreNConfigFiles.read(file, NWorkspaceListConfig.class);
             for (NWorkspaceLocation var : this.config.workspaces()) {
                 this.workspaces.put(var.uuid(), var);
             }
@@ -65,7 +65,7 @@ public class DefaultNWorkspaceList implements NWorkspaceList {
 
     private NPath getConfigFile() {
         return NPath.of(NStoreKey.ofConf(NId.getForClass(DefaultNWorkspaceList.class).get()))
-                .resolve(name + "-nuts-workspace-list.json");
+                .resolve(name + "-nuts-workspace-list.tson");
     }
 
     @Override
@@ -117,7 +117,7 @@ public class DefaultNWorkspaceList implements NWorkspaceList {
                 ? null
                 : new ArrayList<>(this.workspaces.values()));
         NPath file = getConfigFile();
-        NElementWriter.ofJson().write(this.config,file);
+        net.thevpc.nuts.runtime.standalone.util.CoreNConfigFiles.write(this.config, file);
     }
 
     public DefaultNWorkspaceList setWorkspaces(Map<String, NWorkspaceLocation> workspaces) {

@@ -1,5 +1,6 @@
 package net.thevpc.nuts.runtime.standalone.workspace.cmd.deploy;
 
+import net.thevpc.nuts.runtime.standalone.util.CoreNConfigFiles;
 import net.thevpc.nuts.command.NDeploy;
 import net.thevpc.nuts.command.NSearch;
 import net.thevpc.nuts.core.*;
@@ -64,7 +65,7 @@ public class DefaultNDeploy extends AbstractNDeploy {
                     NPath pp=(NPath) p;
                     try {
                         c.setDescriptor(NDescriptorParser.of().parse(
-                                pp.resolve(NConstants.Files.DESCRIPTOR_FILE_NAME)
+                                CoreNConfigFiles.readable(pp.resolve(NConstants.Files.DESCRIPTOR_FILE_NAME))
                         ).get());
                     } catch (Exception ex) {
                         //ignore
@@ -73,7 +74,7 @@ public class DefaultNDeploy extends AbstractNDeploy {
             }
             if (Files.isDirectory(c.getBaseFile())) {
                 if (c.getDescriptor() == null) {
-                    Path ext = c.getBaseFile().resolve(NConstants.Files.DESCRIPTOR_FILE_NAME);
+                    Path ext = CoreNConfigFiles.readable(c.getBaseFile().resolve(NConstants.Files.DESCRIPTOR_FILE_NAME));
                     if (Files.exists(ext)) {
                         c.setDescriptor(NDescriptorParser.of().parse(ext).get());
                     } else {
@@ -92,8 +93,8 @@ public class DefaultNDeploy extends AbstractNDeploy {
                 }
             } else if (Files.isRegularFile(c.getBaseFile())) {
                 if (c.getDescriptor() == null) {
-                    NPath ext = NPath.of(c.getBaseFile().toString() + "." + NConstants.Files.DESCRIPTOR_FILE_NAME)
-                            .toAbsolute();
+                    NPath ext = CoreNConfigFiles.readable(NPath.of(c.getBaseFile().toString() + "." + NConstants.Files.DESCRIPTOR_FILE_NAME)
+                            .toAbsolute());
                     if (ext.exists()) {
                         c.setDescriptor(NDescriptorParser.of().parse(ext).get());
                     } else {
@@ -182,7 +183,7 @@ public class DefaultNDeploy extends AbstractNDeploy {
             Path tempFile2 = null;
             try {
                 if (Files.isDirectory(contentFile)) {
-                    Path descFile = contentFile.resolve(NConstants.Files.DESCRIPTOR_FILE_NAME);
+                    Path descFile = CoreNConfigFiles.readable(contentFile.resolve(NConstants.Files.DESCRIPTOR_FILE_NAME));
                     NDescriptor descriptor2;
                     if (Files.exists(descFile)) {
                         descriptor2 = NDescriptorParser.of().parse(descFile).get();

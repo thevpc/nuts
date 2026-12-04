@@ -9,11 +9,8 @@
 #
 # START-COMMAND
 
-if test -f "~/.config/fish/config.fish"
-    . "~/.config/fish/config.fish"
-end
-
-. $$SCRIPT_NUTS_INIT$$
-$$SCRIPT_NUTS$$ welcome
+# ~/.config/fish/config.fish is already loaded by fish before this init command
+source "$$SCRIPT_NUTS_INIT$$"
+"$$SCRIPT_NUTS$$" welcome
 
 # END-COMMAND

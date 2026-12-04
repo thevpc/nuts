@@ -1,5 +1,6 @@
 package net.thevpc.nuts.runtime.standalone.workspace.cmd.exec;
 
+import net.thevpc.nuts.runtime.standalone.util.CoreNConfigFiles;
 import net.thevpc.nuts.core.*;
 
 import net.thevpc.nuts.artifact.NIdLocation;
@@ -925,7 +926,7 @@ public class DefaultNExec extends AbstractNExec {
                 throw new NIllegalArgumentException(NMsg.ofC("file does not exists %s", fileSource));
             }
             if (Files.isDirectory(fileSource)) {
-                Path ext = fileSource.resolve(NConstants.Files.DESCRIPTOR_FILE_NAME);
+                Path ext = CoreNConfigFiles.readable(fileSource.resolve(NConstants.Files.DESCRIPTOR_FILE_NAME));
                 if (Files.exists(ext)) {
                     c.setDescriptor(NDescriptorParser.of().parse(ext).get());
                 } else {
@@ -943,7 +944,8 @@ public class DefaultNExec extends AbstractNExec {
                     }
                 }
             } else if (Files.isRegularFile(fileSource)) {
-                if (c.getContentFile().getFileName().toString().endsWith(NConstants.Files.DESCRIPTOR_FILE_NAME)) {
+                if (c.getContentFile().getFileName().toString().endsWith(NConstants.Files.DESCRIPTOR_FILE_NAME)
+                        || c.getContentFile().getFileName().toString().endsWith(NConstants.Files.LEGACY_DESCRIPTOR_FILE_NAME)) {
                     try (InputStream in = Files.newInputStream(c.getContentFile())) {
                         c.setDescriptor(NDescriptorParser.of().parse(in).get());
                     }

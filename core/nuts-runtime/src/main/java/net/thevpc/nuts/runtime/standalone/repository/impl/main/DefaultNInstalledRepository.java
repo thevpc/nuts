@@ -80,7 +80,7 @@ import java.util.concurrent.Callable;
 public class DefaultNInstalledRepository extends AbstractNRepository implements NInstalledRepository, NRepositoryExt0 {
 
     public static final String INSTALLED_REPO_UUID = "<main>";
-    public static final String NUTS_INSTALL_FILE = "nuts-install.json";
+    public static final String NUTS_INSTALL_FILE = "nuts-install.tson";
     private final NRepositoryFolderHelper deployments;
     private final Map<NId, String> cachedDefaultVersions = new NLRUMapImpl<>(200);
 
@@ -596,17 +596,16 @@ public class DefaultNInstalledRepository extends AbstractNRepository implements 
     }
 
     public <T> T readJson(NId id, String name, Class<T> clazz) {
-        return NElementReader.ofJson().read(getPath(id, name), clazz);
+        return net.thevpc.nuts.runtime.standalone.util.CoreNConfigFiles.read(getPath(id, name), clazz);
     }
 
     public void printJson(NId id, String name, InstallInfoConfig value) {
         value.configVersion(workspace.apiVersion());
-        NElementWriter.ofJson().write(value, getPath(id, name));
+        net.thevpc.nuts.runtime.standalone.util.CoreNConfigFiles.write(value, getPath(id, name));
     }
 
     public void remove(NId id, String name) {
-        NPath path = getPath(id, name);
-        path.delete();
+        net.thevpc.nuts.runtime.standalone.util.CoreNConfigFiles.delete(getPath(id, name));
     }
 
     public boolean contains(NId id, String name) {

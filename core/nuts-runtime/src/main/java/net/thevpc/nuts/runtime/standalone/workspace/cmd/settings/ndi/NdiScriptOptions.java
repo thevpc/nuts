@@ -296,7 +296,7 @@ public class NdiScriptOptions implements Cloneable {
                                             -> NVersion.get(f.getFileName().toString())
                                             .flatMap(v->v.getLongAt(0))
                                             .isPresent()
-                                            && Files.exists(f.resolve(NConstants.Files.API_BOOT_CONFIG_FILE_NAME))
+                                            && net.thevpc.nuts.runtime.standalone.util.CoreNConfigFiles.exists(f.resolve(NConstants.Files.API_BOOT_CONFIG_FILE_NAME))
                             ).map(
                                     f -> NVersion.get(f.getFileName().toString()).get()
                             ).max(Comparator.naturalOrder()).orElse(null);

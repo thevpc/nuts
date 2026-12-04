@@ -81,6 +81,7 @@ public class DefaultNDescriptorParser implements NDescriptorParser {
                             defaultDescriptorStyle = NDescriptorStyle.MANIFEST;
                             break;
                         }
+                        case "nuts.tson":
                         case "nuts.json": {
                             defaultDescriptorStyle = NDescriptorStyle.NUTS;
                             break;
@@ -169,7 +170,7 @@ public class DefaultNDescriptorParser implements NDescriptorParser {
             case NUTS: {
                 try {
                     Reader rr = new InputStreamReader(in);
-                    return NElementReader.ofJson().read(rr, NDescriptor.class);
+                    return NElementReader.ofTson().read(rr, NDescriptor.class);
                 } finally {
                     if (closeStream) {
                         try {

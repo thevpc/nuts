@@ -110,8 +110,8 @@ public class DefaultNRepoFactoryComponent implements NRepositoryFactoryComponent
                 }
                 NRepositoryConfig r = context.config();
                 if (NBlankable.isBlank(type)) {
-                    NPath rp = NPath.of(r.location().path()).resolve("nuts-repository.json");
-                    if (rp.exists()) {
+                    NPath rp = NPath.of(r.location().path()).resolve(NConstants.Files.REPOSITORY_CONFIG_FILE_NAME);
+                    if (net.thevpc.nuts.runtime.standalone.util.CoreNConfigFiles.exists(rp)) {
                         r.location(r.location().locationType(NConstants.RepoTypes.NUTS));
                         return NScorable.DEFAULT_SCORE + 10;
                     }

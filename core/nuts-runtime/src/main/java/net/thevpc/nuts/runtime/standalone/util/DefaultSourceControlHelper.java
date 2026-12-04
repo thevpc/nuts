@@ -46,7 +46,7 @@ public class DefaultSourceControlHelper {
             throw new NIllegalArgumentException(NMsg.ofC("not a directory %s", folder));
         }
 
-        Path file = folder.resolve(NConstants.Files.DESCRIPTOR_FILE_NAME);
+        Path file = CoreNConfigFiles.readable(folder.resolve(NConstants.Files.DESCRIPTOR_FILE_NAME));
         NDescriptor d = NDescriptorParser.of().parse(file).get();
         String oldVersion = NStringUtils.strip(d.id().version().value());
         if (oldVersion.endsWith(CoreNConstants.Versions.CHECKED_OUT_EXTENSION)) {
@@ -95,7 +95,7 @@ public class DefaultSourceControlHelper {
                 throw new NIOException(ex);
             }
 
-            Path file = folder.resolve(NConstants.Files.DESCRIPTOR_FILE_NAME);
+            Path file = CoreNConfigFiles.readable(folder.resolve(NConstants.Files.DESCRIPTOR_FILE_NAME));
             NDescriptor d = NDescriptorParser.of().parse(file).get();
             NVersion oldVersion = d.id().version();
             NId newId = d.id().builder().version(oldVersion + CoreNConstants.Versions.CHECKED_OUT_EXTENSION).build();

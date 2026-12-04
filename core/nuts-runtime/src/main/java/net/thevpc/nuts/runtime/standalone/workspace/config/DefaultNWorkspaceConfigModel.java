@@ -810,7 +810,7 @@ public class DefaultNWorkspaceConfigModel {
         NWorkspaceLockUtils.withLock(
                 NWorkspaceLockUtils.companionLock(file, NWorkspaceLockUtils.SHORT_LEASE),
                 NWorkspaceLockUtils.SHORT_TIMEOUT,
-                () -> NElementWriter.ofJson().write(value, file)
+                () -> net.thevpc.nuts.runtime.standalone.util.CoreNConfigFiles.write(value, file)
         );
     }
 
@@ -1438,7 +1438,7 @@ public class DefaultNWorkspaceConfigModel {
 
     private void onLoadWorkspaceError(Throwable ex) {
         DefaultNWorkspaceConfigModel wconfig = this;
-        Path file = NWorkspace.of().workspaceLocation().toPath().get().resolve(NConstants.Files.WORKSPACE_CONFIG_FILE_NAME);
+        Path file = net.thevpc.nuts.runtime.standalone.util.CoreNConfigFiles.readable(NWorkspace.of().workspaceLocation().toPath().get().resolve(NConstants.Files.WORKSPACE_CONFIG_FILE_NAME));
         if (wconfig.isReadOnly()) {
             throw new NIOException(NMsg.ofC("unable to load config file %s", file), ex);
         }
@@ -1457,7 +1457,7 @@ public class DefaultNWorkspaceConfigModel {
         } catch (Exception ex1) {
             throw new NIOException(NMsg.ofC("unable to log workspace error while loading config file %s : %s", file, ex1), ex);
         }
-        NPath newfile = logError.resolve(fileName + ".json");
+        NPath newfile = logError.resolve(fileName + "-" + file.getFileName());
         _LOG()
                 .log(NMsg.ofC("erroneous workspace config file will be replaced by a fresh one. Old config is copied to %s\n error logged to  %s", newfile.toString(), logFile)
                         .withLevel(Level.SEVERE).withIntent(NMsgIntent.FAIL)

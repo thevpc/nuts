@@ -48,9 +48,9 @@ public class ConfigNWorkspaceCommandFactory implements NWorkspaceCmdFactory {
 
     @Override
     public NCommandConfig findCommand(String name) {
-        NPath file = getCommandsFolder().resolve(name + NConstants.Files.NUTS_COMMAND_FILE_EXTENSION);
+        NPath file = net.thevpc.nuts.runtime.standalone.util.CoreNConfigFiles.readable(getCommandsFolder().resolve(name + NConstants.Files.NUTS_COMMAND_FILE_EXTENSION));
         if (file.exists()) {
-            NCommandConfig c = NElementReader.ofJson().read(file, NCommandConfig.class);
+            NCommandConfig c = net.thevpc.nuts.runtime.standalone.util.CoreNConfigFiles.reader().read(file, NCommandConfig.class);
             if (c != null) {
                 c.name(name);
                 return c;
@@ -76,15 +76,14 @@ public class ConfigNWorkspaceCommandFactory implements NWorkspaceCmdFactory {
     public void uninstallCommand(String name) {
 //        options = CoreNutsUtils.validate(options, ws);
         NPath file = getCommandsFolder().resolve(name + NConstants.Files.NUTS_COMMAND_FILE_EXTENSION);
-        if (file.exists()) {
-            file.delete();
+        if (net.thevpc.nuts.runtime.standalone.util.CoreNConfigFiles.delete(file)) {
             NWorkspaceExt.of().getConfigModel().fireConfigurationChanged("command", ConfigEventType.MAIN);
         }
     }
 
     public void installCommand(NCommandConfig command) {
         NPath path = getCommandsFolder().resolve(command.name() + NConstants.Files.NUTS_COMMAND_FILE_EXTENSION);
-        NElementWriter.ofJson().ntf(false).write(command,path);
+        net.thevpc.nuts.runtime.standalone.util.CoreNConfigFiles.write(command, path);
         NWorkspaceExt.of().getConfigModel().fireConfigurationChanged("command", ConfigEventType.MAIN);
     }
 
@@ -99,18 +98,30 @@ public class ConfigNWorkspaceCommandFactory implements NWorkspaceCmdFactory {
             //_LOG().level(Level.SEVERE).log(NMsg.jstyle("unable to locate commands. Invalid store locate {0}", storeLocation));
             return all;
         }
+        String ext = NConstants.Files.NUTS_COMMAND_FILE_EXTENSION;
+        String legacyExt = net.thevpc.nuts.runtime.standalone.util.CoreNConfigFiles.legacyName(ext);
         storeLocation.stream().forEach(file -> {
             String fileName = file.name();
-            if (file.name().endsWith(NConstants.Files.NUTS_COMMAND_FILE_EXTENSION)) {
+            String commandName = null;
+            if (fileName.endsWith(ext)) {
+                commandName = fileName.substring(0, fileName.length() - ext.length());
+            } else if (fileName.endsWith(legacyExt)) {
+                commandName = fileName.substring(0, fileName.length() - legacyExt.length());
+                if (file.resolveSibling(commandName + ext).isRegularFile()) {
+                    // legacy file shadowed by the tson one
+                    commandName = null;
+                }
+            }
+            if (commandName != null) {
                 NCommandConfig c = null;
                 try {
-                    c = NElementReader.ofJson().read(file, NCommandConfig.class);
+                    c = net.thevpc.nuts.runtime.standalone.util.CoreNConfigFiles.reader().read(file, NCommandConfig.class);
                 } catch (Exception ex) {
                     _LOG().log(NMsg.ofC("unable to parse %s", file).asFine(ex));
                     //
                 }
                 if (c != null) {
-                    c.name(fileName.substring(0, fileName.length() - NConstants.Files.NUTS_COMMAND_FILE_EXTENSION.length()));
+                    c.name(commandName);
                     if (filter == null || filter.test(c)) {
                         all.add(c);
                     }

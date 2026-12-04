@@ -53,6 +53,12 @@ public final class NBootJsonParser {
     public NBootJsonParser(Reader r) {
         st = new StreamTokenizer(r);
         st.ordinaryChar('/');
+        // accept the TSON subset written by nuts config files :
+        // unquoted keys/words and comments
+        st.wordChars('_', '_');
+        st.wordChars('$', '$');
+        st.slashSlashComments(true);
+        st.slashStarComments(true);
     }
 
     public static Map<String, Object> parse(Path path) {
@@ -104,10 +110,12 @@ public final class NBootJsonParser {
                     case "null":
                         return null;
                     default:
-                        throw new NBootException(NBootMsg.ofC("json syntax error : %s", st.sval));
+                        // TSON : unquoted name (key or symbolic value)
+                        return st.sval;
                 }
             }
-            case '\"': {
+            case '\"':
+            case '\'': {
                 return st.sval;
             }
             case '[': {

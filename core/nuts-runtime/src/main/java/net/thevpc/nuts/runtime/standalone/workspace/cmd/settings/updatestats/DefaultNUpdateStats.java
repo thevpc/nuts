@@ -5,6 +5,7 @@
  */
 package net.thevpc.nuts.runtime.standalone.workspace.cmd.settings.updatestats;
 
+import net.thevpc.nuts.core.NConstants;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -73,7 +74,7 @@ public class DefaultNUpdateStats extends AbstractNUpdateStats {
                 }
             } else {
                 File[] nutsRepoRootFiles = repositoryPath.toFile().listFiles(x
-                        -> x.getName().equals("nuts-repository.json")
+                        -> net.thevpc.nuts.runtime.standalone.util.CoreNConfigFiles.isConfigFileName(x.getName(), NConstants.Files.REPOSITORY_CONFIG_FILE_NAME)
                 );
                 if (nutsRepoRootFiles != null && nutsRepoRootFiles.length > 0) {
                     new NRepositoryFolderHelper(null, NPath.of(repositoryPath), false,"stats",null).reindexFolder();

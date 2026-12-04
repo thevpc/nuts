@@ -55,7 +55,11 @@ public class ZipDescriptorContentParserComponent implements NDescriptorContentPa
             NConstants.Files.DESCRIPTOR_FILE_NAME,
             "META-INF/" + NConstants.Files.DESCRIPTOR_FILE_NAME,
             "WEB-INF/" + NConstants.Files.DESCRIPTOR_FILE_NAME,
-            "APP-INF/" + NConstants.Files.DESCRIPTOR_FILE_NAME
+            "APP-INF/" + NConstants.Files.DESCRIPTOR_FILE_NAME,
+            NConstants.Files.LEGACY_DESCRIPTOR_FILE_NAME,
+            "META-INF/" + NConstants.Files.LEGACY_DESCRIPTOR_FILE_NAME,
+            "WEB-INF/" + NConstants.Files.LEGACY_DESCRIPTOR_FILE_NAME,
+            "APP-INF/" + NConstants.Files.LEGACY_DESCRIPTOR_FILE_NAME
     ));
     public static final Set<String> POSSIBLE_EXT = new HashSet<>(Arrays.asList("zip", "gzip", "gz","war","ear"));
 

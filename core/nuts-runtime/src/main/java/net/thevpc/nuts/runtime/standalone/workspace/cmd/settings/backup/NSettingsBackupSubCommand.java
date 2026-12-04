@@ -58,8 +58,8 @@ public class NSettingsBackupSubCommand extends AbstractNSettingsSubCommand {
             }
             if (cmdLine.isExecMode()) {
                 List<String> all = new ArrayList<>();
-                all.add(NWorkspace.of().workspaceLocation().toPath().get()
-                        .resolve(NConstants.Files.WORKSPACE_CONFIG_FILE_NAME).toString()
+                all.add(net.thevpc.nuts.runtime.standalone.util.CoreNConfigFiles.readable(NWorkspace.of().workspaceLocation().toPath().get()
+                        .resolve(NConstants.Files.WORKSPACE_CONFIG_FILE_NAME)).toString()
                 );
                 for (NStoreType storeType : NStoreType.values()) {
                     NPath r = NPath.of(NStoreKey.of(storeType));
@@ -125,8 +125,8 @@ public class NSettingsBackupSubCommand extends AbstractNSettingsSubCommand {
 
                             @Override
                             public boolean visitFile(String path, InputStream inputStream) {
-                                if (("/"+NConstants.Files.WORKSPACE_CONFIG_FILE_NAME).equals(path)) {
-                                    NObjectElement e = NElementReader.ofJson().read(inputStream, NObjectElement.class).asObject().get();
+                                if (path.startsWith("/") && net.thevpc.nuts.runtime.standalone.util.CoreNConfigFiles.isConfigFileName(path.substring(1), NConstants.Files.WORKSPACE_CONFIG_FILE_NAME)) {
+                                    NObjectElement e = net.thevpc.nuts.runtime.standalone.util.CoreNConfigFiles.reader().read(inputStream, NObjectElement.class).asObject().get();
                                     nutsWorkspaceConfigRef[0] = e;
                                     return false;
                                 }

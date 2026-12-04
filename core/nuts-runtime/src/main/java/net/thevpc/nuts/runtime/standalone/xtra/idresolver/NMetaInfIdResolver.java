@@ -1,5 +1,6 @@
 package net.thevpc.nuts.runtime.standalone.xtra.idresolver;
 
+import net.thevpc.nuts.core.NConstants;
 import net.thevpc.nuts.artifact.NDescriptor;
 import net.thevpc.nuts.artifact.NDescriptorParser;
 import net.thevpc.nuts.artifact.NId;
@@ -294,7 +295,7 @@ public class NMetaInfIdResolver {
 
         @Override
         public boolean test(URLPart path) {
-            return path.getName().equals("nuts.json");
+            return path.getName().equals(NConstants.Files.DESCRIPTOR_FILE_NAME) || path.getName().equals(NConstants.Files.LEGACY_DESCRIPTOR_FILE_NAME);
         }
     }
 

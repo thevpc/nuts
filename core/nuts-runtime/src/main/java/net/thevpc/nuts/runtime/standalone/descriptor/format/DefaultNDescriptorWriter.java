@@ -278,6 +278,16 @@ public class DefaultNDescriptorWriter extends DefaultObjectWriterBase<NDescripto
     }
 
 
+    private NElementWriter tsonWriter() {
+        NElementWriter w = NElementWriter.ofTson();
+        if (isCompact()) {
+            w.formatterCompact();
+        } else {
+            w.formatterPretty();
+        }
+        return w;
+    }
+
     @Override
     public void print(Object aValue, NPrintStream out) {
         NDescriptor desc=(NDescriptor) aValue;
@@ -287,17 +297,15 @@ public class DefaultNDescriptorWriter extends DefaultObjectWriterBase<NDescripto
         }
         switch (s) {
             case NUTS: {
+                // descriptors are written in TSON since 1.2.0 (TSON being a
+                // superset of JSON, legacy json descriptors are still readable)
                 if (isNtf()) {
                     ByteArrayOutputStream os = new ByteArrayOutputStream();
-                    NElementWriter.ofJson().ntf(true)
-                            .compact(isCompact())
-                            .write(desc, os);
-                    NTextCode r = NText.ofCode("json", os.toString());
+                    tsonWriter().write(desc, os);
+                    NTextCode r = NText.ofCode("tson", os.toString());
                     out.print(r);
                 } else {
-                    NElementWriter.ofJson()
-                            .compact(isCompact())
-                            .write(desc, out);
+                    tsonWriter().write(desc, out);
                 }
                 break;
             }

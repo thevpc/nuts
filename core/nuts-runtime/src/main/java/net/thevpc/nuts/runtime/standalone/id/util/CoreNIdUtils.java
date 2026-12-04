@@ -144,8 +144,8 @@ public class CoreNIdUtils {
             return workspace.runtimeId();
         }
         NPath apiBoot = NPath.of(NStoreKey.ofConf(apiId(apiVersion))).resolve(NConstants.Files.API_BOOT_CONFIG_FILE_NAME);
-        if (apiBoot.isRegularFile()) {
-            NWorkspaceConfigApi c = NElementReader.ofJson().read(apiBoot, NWorkspaceConfigApi.class);
+        if (net.thevpc.nuts.runtime.standalone.util.CoreNConfigFiles.exists(apiBoot)) {
+            NWorkspaceConfigApi c = net.thevpc.nuts.runtime.standalone.util.CoreNConfigFiles.read(apiBoot, NWorkspaceConfigApi.class);
             if (!NBlankable.isBlank(c.getRuntimeId())) {
                 return c.getRuntimeId();
             }

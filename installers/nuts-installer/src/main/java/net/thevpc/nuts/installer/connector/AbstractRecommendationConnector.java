@@ -21,11 +21,16 @@ public abstract class AbstractRecommendationConnector implements RecommendationC
         if (localUserUUID != null) {
             return localUserUUID;
         }
-        Path userConfig = Paths.get(Utils.getBaseNutsLocation()).resolve(".nuts-user-config");
+        // since nuts 1.2.0 the user config is stored as TSON (.nuts-user-config.tson).
+        // Gson (lenient) reads the TSON written by nuts (unquoted keys), and
+        // the JSON written here is valid TSON.
+        Path userConfig = Paths.get(Utils.getBaseNutsLocation()).resolve(".nuts-user-config.tson");
+        Path legacyUserConfig = Paths.get(Utils.getBaseNutsLocation()).resolve(".nuts-user-config");
+        Path readUserConfig = Files.exists(userConfig) ? userConfig : legacyUserConfig;
         Map m = null;
         String _uuid = null;
-        if (Files.exists(userConfig)) {
-            try (Reader rr=Files.newBufferedReader(userConfig)){
+        if (Files.exists(readUserConfig)) {
+            try (Reader rr=Files.newBufferedReader(readUserConfig)){
                 m = new Gson().fromJson(rr, Map.class);
             } catch (Exception ex) {/*IGNORE*/}
             if (m != null) {

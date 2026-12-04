@@ -5,6 +5,7 @@
  */
 package net.thevpc.nuts.runtime.standalone.extension;
 
+import net.thevpc.nuts.core.NConstants;
 import net.thevpc.nuts.artifact.*;
 import net.thevpc.nuts.core.NWorkspaceOptions;
 import net.thevpc.nuts.ext.NExtensions;
@@ -173,7 +174,11 @@ public class DefaultNExtensions implements NExtensions {
         }
 
         URL nuts = classLoader.getResource("META-INF/nuts/"
-                + id.shortId().mavenFolder() + "/nuts.json");
+                + id.shortId().mavenFolder() + "/" + NConstants.Files.DESCRIPTOR_FILE_NAME);
+        if (nuts == null) {
+            nuts = classLoader.getResource("META-INF/nuts/"
+                    + id.shortId().mavenFolder() + "/" + NConstants.Files.LEGACY_DESCRIPTOR_FILE_NAME);
+        }
         if (nuts != null) {
             NDescriptor e = NDescriptorParser.of()
                     .descriptorStyle(NDescriptorStyle.NUTS)

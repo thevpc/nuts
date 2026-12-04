@@ -98,7 +98,8 @@ public class JarDescriptorContentParserComponent implements NDescriptorContentPa
                     }
                     break;
                 }
-                case ("META-INF/" + NConstants.Files.DESCRIPTOR_FILE_NAME): {
+                case ("META-INF/" + NConstants.Files.DESCRIPTOR_FILE_NAME):
+                case ("META-INF/" + NConstants.Files.LEGACY_DESCRIPTOR_FILE_NAME): {
                     try {
                         nutsjson.setNonNull(NDescriptorParser.of()
                                 .descriptorStyle(NDescriptorStyle.NUTS)
@@ -116,7 +117,7 @@ public class JarDescriptorContentParserComponent implements NDescriptorContentPa
                             inputStream.close();
                         }
                         break;
-                    } else if (path.startsWith("META-INF/nuts/") && path.endsWith("/nuts.json")) {
+                    } else if (path.startsWith("META-INF/nuts/") && (path.endsWith("/" + NConstants.Files.DESCRIPTOR_FILE_NAME) || path.endsWith("/" + NConstants.Files.LEGACY_DESCRIPTOR_FILE_NAME))) {
                         try {
                             nutsjson.setNonNull(NDescriptorParser.of()
                                     .descriptorStyle(NDescriptorStyle.NUTS)

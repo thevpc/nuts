@@ -496,22 +496,28 @@ public final class NConstants {
         /**
          * workspace config file name
          */
-        public static final String WORKSPACE_CONFIG_FILE_NAME = "nuts-workspace.json";
+        public static final String WORKSPACE_CONFIG_FILE_NAME = "nuts-workspace.tson";
 
         /**
          * repository config file name
          */
-        public static final String REPOSITORY_CONFIG_FILE_NAME = "nuts-repository.json";
+        public static final String REPOSITORY_CONFIG_FILE_NAME = "nuts-repository.tson";
 
         /**
          * nuts command alias file extension
          */
-        public static final String NUTS_COMMAND_FILE_EXTENSION = ".nuts-cmd.json";
+        public static final String NUTS_COMMAND_FILE_EXTENSION = ".nuts-cmd.tson";
 
         /**
          * nuts artifact descriptor file name
          */
-        public static final String DESCRIPTOR_FILE_NAME = "nuts.json";
+        public static final String DESCRIPTOR_FILE_NAME = "nuts.tson";
+
+        /**
+         * legacy (before 1.2.0) nuts artifact descriptor file name, still read
+         * when no {@link #DESCRIPTOR_FILE_NAME} is found
+         */
+        public static final String LEGACY_DESCRIPTOR_FILE_NAME = "nuts.json";
 
         /**
          * artifact descriptor file extension
@@ -521,15 +527,15 @@ public final class NConstants {
         /**
          * workspace boot config file name for a particular nuts-api version
          */
-        public static final String API_BOOT_CONFIG_FILE_NAME = "nuts-api-boot-config.json";
+        public static final String API_BOOT_CONFIG_FILE_NAME = "nuts-api-boot-config.tson";
         /**
          * workspace boot config file name for a particular nuts-runtime version
          */
-        public static final String RUNTIME_BOOT_CONFIG_FILE_NAME = "nuts-runtime-boot-config.json";
+        public static final String RUNTIME_BOOT_CONFIG_FILE_NAME = "nuts-runtime-boot-config.tson";
         /**
          * workspace boot config file name for a particular nuts-extension version
          */
-        public static final String EXTENSION_BOOT_CONFIG_FILE_NAME = "nuts-extension-boot-config.json";
+        public static final String EXTENSION_BOOT_CONFIG_FILE_NAME = "nuts-extension-boot-config.tson";
 
         /**
          * private constructor

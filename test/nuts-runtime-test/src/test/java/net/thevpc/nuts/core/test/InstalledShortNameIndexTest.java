@@ -64,7 +64,7 @@ class InstalledShortNameIndexTest {
         Assertions.assertEquals("bare-name-ok", exec.grabbedOut().trim());
 
         // simulate an existing workspace upgrading to the indexed implementation
-        NPath indexFile = NPath.of(NStoreKey.ofConf()).resolve(".short-names-index.json");
+        NPath indexFile = NPath.of(NStoreKey.ofConf()).resolve(".short-names-index.tson");
         Assertions.assertTrue(indexFile.isRegularFile());
         indexFile.delete();
         Assertions.assertEquals(ids(app, other), shortNames(installed, "shortapp"));

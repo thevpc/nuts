@@ -13,6 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import net.thevpc.nuts.io.NPath;
 import java.util.function.Supplier;
 
 public class NCliInfo {
@@ -22,9 +23,13 @@ public class NCliInfo {
 
     public static Map<String, String> loadConfigMap(Path userConfig) {
         Map m = null;
+        if (!Files.exists(userConfig) && userConfig.equals(getConfigFile())) {
+            // created by nuts before 1.2.0 (or by the installer)
+            userConfig = getLegacyConfigFile();
+        }
         if (Files.exists(userConfig)) {
             try {
-                m = NElementReader.ofJson().read(userConfig, Map.class);
+                m = net.thevpc.nuts.runtime.standalone.util.CoreNConfigFiles.reader().read(NPath.of(userConfig), Map.class);
             } catch (Exception ex) {/*IGNORE*/
             }
             if (m != null) {
@@ -50,7 +55,7 @@ public class NCliInfo {
                 if (varVal != null) {
                     m.put(name, varVal);
                     try {
-                        NElementWriter.ofJson().write(m, userConfig);
+                        net.thevpc.nuts.runtime.standalone.util.CoreNConfigFiles.write(m, NPath.of(userConfig));
                     } catch (Exception ex) {
                         //ignore
                     }
@@ -75,7 +80,7 @@ public class NCliInfo {
                 m.put(name, value);
             }
             try {
-                NElementWriter.ofJson().write(m, userConfig);
+                net.thevpc.nuts.runtime.standalone.util.CoreNConfigFiles.write(m, NPath.of(userConfig));
             } catch (Exception ex) {
                 //ignore
             }
@@ -96,6 +101,10 @@ public class NCliInfo {
     }
 
     private static Path getConfigFile() {
+        return Paths.get(NPlatformHome.USER.home()).resolve(".nuts-user-config.tson");
+    }
+
+    private static Path getLegacyConfigFile() {
         return Paths.get(NPlatformHome.USER.home()).resolve(".nuts-user-config");
     }
 }
