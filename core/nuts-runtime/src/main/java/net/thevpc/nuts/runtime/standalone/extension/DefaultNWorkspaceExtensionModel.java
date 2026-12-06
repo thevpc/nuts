@@ -584,17 +584,17 @@ public class DefaultNWorkspaceExtensionModel {
         _LOG().log(NMsg.ofC("extension %s installed successfully", id)
                 .withLevel(Level.FINE).withIntent(NMsgIntent.ADD)
         );
-        NTerminalSpec spec = new NDefaultTerminalSpec();
-        if (session.terminal() != null) {
-            spec.property("ignoreClass", session.terminal().getClass());
-        }
-        NTerminal newTerminal = createTerminal(spec);
-        if (newTerminal != null) {
+        // The extension may contribute a better system terminal (e.g. nuts-term/JLine).
+        // Swap it into the shared system terminal ref rather than replacing the
+        // session terminal: the session terminal wraps that ref, so it follows the
+        // change, and later swaps (NSystemTerminal.enableRichTerm()) keep reaching it.
+        // Replacing the session terminal with one wrapping a raw base detached it from
+        // the ref for good, leaving nsh on the plain Scanner reader (arrow keys printed ^[[A).
+        if (NWorkspaceExt.of(workspace).getModel().bootModel.reloadSystemTerminal()) {
             _LOG()
-                    .log(NMsg.ofC("extension %s changed Terminal configuration. Reloading Session Terminal", id)
+                    .log(NMsg.ofC("extension %s changed Terminal configuration. Reloading System Terminal", id)
                             .withLevel(Level.FINE).withIntent(NMsgIntent.UPDATE)
                     );
-            session.terminal(newTerminal);
         }
 
         return workspaceExtension;

@@ -249,6 +249,38 @@ public class DefaultNBootModel implements NBootModel {
         return NutsSystemTerminal_of_NutsSystemTerminalBase(termb);
     }
 
+    /**
+     * re-resolves the best system terminal base among the loaded extensions and
+     * installs it in the system terminal ref when its implementation differs from
+     * the current one.
+     *
+     * @return true if the system terminal was replaced
+     */
+    public boolean reloadSystemTerminal() {
+        NSystemTerminalBase termb = NExtensions.of()
+                .createSupported(NSystemTerminalBase.class, new NDefaultTerminalSpec()).orNull();
+        if (termb == null) {
+            return false;
+        }
+        NSystemTerminalBase current = unwrapSystemTerminalBase(systemTerminal.base());
+        if (current != null && current.getClass().equals(unwrapSystemTerminalBase(termb).getClass())) {
+            return false;
+        }
+        setSystemTerminal(NutsSystemTerminal_of_NutsSystemTerminalBase(termb));
+        return true;
+    }
+
+    private static NSystemTerminalBase unwrapSystemTerminalBase(NSystemTerminalBase t) {
+        while (t instanceof AbstractSystemTerminalAdapter) {
+            NSystemTerminalBase b = ((AbstractSystemTerminalAdapter) t).base();
+            if (b == null || b == t) {
+                break;
+            }
+            t = b;
+        }
+        return t;
+    }
+
     protected NLog _LOG() {
         return NLog.of(DefaultNBootModel.class);
     }
