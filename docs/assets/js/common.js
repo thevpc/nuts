@@ -1,5 +1,5 @@
 /* common.js (templated by nsite) */
-var buildTime = "2026-12-03-014445";
+var buildTime = "2026-12-06-121325";
 var latestJarLocation = "https://maven.thevpc.net/net/thevpc/nuts/nuts-app/1.2.0/nuts-app-1.2.0.jar";
 var apiVersion = "1.2.0";
 var runtimeVersion = "1.2.0.0";
