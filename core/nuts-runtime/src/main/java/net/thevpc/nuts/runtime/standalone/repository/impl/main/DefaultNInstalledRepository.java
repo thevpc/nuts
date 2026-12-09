@@ -616,6 +616,27 @@ public class DefaultNInstalledRepository extends AbstractNRepository implements 
         return NPath.of(NStoreKey.ofConf(id)).resolve(name);
     }
 
+    /**
+     * A leaf classloader is pinned for the lifetime of the classes it has already
+     * defined. When Nuts runs an application embedded in its own JVM (for
+     * instance {@code nuts exec --embedded}), a reinstall/expire may deploy the
+     * very artifacts the running application is still using. Invalidating their
+     * leaves in that case removes them from the cross-leaf lookup registry even
+     * though the classes remain loaded, and later lazy resolutions (typically on
+     * the AWT event thread) fail with {@link NoClassDefFoundError}.
+     * <p>
+     * In embedded mode the current JVM cannot replace already loaded classes
+     * anyway, so keep the existing leaves registered and only refresh the
+     * installed content for future processes.
+     */
+    private void invalidateLeafAfterContentChange(NId id) {
+        NExecutionType processExecutionType = NWorkspace.of().bootOptions().executionType()
+                .orElseGet(() -> NSession.of().executionType().orElse(NExecutionType.SPAWN));
+        if (processExecutionType != NExecutionType.EMBEDDED) {
+            NIdClassLoaderRegistry.invalidate(id);
+        }
+    }
+
     /////////////////////////////////////////////////////////////////////////////////////////////
     // implementation of repository
 
@@ -631,7 +652,7 @@ public class DefaultNInstalledRepository extends AbstractNRepository implements 
                     NDescriptor rep = deployments.deploy(this, NConfirmationMode.YES);
                     this.descriptor(rep);
                     this.id(rep.id());
-                    NIdClassLoaderRegistry.invalidate(id());
+                    invalidateLeafAfterContentChange(id());
                     updateInstallInformation(id(), null, true, null, null);
                     succeeded = true;
                 } finally {
@@ -650,7 +671,7 @@ public class DefaultNInstalledRepository extends AbstractNRepository implements 
                 boolean succeeded = false;
                 try {
                     deployments.undeploy(this);
-                    NIdClassLoaderRegistry.invalidate(id());
+                    invalidateLeafAfterContentChange(id());
                     updateInstallInformation(id(), null, false, null, null);
                     succeeded = true;
                 } finally {
