@@ -15,6 +15,60 @@ function Find-NutsAppJar {
     return $null
 }
 
+# Ensure the PowerShell profile sources the Nuts init script (the Windows
+# equivalent of updating ~/.bashrc).
+function Ensure-NutsPowerShellProfile {
+    param([string]$Init)
+
+    if (-not $Init -or -not (Test-Path $Init)) { return }
+
+    $profiles = @()
+    try {
+        if ($PROFILE -and $PROFILE.CurrentUserAllHosts) {
+            $profiles += $PROFILE.CurrentUserAllHosts
+        }
+    } catch { }
+    $documents = [Environment]::GetFolderPath('MyDocuments')
+    if ($documents) {
+        foreach ($p in @(
+            (Join-Path $documents 'WindowsPowerShell\profile.ps1'),
+            (Join-Path $documents 'PowerShell\profile.ps1')
+        )) {
+            if (Test-Path (Split-Path -Parent $p)) {
+                $profiles += $p
+            }
+        }
+    }
+    $profiles = @($profiles | Where-Object { $_ } | Select-Object -Unique)
+
+    $line = '$_NUTS_INIT="' + $Init + '"; if (Test-Path $_NUTS_INIT) { & $_NUTS_INIT }'
+    foreach ($profilePath in $profiles) {
+        try {
+            $profileDir = Split-Path -Parent $profilePath
+            if ($profileDir) {
+                New-Item -ItemType Directory -Force -Path $profileDir -ErrorAction SilentlyContinue | Out-Null
+            }
+            $lines = @()
+            if (Test-Path -LiteralPath $profilePath) {
+                $lines = @(Get-Content -LiteralPath $profilePath)
+            }
+            if (@($lines | Where-Object { $_.Trim() -eq $line }).Count -gt 0) {
+                continue
+            }
+            $filtered = @($lines | Where-Object {
+                $_ -notmatch '^\s*\$?_NUTS_INIT\s*=' -and
+                $_ -notmatch '^\s*#\s*net\.thevpc\.nuts configuration\s*$'
+            })
+            $filtered += ''
+            $filtered += '# net.thevpc.nuts configuration'
+            $filtered += $line
+            Set-Content -LiteralPath $profilePath -Value $filtered -Encoding UTF8
+        } catch {
+            Write-Warning "unable to update PowerShell profile $profilePath : $($_.Exception.Message)"
+        }
+    }
+}
+
 $appJar = Find-NutsAppJar
 if (-not $appJar) {
     throw "nuts app jar not found (looked in the current folder, $env:USERPROFILE, and $env:APPDATA\nuts). Re-run the installer first."
@@ -81,6 +135,7 @@ $ps1 = Join-Path $bin 'nuts.ps1'
 
 $init = Join-Path $inc 'nuts-init.ps1'
 '$env:Path="$env:APPDATA\nuts\bin;$env:Path"' | Set-Content -Path $init -Encoding UTF8
+Ensure-NutsPowerShellProfile -Init $init
 
 $termInit = Join-Path $inc 'nuts-term-init.ps1'
 @'

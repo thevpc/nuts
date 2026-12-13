@@ -296,10 +296,11 @@ Boot Runtime Version: ###${nuts.workspace-runtime.version}###
        install companion tools.
  
  ```sh --switch ``` (default is ```kw false```)
-      When creating a new workspace, by default, only default workspace (```sh --workspace=""```) updates ```path .bashrc``` file
-      (or equivalent, according to the current installed and used shell) to point to that workspace. So that, when you
-      type ```sh nuts``` It's that workspace that is used. You can change choose to "switch" the binding to the currently
-      created workspace by arming this flag.
+      By default, only the default workspace (```sh --workspace=""```) updates the ```path .bashrc``` file
+      (or equivalent, according to the current installed and used shell) to point to that workspace, so that
+      typing ```sh nuts``` runs that workspace. Arm this flag to bind the shell to the current workspace instead.
+      The binding is applied both when the workspace is created and when an existing workspace is opened, so
+      re-running an installer over an older version refreshes ```path .bashrc```.
 
  ```sh --init-scripts ``` (default is ```kw true``` for default archetype)
       When creating a new workspace, you can select to enable or disable creation of os shell scripts to point to nuts

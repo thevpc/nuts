@@ -568,6 +568,26 @@ public class MavenUtils {
         }
     }
 
+    /**
+     * Choose how a parent POM should be resolved. A descriptor parsed from a
+     * local repository must still be able to reach the remote repository for
+     * its parent (unless the whole session is offline), otherwise artifacts
+     * installed in {@code ~/.m2} without their parent POM cannot be used.
+     */
+    private static NFetchStrategy resolveParentFetchStrategy(NFetchMode fetchMode) {
+        if (fetchMode == NFetchMode.REMOTE) {
+            return NFetchStrategy.ONLINE;
+        }
+        NFetchStrategy sessionStrategy = null;
+        try {
+            sessionStrategy = NSession.of().fetchStrategy().orDefault();
+        } catch (Exception ex) {
+            // no session/workspace available : keep the local-first behaviour
+        }
+        return sessionStrategy == NFetchStrategy.OFFLINE
+                ? NFetchStrategy.OFFLINE : NFetchStrategy.ONLINE;
+    }
+
     public NDescriptor parsePomXmlAndResolveParents(InputStream stream, NFetchMode fetchMode, String urlDesc, NRepository repository) {
         NDescriptor nutsDescriptor = null;
 //        if (session == null) {
@@ -589,12 +609,17 @@ public class MavenUtils {
                 if (parentId != null) {
                     if (!CoreNUtils.isEffectiveId(parentId)) {
                         try {
+                            // A parent POM is build-time metadata: it is not necessarily co-located
+                            // with the artifact that references it. This is especially true for an
+                            // artifact parsed from a local repository (maven-local) whose parent was
+                            // only ever published remotely (or is simply not installed in ~/.m2).
+                            // Do not inherit the child's fetch mode here: a local child used to force
+                            // an OFFLINE parent lookup, which made `nuts install <app>` fail on a fresh
+                            // machine with "artifact found, but one of its parents is not".
+                            // Stay offline only when the whole session is offline.
                             parentDescriptor = NFetch.of(parentId)
                                     .transitive(true)
-                                    .fetchStrategy(
-                                            fetchMode == NFetchMode.REMOTE ? NFetchStrategy.ONLINE
-                                                    : NFetchStrategy.OFFLINE
-                                    )
+                                    .fetchStrategy(resolveParentFetchStrategy(fetchMode))
                                     .dependencyFilter(NDependencyFilter.ofRunnable())
                                     .getResultDescriptor();
                         } catch (NException ex) {

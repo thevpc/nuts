@@ -474,6 +474,17 @@ public class DefaultNWorkspace extends AbstractNWorkspace implements NWorkspaceE
             for (NWorkspaceListener workspaceListener : workspaceListeners()) {
                 workspaceListener.onCreateWorkspace(workspaceCreatedEvent);
             }
+        } else if (Boolean.TRUE.equals(data.effectiveBootOptions.switchWorkspace())) {
+            // --switch used to be honoured only while creating a new workspace.
+            // On an existing workspace (the common upgrade path used by the
+            // install-latest.sh script) it silently did nothing, leaving
+            // ~/.bashrc (or equivalent) pointing to an old/deleted launcher.
+            // Re-apply the shell integration for this workspace when asked.
+            NIsolationLevel isolation = data.effectiveBootOptions.isolationLevel().orNull();
+            boolean isolated = isolation != null && isolation.ordinal() >= NIsolationLevel.CONFINED.ordinal();
+            if (!isolated && data.effectiveBootOptions.initScripts().orElse(true)) {
+                NWorkspaceUtils.of().installScriptsAndLaunchers(false);
+            }
         }
         if (data.effectiveBootOptions.userName().orElse("").trim().length() > 0) {
             char[] password = data.effectiveBootOptions.credential().orNull();
@@ -1066,13 +1077,17 @@ public class DefaultNWorkspace extends AbstractNWorkspace implements NWorkspaceE
         List<NId> parents = descriptor.parents();
         List<NDescriptor> parentDescriptors = new ArrayList<>();
         for (NId parent : parents) {
-            parentDescriptors.add(
-                    _applyParentDescriptors(
-                            NFetch.of(parent)
-                                    .dependencyFilter(NDependencyFilter.ofRunnable())
-                                    .getResultDescriptor()
-                    )
-            );
+            try {
+                parentDescriptors.add(
+                        _applyParentDescriptors(
+                                NFetch.of(parent)
+                                        .dependencyFilter(NDependencyFilter.ofRunnable())
+                                        .getResultDescriptor()
+                        )
+                );
+            } catch (NArtifactNotFoundException ex) {
+                throw new NMissingParentException(descriptor.id(), parent, ex);
+            }
         }
         if (parentDescriptors.size() > 0) {
             NDescriptorBuilder descrWithParents = descriptor.builder();
@@ -1080,6 +1095,32 @@ public class DefaultNWorkspace extends AbstractNWorkspace implements NWorkspaceE
             return descrWithParents.build();
         }
         return descriptor;
+    }
+
+    /**
+     * Signals that an effective descriptor could not inherit from one of its
+     * parents because the parent artifact is not resolvable. This is not
+     * necessarily a fatal error at runtime: a parent POM is build-time
+     * metadata and a published application may reference a parent that the
+     * current repositories do not mirror.
+     */
+    private static class NMissingParentException extends NArtifactNotFoundException {
+        private final NId childId;
+        private final NId parentId;
+
+        NMissingParentException(NId childId, NId parentId, Throwable cause) {
+            super(parentId, cause);
+            this.childId = childId;
+            this.parentId = parentId;
+        }
+
+        NId childId() {
+            return childId;
+        }
+
+        NId parentId() {
+            return parentId;
+        }
     }
 
     protected NDescriptor _resolveEffectiveDescriptor(NDescriptor descriptor, NDescriptorEffectiveConfig effectiveNDescriptorConfig) {
@@ -1603,6 +1644,24 @@ public class DefaultNWorkspace extends AbstractNWorkspace implements NWorkspaceE
         try {
             effectiveDescriptor = _resolveEffectiveDescriptor(descriptor, effectiveNDescriptorConfig);
             NDescriptorUtils.checkValidEffectiveDescriptor(effectiveDescriptor);
+        } catch (NMissingParentException ex) {
+            // Prefer a previously valid effective descriptor when only a parent
+            // is unavailable now (offline, excluded/mirrored repository...).
+            NDescriptor cached = loadMatchingCachedEffectiveDescriptor(descriptor, cachedSourcesFingerprint, cacheId);
+            if (cached != null) {
+                wsModel.LOG.log(NMsg.ofC("using cached eff-nuts.cache for %s because its parent %s is not available",
+                        descriptor.id(), ex.parentId()).asFine());
+                return cached;
+            }
+            // Nothing cached: a runtime artifact is already built, so its own
+            // descriptor remains usable without the build-time parent. Return it
+            // as-is instead of failing the whole fetch/install. Do not cache this
+            // partial result; the effective descriptor is recomputed as soon as
+            // the parent becomes resolvable.
+            wsModel.LOG.log(NMsg.ofC("using %s without its unavailable parent %s",
+                            ex.childId(), ex.parentId())
+                    .withLevel(Level.WARNING).withIntent(NMsgIntent.ALERT));
+            return descriptor;
         } catch (RuntimeException ex) {
             // Parent descriptors may be unavailable (offline mode or an excluded
             // repository). If the raw descriptor itself did not change, the cached

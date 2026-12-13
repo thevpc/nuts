@@ -82,11 +82,16 @@ public class OptionBuilderCharacterizationTest {
 
     private static void appendApi(StringBuilder sb, Class<?> type) {
         sb.append(type.getName()).append('\n');
+        // getDeclaredConstructors() has no specified order and can differ between
+        // compilers/builds, so sort them to keep the characterization hash stable.
+        List<String> constructors = new ArrayList<>();
         for (Constructor<?> c : type.getDeclaredConstructors()) {
             if (Modifier.isPublic(c.getModifiers()) || Modifier.isProtected(c.getModifiers())) {
-                sb.append("CTOR(").append(paramTypes(c.getParameterTypes())).append(")\n");
+                constructors.add("CTOR(" + paramTypes(c.getParameterTypes()) + ")\n");
             }
         }
+        Collections.sort(constructors);
+        constructors.forEach(sb::append);
         List<String> methods = new ArrayList<>();
         for (Method m : type.getDeclaredMethods()) {
             int mod = m.getModifiers();
