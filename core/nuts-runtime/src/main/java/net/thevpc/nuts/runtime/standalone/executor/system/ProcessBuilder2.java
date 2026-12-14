@@ -637,19 +637,15 @@ public class ProcessBuilder2 {
             throw new IOException(CoreStringUtils.exceptionToString(e));
         }
 
-        try {
-            if (proc.getInputStream() != null) proc.getInputStream().close();
-        } catch (Exception ignored) {
-        }
-        try {
-            if (proc.getErrorStream() != null) proc.getErrorStream().close();
-        } catch (Exception ignored) {
-        }
+        // the child has exited : close its stdin so an input pump cannot block
         try {
             if (proc.getOutputStream() != null) proc.getOutputStream().close();
         } catch (Exception ignored) {
         }
         if (pipes != null) {
+            // let the pump threads drain the last bytes of a short-lived child before
+            // closing its streams; otherwise the final output can be lost (the pump
+            // may not have been scheduled yet when the child exits)
             for (PipeRunnable pipe : pipesList) {
                 pipe.requestStop();
             }
@@ -659,6 +655,14 @@ public class ProcessBuilder2 {
             } catch (InterruptedException e) {
                 throw new NUnexpectedException(NMsg.ofP("unable to await termination"));
             }
+        }
+        try {
+            if (proc.getInputStream() != null) proc.getInputStream().close();
+        } catch (Exception ignored) {
+        }
+        try {
+            if (proc.getErrorStream() != null) proc.getErrorStream().close();
+        } catch (Exception ignored) {
         }
         switch (out.base.type()) {
             case PATH: {

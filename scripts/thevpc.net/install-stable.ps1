@@ -112,63 +112,6 @@ function Add-NutsBinToUserPath {
     [Environment]::SetEnvironmentVariable('Path', ($parts -join ';'), 'User')
 }
 
-# Ensure the PowerShell profile sources the Nuts init script. This is the
-# Windows equivalent of updating ~/.bashrc: older runtimes ignored --switch
-# when the workspace already existed, so upgrading could leave the profile
-# pointing at a deleted launcher.
-function Ensure-NutsPowerShellProfile {
-    param([string]$Init)
-
-    if (-not $Init -or -not (Test-Path $Init)) { return }
-
-    $profiles = @()
-    try {
-        if ($PROFILE -and $PROFILE.CurrentUserAllHosts) {
-            $profiles += $PROFILE.CurrentUserAllHosts
-        }
-    } catch { }
-    $documents = [Environment]::GetFolderPath('MyDocuments')
-    if ($documents) {
-        # Update the other PowerShell edition only when it is already set up.
-        foreach ($p in @(
-            (Join-Path $documents 'WindowsPowerShell\profile.ps1'),
-            (Join-Path $documents 'PowerShell\profile.ps1')
-        )) {
-            if (Test-Path (Split-Path -Parent $p)) {
-                $profiles += $p
-            }
-        }
-    }
-    $profiles = @($profiles | Where-Object { $_ } | Select-Object -Unique)
-
-    $line = '$_NUTS_INIT="' + $Init + '"; if (Test-Path $_NUTS_INIT) { & $_NUTS_INIT }'
-    foreach ($profilePath in $profiles) {
-        try {
-            $profileDir = Split-Path -Parent $profilePath
-            if ($profileDir) {
-                New-Item -ItemType Directory -Force -Path $profileDir -ErrorAction SilentlyContinue | Out-Null
-            }
-            $lines = @()
-            if (Test-Path -LiteralPath $profilePath) {
-                $lines = @(Get-Content -LiteralPath $profilePath)
-            }
-            if (@($lines | Where-Object { $_.Trim() -eq $line }).Count -gt 0) {
-                continue
-            }
-            $filtered = @($lines | Where-Object {
-                $_ -notmatch '^\s*\$?_NUTS_INIT\s*=' -and
-                $_ -notmatch '^\s*#\s*net\.thevpc\.nuts configuration\s*$'
-            })
-            $filtered += ''
-            $filtered += '# net.thevpc.nuts configuration'
-            $filtered += $line
-            Set-Content -LiteralPath $profilePath -Value $filtered -Encoding UTF8
-        } catch {
-            Write-Warning "unable to update PowerShell profile $profilePath : $($_.Exception.Message)"
-        }
-    }
-}
-
 # Stable launcher used when NDI did not create a per-version launcher at all.
 function Ensure-NutsFallbackLauncher {
     param([string]$AppJar)
@@ -205,7 +148,6 @@ if (Test-Path $PROFILE) { . $PROFILE }
 
     Add-NutsBinToUserPath -Bin $bin
     Ensure-NutsTerminalShortcut -TermInit $termInit | Out-Null
-    Ensure-NutsPowerShellProfile -Init $init
     return $true
 }
 
@@ -234,21 +176,6 @@ function Repair-NutsInstallation {
         $installedVersion = Split-Path $versionDir -Leaf
         [version]$targetVersion = [version]'0.0'
         [void][version]::TryParse($installedVersion, [ref]$targetVersion)
-
-        # Point the profile at the replacement before deleting old versions.
-        if ($nutsRoot -match '\\default-workspace\\') {
-            Ensure-NutsPowerShellProfile -Init (Join-Path $versionDir 'inc\.nuts-init.ps1')
-        }
-
-        # Never delete a working previous launcher if the replacement was not
-        # actually generated; fall back to the stable launcher instead.
-        $newScriptsReady = (Test-Path (Join-Path $versionDir 'inc\.nuts-init.ps1')) -or
-                           (Test-Path (Join-Path $versionDir 'bin\nuts.cmd'))
-        if (-not $newScriptsReady) {
-            Write-Warning "nuts $installedVersion launcher was not generated in $nutsRoot; keeping previous launchers"
-            Ensure-NutsFallbackLauncher -AppJar $AppJar | Out-Null
-            continue
-        }
 
         # Remove older launcher folders and collect their versions.
         $oldVersions = @()
@@ -342,12 +269,6 @@ function Repair-NutsInstallation {
         } else {
             # NDI never generated the scripts; use the stable fallback launcher.
             Ensure-NutsFallbackLauncher -AppJar $AppJar | Out-Null
-        }
-
-        # Refresh the profile for the default workspace only; other workspaces
-        # must not steal the shell binding.
-        if ($nutsRoot -match '\\default-workspace\\' -and (Test-Path $initFile)) {
-            Ensure-NutsPowerShellProfile -Init $initFile
         }
     }
 }
