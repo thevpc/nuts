@@ -449,7 +449,13 @@ public class DefaultNHttpClient implements NHttpClient {
             URL h = CoreIOUtils.urlOf(spec);
             HttpURLConnection uc = null;
             try {
-                uc = (HttpURLConnection) h.openConnection();
+                if (method == NHttpMethod.PATCH) {
+                    // HttpURLConnection refuses PATCH; the reflective workaround is blocked on
+                    // modular JDKs, so use the raw implementation for this method only.
+                    uc = new RawHttpURLConnection(h);
+                } else {
+                    uc = (HttpURLConnection) h.openConnection();
+                }
 
                 NDuration readTimeout1 = r.readTimeout();
                 if (readTimeout1 == null) {

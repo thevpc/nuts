@@ -670,13 +670,13 @@ public abstract class AbstractNExec extends NWorkspaceCmdBase<NExec> implements 
                 return cmdLine.matcher().whenAny().asFlag((v) -> this.multipleRuns = v.booleanValue()).anyMatch();
             }
             case "--rerun-min-time": {
-                return cmdLine.matcher().whenAny().asEntry((v) -> this.multipleRunsMinTimeMs = NDuration.of(NLiteral.of(v).asString().get()).map(NDuration::toMillis).orElse(0L)).anyMatch();
+                return cmdLine.matcher().whenAny().asEntry((v) -> this.multipleRunsMinTimeMs = NDuration.of(v.stringValue()).map(NDuration::toMillis).orElse(0L)).anyMatch();
             }
             case "--rerun-safe-time": {
-                return cmdLine.matcher().whenAny().asEntry((v) -> this.multipleRunsSafeTimeMs = NDuration.of(NLiteral.of(v).asString().get()).map(NDuration::toMillis).orElse(0L)).anyMatch();
+                return cmdLine.matcher().whenAny().asEntry((v) -> this.multipleRunsSafeTimeMs = NDuration.of(v.stringValue()).map(NDuration::toMillis).orElse(0L)).anyMatch();
             }
             case "--rerun-max-count": {
-                return cmdLine.matcher().whenAny().asEntry((v) -> this.multipleRunsMaxCount = NLiteral.of(v).asInt().get()).anyMatch();
+                return cmdLine.matcher().whenAny().asEntry((v) -> this.multipleRunsMaxCount = v.intValue()).anyMatch();
             }
             case "--cron": {
                 return cmdLine.matcher().whenAny().asEntry((v) -> this.multipleRunsCron = v.stringValue()).anyMatch();

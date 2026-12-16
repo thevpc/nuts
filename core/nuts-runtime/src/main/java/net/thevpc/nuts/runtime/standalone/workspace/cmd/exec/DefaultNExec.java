@@ -26,6 +26,7 @@ import net.thevpc.nuts.security.NSecurityManager;
 import net.thevpc.nuts.spi.NExecTargetSPI;
 import net.thevpc.nuts.text.NMsg;
 import net.thevpc.nuts.text.NText;
+import net.thevpc.nuts.time.NCronScheduler;
 import net.thevpc.nuts.util.NBlankable;
 import net.thevpc.nuts.cmdline.NArg;
 import net.thevpc.nuts.cmdline.NCmdLine;
@@ -85,6 +86,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.*;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * type: Command Class
@@ -284,12 +287,37 @@ public class DefaultNExec extends AbstractNExec {
                 if (this.multipleRuns) {
                     runLoop(exec);
                 } else {
-                    //cron not supported yet
-                    runOnce(exec);
+                    runCron(exec);
                 }
             }
         } else {
             runOnce(exec);
+        }
+    }
+
+    /**
+     * Runs the command on the given cron expression until the process is
+     * interrupted, or until {@code --rerun-max-count} runs happened.
+     */
+    private void runCron(NExecutableInformationExt exec) {
+        NCronScheduler scheduler = NCronScheduler.builder()
+                .daemon(false)
+                .build();
+        CountDownLatch stopped = new CountDownLatch(1);
+        AtomicInteger count = new AtomicInteger();
+        scheduler.schedule("exec", this.multipleRunsCron, () -> {
+            runOnce(exec);
+            if (this.multipleRunsMaxCount > 0
+                    && count.incrementAndGet() >= this.multipleRunsMaxCount) {
+                stopped.countDown();
+            }
+        }).start();
+        try {
+            stopped.await();
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+        } finally {
+            scheduler.stop();
         }
     }
 
