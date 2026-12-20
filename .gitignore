@@ -322,3 +322,4 @@ core/nuts-app-full/target
 target/
 /runtime/
 /.*.py
+/installers/nuts-installer/src/dist/META-INF/native-image/agent-pid529741-20261214T043709Z.tmp13530279967324494984/
