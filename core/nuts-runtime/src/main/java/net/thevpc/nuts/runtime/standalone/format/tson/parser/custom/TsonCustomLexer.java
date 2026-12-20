@@ -499,10 +499,18 @@ public class TsonCustomLexer implements NGenerator<NElementTokenImpl> {
                 content.append((char) next);
                 image.append((char) next);
             }
-            byte[] data = Base64.getDecoder().decode(content.toString().replaceAll("\\s", ""));
-            NInputStreamProvider provider = () -> new ByteArrayInputStream(data);
+            byte[] data;
+            NMsg error = null;
+            try {
+                data = Base64.getDecoder().decode(content.toString().replaceAll("\\s", ""));
+            } catch (IllegalArgumentException ex) {
+                data = new byte[0];
+                error = NMsg.ofC("Invalid Base64 Encoding: %s", ex.getMessage());
+            }
+            final byte[] finalData = data;
+            NInputStreamProvider provider = () -> new ByteArrayInputStream(finalData);
             return new NElementTokenImpl(image.toString(), NElementTokenType.BINARY_STREAM, "stream-binary", 0, line, column, pos,
-                    NElement.ofBinaryStream(provider), null);
+                NElement.ofBinaryStream(provider), error);
         } else if (r == NElementType.CHAR_STREAM) {
             StringBuilder content = new StringBuilder();
             String endMarker = "^" + n + "}";
