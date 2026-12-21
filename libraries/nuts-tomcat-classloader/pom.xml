@@ -18,7 +18,7 @@
     </properties>
     <dependencies>
         <dependency><groupId>net.thevpc.nuts</groupId><artifactId>nuts</artifactId><version>${nuts.api.version}</version></dependency>
-        <dependency><groupId>org.apache.tomcat</groupId><artifactId>tomcat-catalina</artifactId><version>9.0.121</version><scope>provided</scope></dependency>
+        <dependency><groupId>org.apache.tomcat</groupId><artifactId>tomcat-catalina</artifactId><version>9.0.124</version><scope>provided</scope></dependency>
     </dependencies>
     <build>
         <plugins>
