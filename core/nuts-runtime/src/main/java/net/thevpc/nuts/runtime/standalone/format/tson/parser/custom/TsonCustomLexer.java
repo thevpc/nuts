@@ -528,8 +528,7 @@ public class TsonCustomLexer implements NGenerator<NElementTokenImpl> {
             }
             NReaderProvider provider = () -> new StringReader(content.toString());
             return new NElementTokenImpl(image.toString(), NElementTokenType.CHAR_STREAM, "stream-text", 0, line, column, pos,
-                    NElement.ofCharStream(provider)
-                    , null);
+                NElement.ofCharStream(provider), null);
         }
         int p1 = reader.peekAt(1);
         if (p1 == '^') {

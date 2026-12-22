@@ -18,7 +18,8 @@ public class TsonFailNeverTest {
     public void invalidBase64ProducesErrorTree() {
         NElement e = NElementReader.ofTson().read("b: ^[invalid!!]");
         Assertions.assertTrue(e.isErrorTree(), "invalid Base64 should produce an error tree");
-        Assertions.assertFalse(e.treeDiagnostics().isEmpty(), "invalid Base64 should produce a diagnostic");
+        Assertions.assertEquals(1, e.treeDiagnostics().size(),
+                "invalid Base64 should produce exactly one diagnostic");
     }
 
     @Test
