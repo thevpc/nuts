@@ -298,6 +298,9 @@ public class TsonCustomParser {
                     for (NElementDiagnostic diagnostic : diagnostics) {
                         b.addDiagnostic(diagnostic);
                     }
+                    if (t.token.isError()) {
+                        b.addDiagnostic(new DefaultNElementDiagnostic(t.token, t.token.errorMessage()));
+                    }
                     base = b.build();
                     break;
                 }
