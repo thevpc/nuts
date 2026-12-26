@@ -86,6 +86,23 @@ public class NElementTokenImpl implements NElementToken {
         return pos;
     }
 
+    @Override
+    public int startOffset() {
+        if (pos <= 0) {
+            return -1;
+        }
+        return (int) (pos - 1);
+    }
+
+    @Override
+    public int endOffset() {
+        int start = startOffset();
+        if (start < 0) {
+            return -1;
+        }
+        return start + (image == null ? 0 : image.length());
+    }
+
     public Object value() {
         return value;
     }

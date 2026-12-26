@@ -1168,6 +1168,9 @@ final class TsonNumberLexer {
     }
 
     private NElementTokenImpl continueReadRepeatedChar(int c, NElementTokenType tt) {
+        int line = reader.line();
+        int column = reader.column();
+        long pos = reader.pos();
         StringBuilder image = new StringBuilder();
         int count = 1;
         while (true) {
@@ -1179,7 +1182,7 @@ final class TsonNumberLexer {
             count++;
         }
         String s = image.toString();
-        return new NElementTokenImpl(s, tt, String.valueOf(s.charAt(0)), count, reader.line(), reader.column(), reader.pos(), s, null);
+        return new NElementTokenImpl(s, tt, String.valueOf(s.charAt(0)), count, line, column, pos, s, null);
     }
 
 }

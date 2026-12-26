@@ -197,6 +197,7 @@ public class TsonFormatPrettyAction implements NElementFormatterAction {
                         break;
                     }
                     default:{
+                        allAffixes.add(a);
                         otherIndex++;
                         newLines=0;
                         spaces=0;

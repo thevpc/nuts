@@ -79,11 +79,28 @@ public class TsonCustomParser {
         }
         NElementTokenInfo t = peekToken();
         if (t != null && t.token != null && t.token.type() == NElementTokenType.COLON) {
-            nextToken();
+            NElementTokenInfo colon = nextToken();
             NElement second = exprElement(Collections.emptyList());
-            return NElement.ofPair(first, second);
+            NElement pair = NElement.ofPair(first, second);
+            if (second == null || second.type() == NElementType.EMPTY) {
+                pair = pair.builder()
+                        .addDiagnostic(new DefaultNElementDiagnostic(colon.token, NMsg.ofC("missing value after ':'")))
+                        .build();
+            }
+            return pair;
         }
         return first;
+    }
+
+    private static void addPrefixDiagnostics(List<NElementTokenImpl> prefixes, List<NElementDiagnostic> diagnostics) {
+        if (prefixes == null || diagnostics == null) {
+            return;
+        }
+        for (NElementTokenImpl prefix : prefixes) {
+            if (prefix != null && prefix.isError()) {
+                diagnostics.add(new DefaultNElementDiagnostic(prefix, prefix.errorMessage()));
+            }
+        }
     }
 
 //    private NElement withComments(NElement e, List<NElementComment> comments) {
@@ -154,15 +171,23 @@ public class TsonCustomParser {
             if (t.token == null) {
                 //this is comment but no next element
                 if (!t.prefixes.isEmpty()) {
+                    List<NElementDiagnostic> diagnostics = new ArrayList<>();
+                    addPrefixDiagnostics(t.prefixes, diagnostics);
                     if (!all.isEmpty()) {
                         NElement e = all.get(all.size() - 1);
                         NElementBuilder b = e.builder();
                         b.addAffixes(
                                 tokensToBoundAffixes(t.prefixes, NAffixAnchor.END)
                         );
+                        for (NElementDiagnostic diagnostic : diagnostics) {
+                            b.addDiagnostic(diagnostic);
+                        }
                         all.set(all.size() - 1, b.build());
                     } else {
-                        all.add(new NDefaultEmptyElement(tokensToBoundAffixes(t.prefixes, NAffixAnchor.START), null, null));
+                        all.add(new NDefaultEmptyElement(
+                                tokensToBoundAffixes(t.prefixes, NAffixAnchor.START),
+                                diagnostics.isEmpty() ? null : diagnostics,
+                                null));
                     }
                 }
                 nextToken(); // consume it
@@ -249,8 +274,13 @@ public class TsonCustomParser {
             } else {
                 if (t.token == null) {
                     nextToken();
+                    addPrefixDiagnostics(t.prefixes, diagnostics);
                     affixes.addAll(tokensToAffixes(t.prefixes));
-                    return new NDefaultEmptyElement(bindAffixes(affixes, NAffixAnchor.START), null, null);
+                    return new NDefaultEmptyElement(
+                            bindAffixes(affixes, NAffixAnchor.START),
+                            diagnostics.isEmpty() ? null : diagnostics,
+                            null
+                    );
                 } else if (t.token.type() == NElementTokenType.AT) {
                     affixes.addAll(tokensToAffixes(t.prefixes));
                     affixes.add(annotation(diagnostics));
@@ -291,10 +321,11 @@ public class TsonCustomParser {
                     nextToken();
                     base = (NElement) t.token.value();
                     NElementBuilder b = base.builder();
+                    addPrefixDiagnostics(t.prefixes, diagnostics);
                     affixes.addAll(tokensToAffixes(t.prefixes));
                     b.addAffixes(bindAffixes(affixes, NAffixAnchor.START));
                     affixes.clear();
-                    b.addAffixes(readPostComments());
+                    b.addAffixes(readPostComments(diagnostics));
                     for (NElementDiagnostic diagnostic : diagnostics) {
                         b.addDiagnostic(diagnostic);
                     }
@@ -310,9 +341,10 @@ public class TsonCustomParser {
                     nextToken();
                     String value = (String) t.token.value();
                     List<NBoundAffix> boundAffixes = new ArrayList<>();
+                    addPrefixDiagnostics(t.prefixes, diagnostics);
                     affixes.addAll(tokensToAffixes(t.prefixes));
                     boundAffixes.addAll(bindAffixes(affixes, NAffixAnchor.START));
-                    boundAffixes.addAll(readPostComments());
+                    boundAffixes.addAll(readPostComments(diagnostics));
                     if (t.token.isError()) {
                         diagnostics.add(new DefaultNElementDiagnostic(t.token, t.token.errorMessage()));
                     }
@@ -334,9 +366,10 @@ public class TsonCustomParser {
                     nextToken();
                     TsonCustomLexer.LinesAndContent lines = (TsonCustomLexer.LinesAndContent) t.token.value();
                     List<NBoundAffix> boundAffixes = new ArrayList<>();
+                    addPrefixDiagnostics(t.prefixes, diagnostics);
                     affixes.addAll(tokensToAffixes(t.prefixes));
                     boundAffixes.addAll(bindAffixes(affixes, NAffixAnchor.START));
-                    boundAffixes.addAll(readPostComments());
+                    boundAffixes.addAll(readPostComments(diagnostics));
                     base = DefaultNStringElement.ofLines(
                             t.token.type().elementType(),
                             lines.content,
@@ -349,44 +382,46 @@ public class TsonCustomParser {
                     break;
                 }
                 case LBRACE: {
-                    base = object(null, null, new ArrayList<>(affixes), new ArrayList<>(), Collections.emptyList(), new ArrayList<>());
+                    base = object(null, null, new ArrayList<>(affixes), new ArrayList<>(), Collections.emptyList(), diagnostics);
                     affixes.clear();
                     break;
                 }
                 case LBRACK: {
-                    base = array(null, null, new ArrayList<>(affixes), new ArrayList<>(), Collections.emptyList(), new ArrayList<>());
+                    base = array(null, null, new ArrayList<>(affixes), new ArrayList<>(), Collections.emptyList(), diagnostics);
                     affixes.clear();
                     break;
                 }
                 case NAME: {
-                    base = named(new ArrayList<>(affixes), new ArrayList<>());
+                    base = named(new ArrayList<>(affixes), diagnostics);
                     affixes.clear();
                     break;
                 }
                 case LPAREN: {
-                    base = unnamed(null, new ArrayList<>(affixes), new ArrayList<>());
+                    base = unnamed(null, new ArrayList<>(affixes), diagnostics);
                     affixes.clear();
                     break;
                 }
                 case UNKNOWN: {
                     // recover by consuming the unexpected token and recording a diagnostic
                     NElementTokenInfo t2 = nextToken();
+                    addPrefixDiagnostics(t2.prefixes, diagnostics);
                     diagnostics.add(new DefaultNElementDiagnostic(t2.token, NMsg.ofC("unexpected token '%s'", t2.token.image())));
                     break;
                 }
                 case ORDERED_LIST: {
-                    base = list(true, 0, new ArrayList<>(affixes), new ArrayList<>());
+                    base = list(true, 0, new ArrayList<>(affixes), diagnostics);
                     affixes.clear();
                     break;
                 }
                 case UNORDERED_LIST: {
-                    base = list(false, 0, new ArrayList<>(affixes), new ArrayList<>());
+                    base = list(false, 0, new ArrayList<>(affixes), diagnostics);
                     affixes.clear();
                     break;
                 }
                 default: {
                     // recover by consuming the unexpected token and recording a diagnostic
                     NElementTokenInfo t2 = nextToken();
+                    addPrefixDiagnostics(t2.prefixes, diagnostics);
                     diagnostics.add(new DefaultNElementDiagnostic(t2.token, NMsg.ofC("unexpected token '%s'", t2.token.image())));
                     break;
                 }
@@ -413,12 +448,13 @@ public class TsonCustomParser {
     }
 
 
-    private List<NBoundAffix> readPostComments() {
+    private List<NBoundAffix> readPostComments(List<NElementDiagnostic> diagnostics) {
         NElementTokenInfo e = peekToken();
         if (e == null) {
             return new ArrayList<>();
         } else if (e.token == null) {
             if (e.prefixes.size() > 0) {
+                addPrefixDiagnostics(e.prefixes, diagnostics);
                 List<NBoundAffix> r = tokensToBoundAffixes(e.prefixes, NAffixAnchor.END);
                 nextToken();
                 return r;
@@ -444,6 +480,7 @@ public class TsonCustomParser {
                 }
             }
             if (accepted.size() > 0) {
+                addPrefixDiagnostics(accepted, diagnostics);
                 for (int i = 0; i < accepted.size(); i++) {
                     e.prefixes.remove(0);
                 }
@@ -515,7 +552,7 @@ public class TsonCustomParser {
         boundAffixes.addAll(bindAffixes(beforeRparAffixes, NAffixAnchor.PRE_3));
         boundAffixes.addAll(bindAffixes(beforeLbraceAffixes, NAffixAnchor.PRE_4));
         boundAffixes.addAll(bindAffixes(beforeRbraceAffixes, NAffixAnchor.PRE_5));
-        boundAffixes.addAll(readPostComments());
+        boundAffixes.addAll(readPostComments(diagnostics));
         return new DefaultNObjectElement(
                 name, params, oelements, boundAffixes, diagnostics, null
         );
@@ -551,7 +588,7 @@ public class TsonCustomParser {
         boundAffixes.addAll(bindAffixes(beforeRparAffixes, NAffixAnchor.PRE_3));
         boundAffixes.addAll(bindAffixes(beforeLbracketAffixes, NAffixAnchor.PRE_4));
         boundAffixes.addAll(bindAffixes(beforeRbracketAffixes, NAffixAnchor.PRE_5));
-        boundAffixes.addAll(readPostComments());
+        boundAffixes.addAll(readPostComments(diagnostics));
         return new DefaultNArrayElement(
                 name, params, oelements, boundAffixes, diagnostics, null
         );
@@ -569,17 +606,20 @@ public class TsonCustomParser {
     private void readEnclosedAndSeparatedElements(NElementTokenType stopToken, List<NElement> elements, List<NAffix> beforeLparAffixes
             , List<NAffix> beforeRparAffixes, List<NElementDiagnostic> diagnostics) {
         NElementTokenInfo lpar = nextToken();
+        NElementTokenImpl openToken = lpar.token;
+        addPrefixDiagnostics(lpar.prefixes, diagnostics);
         beforeLparAffixes.addAll(tokensToAffixes(lpar.prefixes));
         List<NAffix> pendingCommaSeparators = new ArrayList<>();
         NElementTokenInfo rpar = null;
         while (true) {
             NElementTokenInfo p = peekToken();
             if (p == null) {
-                diagnostics.add(new DefaultNElementDiagnostic(null, NMsg.ofC("missing " + stopToken.id())));
+                diagnostics.add(new DefaultNElementDiagnostic(openToken, NMsg.ofC("missing " + stopToken.id())));
                 break;
             }
             if (p.token == null) {
-                diagnostics.add(new DefaultNElementDiagnostic(null, NMsg.ofC("missing " + stopToken.id())));
+                addPrefixDiagnostics(p.prefixes, diagnostics);
+                diagnostics.add(new DefaultNElementDiagnostic(openToken, NMsg.ofC("missing " + stopToken.id())));
                 pendingCommaSeparators.addAll(tokenToAffixes(p));
                 break;
             }
@@ -596,12 +636,14 @@ public class TsonCustomParser {
                 elements.add(e);
                 if (isToken(NElementTokenType.COMMA) || isToken(NElementTokenType.SEMICOLON)) {
                     NElementTokenInfo t = nextToken();
+                    addPrefixDiagnostics(t.prefixes, diagnostics);
                     pendingCommaSeparators.addAll(tokenToAffixes(t));
                 }
             }
         }
         beforeRparAffixes.addAll(copyAndClear(pendingCommaSeparators));
         if(rpar!=null){
+            addPrefixDiagnostics(rpar.prefixes, diagnostics);
             beforeRparAffixes.addAll(tokenToAffixes(rpar));
         }
     }
@@ -617,6 +659,7 @@ public class TsonCustomParser {
         int currentDepth = t.token.level();
         NElementTokenInfo t2 = peekToken();
         List<NBoundAffix> itemAffixes = new ArrayList<>();
+        addPrefixDiagnostics(t.prefixes, diagnostics);
         itemAffixes.addAll(bindAffixes(pendingAffixTokens, NAffixAnchor.START));
         itemAffixes.addAll(tokensToBoundAffixes(t.prefixes, NAffixAnchor.START));
         if (t2 == null) {
@@ -706,7 +749,7 @@ public class TsonCustomParser {
         boundAffixes.addAll(bindAffixes(pendingAffixTokens, NAffixAnchor.START));
         boundAffixes.addAll(bindAffixes(beforeLparAffixes, NAffixAnchor.START));
         boundAffixes.addAll(bindAffixes(beforeRparAffixes, NAffixAnchor.PRE_3));
-        boundAffixes.addAll(readPostComments());
+        boundAffixes.addAll(readPostComments(diagnostics));
         return new DefaultNTupleElement(
                 seenName, elements,
                 boundAffixes, diagnostics, null
@@ -716,6 +759,7 @@ public class TsonCustomParser {
     private NElement named(List<NAffix> pendingAffixTokens, List<NElementDiagnostic> diagnostics) {
         NElementTokenInfo nameToken = nextToken();
         String name = nameToken.token.image();
+        addPrefixDiagnostics(nameToken.prefixes, diagnostics);
         pendingAffixTokens.addAll(tokensToAffixes(nameToken.prefixes));
         NElementTokenInfo t = peekToken();
         if (t == null) {
@@ -729,6 +773,7 @@ public class TsonCustomParser {
             List<NBoundAffix> boundAffixes = new ArrayList<>();
             boundAffixes.addAll(bindAffixes(pendingAffixTokens, NAffixAnchor.START));
 
+            addPrefixDiagnostics(t.prefixes, diagnostics);
             boundAffixes.addAll(tokensToBoundAffixes(t.prefixes, NAffixAnchor.END));
             nextToken();
             return DefaultNStringElement.ofName(
@@ -751,7 +796,7 @@ public class TsonCustomParser {
         }
 
         List<NBoundAffix> boundAffixes = new ArrayList<>(bindAffixes(pendingAffixTokens, NAffixAnchor.START));
-        boundAffixes.addAll(readPostComments());
+        boundAffixes.addAll(readPostComments(diagnostics));
         return DefaultNStringElement.ofName(
                 name,
                 boundAffixes,

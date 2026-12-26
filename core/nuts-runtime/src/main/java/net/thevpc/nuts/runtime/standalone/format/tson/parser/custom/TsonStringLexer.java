@@ -148,9 +148,9 @@ final class TsonStringLexer {
                 tokenType,
                 String.valueOf(c0),
                 0,
-                reader.line(),
-                reader.column(),
-                reader.pos(),
+                line,
+                column,
+                pos,
                 value.toString(),
                 error,
                 N
@@ -286,6 +286,9 @@ final class TsonStringLexer {
     }
 
     public NElementTokenImpl readLineString() {
+        int line0 = reader.line();
+        int column0 = reader.column();
+        long pos0 = reader.pos();
         StringBuilder image = new StringBuilder();
         StringBuilder content = new StringBuilder();
 
@@ -306,9 +309,9 @@ final class TsonStringLexer {
                 NElementTokenType.LINE_STRING,
                 "¶",
                 0,
-                reader.line(),
-                reader.column(),
-                reader.pos(),
+                line0,
+                column0,
+                pos0,
                 new TsonCustomLexer.LinesAndContent(
                         Collections.singletonList(new NElementLineImpl(
                                 "",

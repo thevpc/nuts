@@ -607,6 +607,11 @@ public class TsonCustomLexer implements NGenerator<NElementTokenImpl> {
             }
 
             if (reader.peek() == -1) {
+                image.append(currentPrefix).append(currentMarker).append(currentPadding)
+                        .append(contentBuf);
+                lines.add(new NElementLineImpl(
+                        currentPrefix, currentMarker, currentPadding, contentBuf.toString(), "", "", null
+                ));
                 error = NMsg.ofC("Unclosed block comment");
                 break;
             }
@@ -860,13 +865,19 @@ public class TsonCustomLexer implements NGenerator<NElementTokenImpl> {
 
     private NElementTokenImpl asChar(int c, NElementTokenType tt) {
         String image = String.valueOf((char) c);
+        int line = reader.line();
+        int column = reader.column();
+        long pos = reader.pos();
         reader.read();
-        return new NElementTokenImpl(image, tt, image, 0, reader.line(), reader.column(), reader.pos(), c, null);
+        return new NElementTokenImpl(image, tt, image, 0, line, column, pos, c, null);
     }
 
     private NElementTokenImpl asChar(int c, NOperatorSymbol tt) {
         String image = String.valueOf((char) c);
+        int line = reader.line();
+        int column = reader.column();
+        long pos = reader.pos();
         reader.read();
-        return new NElementTokenImpl(image, NElementTokenType.OPERATOR_SYMBOL, image, 0, reader.line(), reader.column(), reader.pos(), tt, null);
+        return new NElementTokenImpl(image, NElementTokenType.OPERATOR_SYMBOL, image, 0, line, column, pos, tt, null);
     }
 }
