@@ -1074,7 +1074,7 @@ final class TsonNumberLexer {
     }
 
 
-    NElementTokenImpl continueReadTemporalOrNumber() {
+     NElementTokenImpl continueReadTemporalOrNumber() {
         int line = reader.line();
         int column = reader.column();
         long pos = reader.pos();
@@ -1113,33 +1113,45 @@ final class TsonNumberLexer {
                     if (reader.canRead(h + 1) && reader.peekAt(h) == 'Z') {
                         h++;
                         String str = reader.read(h);
-                        Instant i = Instant.parse(str);
-                        return new NElementTokenImpl(str, NElementTokenType.INSTANT, "", 0, line, column, pos,
-                                new DefaultNPrimitiveElement(NElementType.INSTANT, i)
-
-                                , null);
+                        try {
+                            Instant i = Instant.parse(str);
+                            return new NElementTokenImpl(str, NElementTokenType.INSTANT, "", 0, line, column, pos,
+                                    new DefaultNPrimitiveElement(NElementType.INSTANT, i), null);
+                        } catch (Exception ex) {
+                            return temporalError(str, NElementTokenType.INSTANT, NElementType.INSTANT,
+                                    Instant.EPOCH, line, column, pos);
+                        }
                     }
                     String str = reader.read(h);
-                    LocalDateTime i = LocalDateTime.parse(str);
-                    return new NElementTokenImpl(str, NElementTokenType.LOCAL_DATETIME, "", 0, line, column, pos,
-                            //should include raw image as well
-                            new DefaultNPrimitiveElement(NElementType.LOCAL_DATETIME, i)
-                            , null);
+                    try {
+                        LocalDateTime i = LocalDateTime.parse(str);
+                        return new NElementTokenImpl(str, NElementTokenType.LOCAL_DATETIME, "", 0, line, column, pos,
+                                new DefaultNPrimitiveElement(NElementType.LOCAL_DATETIME, i), null);
+                    } catch (Exception ex) {
+                        return temporalError(str, NElementTokenType.LOCAL_DATETIME, NElementType.LOCAL_DATETIME,
+                                LocalDateTime.MIN, line, column, pos);
+                    }
                 } else {
                     String str = reader.read(16);
-                    LocalDateTime i = LocalDateTime.parse(str);
-                    return new NElementTokenImpl(str, NElementTokenType.LOCAL_DATETIME, "", 0, line, column, pos,
-                            new DefaultNPrimitiveElement(NElementType.LOCAL_DATETIME, i)
-
-                            , null);
+                    try {
+                        LocalDateTime i = LocalDateTime.parse(str);
+                        return new NElementTokenImpl(str, NElementTokenType.LOCAL_DATETIME, "", 0, line, column, pos,
+                                new DefaultNPrimitiveElement(NElementType.LOCAL_DATETIME, i), null);
+                    } catch (Exception ex) {
+                        return temporalError(str, NElementTokenType.LOCAL_DATETIME, NElementType.LOCAL_DATETIME,
+                                LocalDateTime.MIN, line, column, pos);
+                    }
                 }
             } else {
                 String str = reader.read(10);
-                LocalDate i = LocalDate.parse(str);
-                return new NElementTokenImpl(str, NElementTokenType.LOCAL_DATE, "", 0, line, column, pos,
-                        new DefaultNPrimitiveElement(NElementType.LOCAL_DATE, i)
-
-                        , null);
+                try {
+                    LocalDate i = LocalDate.parse(str);
+                    return new NElementTokenImpl(str, NElementTokenType.LOCAL_DATE, "", 0, line, column, pos,
+                            new DefaultNPrimitiveElement(NElementType.LOCAL_DATE, i), null);
+                } catch (Exception ex) {
+                    return temporalError(str, NElementTokenType.LOCAL_DATE, NElementType.LOCAL_DATE,
+                            LocalDate.MIN, line, column, pos);
+                }
             }
         } else if (reader.canRead(8)
                 && Character.isDigit(reader.peekAt(0))
@@ -1159,27 +1171,22 @@ final class TsonNumberLexer {
                 }
             }
             String str = reader.read(h);
-            LocalTime i = LocalTime.parse(str);
-            return new NElementTokenImpl(str, NElementTokenType.LOCAL_TIME, "", 0, line, column, pos,
-                    new DefaultNPrimitiveElement(NElementType.LOCAL_TIME, i)
-                    , null);
+            try {
+                LocalTime i = LocalTime.parse(str);
+                return new NElementTokenImpl(str, NElementTokenType.LOCAL_TIME, "", 0, line, column, pos,
+                        new DefaultNPrimitiveElement(NElementType.LOCAL_TIME, i), null);
+            } catch (Exception ex) {
+                return temporalError(str, NElementTokenType.LOCAL_TIME, NElementType.LOCAL_TIME,
+                        LocalTime.MIN, line, column, pos);
+            }
         }
         return continueReadNumber();
     }
 
-    private NElementTokenImpl continueReadRepeatedChar(int c, NElementTokenType tt) {
-        StringBuilder image = new StringBuilder();
-        int count = 1;
-        while (true) {
-            image.append(reader.read());
-            int c2 = reader.peek();
-            if (c2 == -1 || c2 != c) {
-                break;
-            }
-            count++;
-        }
-        String s = image.toString();
-        return new NElementTokenImpl(s, tt, String.valueOf(s.charAt(0)), count, reader.line(), reader.column(), reader.pos(), s, null);
+    private NElementTokenImpl temporalError(String str, NElementTokenType tt, NElementType et,
+                                            Object fallbackValue, int line, int column, long pos) {
+        return new NElementTokenImpl(str, tt, "", 0, line, column, pos,
+                new DefaultNPrimitiveElement(et, fallbackValue),
+                NMsg.ofC("Invalid %s '%s'", et.id(), str));
     }
-
 }
