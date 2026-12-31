@@ -11,15 +11,15 @@ import net.thevpc.nuts.util.NLiteral;
 
 public class ScoredConnectionFactory {
     public static NScoredCallable<SshConnection> resolveBinSshConnectionPool(NConnectionString connectionString) {
-        boolean usePortable = NLiteral.of(connectionString.builder().getQueryParam("portable"))
+        boolean usePortable = NLiteral.of(connectionString.builder().getQueryParam("portable").orNull())
                 .asBoolean().orElse(false);
-        boolean useJcsh = NLiteral.of(connectionString.builder().getQueryParam("jcsh"))
+        boolean useJcsh = NLiteral.of(connectionString.builder().getQueryParam("jcsh").orNull())
                 .asBoolean().orElse(false);
-        boolean useSftp = NLiteral.of(connectionString.builder().getQueryParam("sftp"))
+        boolean useSftp = NLiteral.of(connectionString.builder().getQueryParam("sftp").orNull())
                 .asBoolean().orElse(false);
-        boolean useScp = NLiteral.of(connectionString.builder().getQueryParam("scp"))
+        boolean useScp = NLiteral.of(connectionString.builder().getQueryParam("scp").orNull())
                 .asBoolean().orElse(false);
-        boolean useBin = NLiteral.of(connectionString.builder().getQueryParam("bin"))
+        boolean useBin = NLiteral.of(connectionString.builder().getQueryParam("bin").orNull())
                 .asBoolean().orElse(false);
         int score = 1;
         if (useJcsh) {

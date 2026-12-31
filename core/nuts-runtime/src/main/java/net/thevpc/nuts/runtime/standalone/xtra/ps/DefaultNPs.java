@@ -232,6 +232,7 @@ public class DefaultNPs implements NPs {
                     }
                 }
                 NExec u = NExec.of()
+                        .system()
                         .in(NExecInput.ofNull())
                         .at(connectionString)
                         .command("ps", "-eo", "user,pid,%cpu,%mem,vsz,rss,tty,stat,lstart,time,command")
@@ -244,6 +245,7 @@ public class DefaultNPs implements NPs {
             case UNIX:
             case MACOS: {
                 NExec u = NExec.of()
+                        .system()
                         .in(NExecInput.ofNull())
                         .at(connectionString)
                         .command("ps", "-axo", "user,pid,ppid,%cpu,%mem,vsz,rss,tty,stat,lstart,time,command")

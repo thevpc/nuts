@@ -75,12 +75,10 @@ public class NEnvAsCmd extends NEnvBase {
         boolean ok = false;
         try {
             String cmd =
-                    "sh -c '\n" +
-                            "  shell_name=$(basename \"$SHELL\")\n" +
-                            "  ver_raw=$($SHELL --version 2>/dev/null | head -n1 || $SHELL -version 2>/dev/null | head -n1 || $SHELL version 2>/dev/null | head -n1 || echo unknown)\n" +
-                            "  ver=$(printf \"%s\" \"$ver_raw\" | grep -oE \"[0-9]+(\\.[0-9]+)+\" | head -n1)\n" +
-                            "  printf \"%s|%s|%s|%s|%s|%s|%s|%s\" \"$(uname -s)\" \"$(uname -r)\" \"$(uname -m)\" \"$(whoami)\" \"${HOME}\" \"$SHELL\" \"$shell_name\" \"${ver:-unknown}\"\n" +
-                            "'";
+                    "sh -c 'shell_name=$(basename \"$SHELL\"); " +
+                            "ver_raw=$($SHELL --version 2>/dev/null | head -n1 || $SHELL -version 2>/dev/null | head -n1 || $SHELL version 2>/dev/null | head -n1 || echo unknown); " +
+                            "ver=$(printf \"%s\" \"$ver_raw\" | grep -oE \"[0-9]+(\\.[0-9]+)+\" | head -n1); " +
+                            "printf \"%s|%s|%s|%s|%s|%s|%s|%s\" \"$(uname -s)\" \"$(uname -r)\" \"$(uname -m)\" \"$(whoami)\" \"${HOME}\" \"$SHELL\" \"$shell_name\" \"${ver:-unknown}\"'";
             String result = runOnceSystemGrab(cmd);
             if (!NBlankable.isBlank(result)) {
                 List<String> cols = NStringUtils.split(result, "|", false, false);

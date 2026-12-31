@@ -140,4 +140,21 @@ public class ConnectionStringTest {
 
 
 
+
+    @Test
+    public void test09_queryParamsWithoutPath() {
+        NConnectionStringBuilder direct = DefaultNConnectionStringBuilder.of("ssh://localhost?bin=true").get();
+        Assertions.assertEquals("ssh", direct.protocol());
+        Assertions.assertEquals("localhost", direct.host());
+        Assertions.assertEquals("true", direct.getQueryParam("bin").get());
+        NConnectionStringBuilder withSlash = DefaultNConnectionStringBuilder.of("ssh://localhost/?bin=true").get();
+        Assertions.assertEquals("localhost", withSlash.host());
+        Assertions.assertEquals("true", withSlash.getQueryParam("bin").get());
+        NConnectionStringBuilder withPath = DefaultNConnectionStringBuilder.of("ssh://user@host:2222/folder/file?portable=false").get();
+        Assertions.assertEquals("user", withPath.userName());
+        Assertions.assertEquals("host", withPath.host());
+        Assertions.assertEquals("2222", withPath.port());
+        Assertions.assertEquals("/folder/file", withPath.path());
+        Assertions.assertEquals("false", withPath.getQueryParam("portable").get());
+    }
 }

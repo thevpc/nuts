@@ -86,6 +86,12 @@ public class DefaultNConnectionStringBuilder implements Cloneable, NConnectionSt
             path = value;
         }
         value = path;
+        String queryString = null;
+        int queryIndex = value.indexOf('?');
+        if (queryIndex >= 0) {
+            queryString = value.substring(queryIndex + 1);
+            value = value.substring(0, queryIndex);
+        }
         v.protocol(protocol);
         Matcher matcher = NAME_PATTERN.matcher(value);
         String pathAndQuery = null;
@@ -121,6 +127,9 @@ public class DefaultNConnectionStringBuilder implements Cloneable, NConnectionSt
             } else {
                 v.path(pathAndQuery);
             }
+        }
+        if (queryString != null) {
+            v.queryString(queryString);
         }
         return NOptional.of(v);
     }
