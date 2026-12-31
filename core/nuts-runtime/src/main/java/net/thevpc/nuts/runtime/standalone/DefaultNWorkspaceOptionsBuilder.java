@@ -120,6 +120,8 @@ public class DefaultNWorkspaceOptionsBuilder implements NWorkspaceOptionsBuilder
         identityState.debug = null;
         identityState.inherited = null;
         executionState.executionType = null;
+        executionState.detach = null;
+        executionState.nohup = null;
         executionState.runAs = null;
         workspaceState.archetype = null;
         workspaceState.switchWorkspace = null;
@@ -260,6 +262,18 @@ public class DefaultNWorkspaceOptionsBuilder implements NWorkspaceOptionsBuilder
     }
     public NWorkspaceOptionsBuilder executionType(NExecutionType executionType) {
         return executionState.executionType(executionType);
+    }
+    public NOptional<Boolean> detach() {
+        return executionState.detach();
+    }
+    public NWorkspaceOptionsBuilder detach(Boolean detach) {
+        return executionState.detach(detach);
+    }
+    public NOptional<Boolean> nohup() {
+        return executionState.nohup();
+    }
+    public NWorkspaceOptionsBuilder nohup(Boolean nohup) {
+        return executionState.nohup(nohup);
     }
     public NOptional<NRunAs> runAs() {
         return executionState.runAs();
@@ -642,6 +656,8 @@ public class DefaultNWorkspaceOptionsBuilder implements NWorkspaceOptionsBuilder
         identityState.debug(other.debug().orNull());
         identityState.inherited(other.inherited().orNull());
         executionState.executionType(other.executionType().orNull());
+        executionState.detach(other.detach().orNull());
+        executionState.nohup(other.nohup().orNull());
         executionState.runAs(other.runAs().orNull());
         workspaceState.archetype(other.archetype().orNull());
         workspaceState.storeStrategy(other.storeStrategy().orNull());
@@ -727,6 +743,8 @@ public class DefaultNWorkspaceOptionsBuilder implements NWorkspaceOptionsBuilder
         identityState.debug(other.debug().orNull());
         identityState.inherited(other.inherited().orNull());
         executionState.executionType(other.executionType().orNull());
+        executionState.detach(other.detach().orNull());
+        executionState.nohup(other.nohup().orNull());
         executionState.runAs(other.runAs().orNull());
         workspaceState.archetype(other.archetype().orNull());
         workspaceState.storeStrategy(other.storeStrategy().orNull());
@@ -829,6 +847,8 @@ public class DefaultNWorkspaceOptionsBuilder implements NWorkspaceOptionsBuilder
         identityState.debug(other.debug());
         identityState.inherited(other.inherited());
         executionState.executionType(NExecutionType.parse(other.executionType()).orNull());
+        executionState.detach(other.detach());
+        executionState.nohup(other.nohup());
         executionState.runAs(NRunAs.parse(other.runAs()).orNull());
         workspaceState.archetype(other.archetype());
         workspaceState.storeStrategy(NStoreStrategy.parse(other.storeStrategy()).orNull());
@@ -938,6 +958,8 @@ public class DefaultNWorkspaceOptionsBuilder implements NWorkspaceOptionsBuilder
             assignmentPolicy.applyOptionalValue(this::debug, other::debug, this::debug);
             assignmentPolicy.applyOptionalValue(this::inherited, other::inherited, this::inherited);
             assignmentPolicy.applyOptionalValue(this::executionType, other::executionType, this::executionType);
+            assignmentPolicy.applyOptionalValue(this::detach, other::detach, this::detach);
+            assignmentPolicy.applyOptionalValue(this::nohup, other::nohup, this::nohup);
             assignmentPolicy.applyOptionalValue(this::runAs, other::runAs, this::runAs);
             assignmentPolicy.applyOptionalValue(this::archetype, other::archetype, this::archetype);
             assignmentPolicy.applyOptionalValue(this::storeStrategy, other::storeStrategy, this::storeStrategy);
@@ -1040,6 +1062,8 @@ public class DefaultNWorkspaceOptionsBuilder implements NWorkspaceOptionsBuilder
                 executionState.desktopLauncher().orNull(), executionState.menuLauncher().orNull(), executionState.userLauncher().orNull()
                 , executionState.previewRepo().orNull()
                 , identityState.sharedInstance().orNull()
+                , executionState.detach().orNull()
+                , executionState.nohup().orNull()
         );
     }
     public NWorkspaceOptionsBuilder builder() {

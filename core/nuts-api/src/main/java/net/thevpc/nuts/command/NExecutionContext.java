@@ -138,6 +138,17 @@ public interface NExecutionContext extends NSessionProvider {
     }
 
     /**
+     * Returns {@code true} when the process must be started like {@code nohup}: detached, stdio
+     * discarded and ignoring SIGHUP so it survives terminal close/logout (see {@link NExec#nohup(boolean)}).
+     *
+     * @since 1.2.0
+     */
+    @NGetter
+    default boolean isNohup() {
+        return false;
+    }
+
+    /**
      * Returns {@code true} if the execution is temporary and should not be
      * registered with the workspace.
      */

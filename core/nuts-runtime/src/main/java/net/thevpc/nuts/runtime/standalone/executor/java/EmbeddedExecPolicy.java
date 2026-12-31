@@ -77,13 +77,11 @@ final class EmbeddedExecPolicy {
      * Detached automatically only where waiting is pointless and the terminal is not needed: a console-less
      * {@code javaw} launch, or an application whose descriptor declares the property {@code nuts.exec.detach=true}
      * (graphical applications, servers). Never when any stream is redirected or grabbed, and never for API callers
-     * (this is only reached from the command line entry point). {@code ---detach=false} switches it off.
+     * (this is only reached from the command line entry point). {@code --detach=false} / {@code --!detach} switches it off.
      */
     private static boolean autoDetach(NWorkspace ws, NExecutionContext ctx, JavaExecutorOptions joptions) {
         try {
-            NLiteral off = net.thevpc.nuts.runtime.standalone.workspace.NWorkspaceExt.of(ws).getModel().bootModel
-                    .getCustomBootOptions().get("---detach");
-            if (off != null && !off.asBoolean().orElse(true)) {
+            if (Boolean.FALSE.equals(ws.bootOptions().detach().orNull())) {
                 return false;
             }
             if (ctx.isDry() || !userAllows(ws)) {
@@ -110,7 +108,7 @@ final class EmbeddedExecPolicy {
 
     private static boolean canEmbed(NWorkspace ws, NExecutionContext ctx, JavaExecutorOptions joptions) {
         try {
-            if (!userAllows(ws) || ctx.isDry()) {
+            if (!userAllows(ws) || ctx.isDry() || ctx.isDetach() || ctx.isNohup()) {
                 return false;
             }
             NRunAs runAs = ctx.runAs();

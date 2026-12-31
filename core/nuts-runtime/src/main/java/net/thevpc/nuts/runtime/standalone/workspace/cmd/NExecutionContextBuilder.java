@@ -112,6 +112,8 @@ public interface NExecutionContextBuilder {
 
     boolean isDetach();
 
+    boolean isNohup();
+
     /**
      * when true, the package is temporary and is not registered withing the
      * workspace
@@ -158,6 +160,8 @@ public interface NExecutionContextBuilder {
     NExecutionContextBuilder failFast(boolean failFast);
 
     NExecutionContextBuilder detach(boolean detach);
+
+    NExecutionContextBuilder nohup(boolean nohup);
 
     NExecutionContextBuilder temporary(boolean temporary);
 

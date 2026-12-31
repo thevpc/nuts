@@ -315,6 +315,23 @@ public final class NBootOptionsInfo {
      * option-type : runtime (available only for the current workspace instance)
      */
     private String executionType;
+
+    /**
+     * if true, launch the process detached from the caller (caller may exit)
+     * option-type : runtime (available only for the current workspace instance)
+     *
+     * @since 1.2.0
+     */
+    private Boolean detach;
+
+    /**
+     * if true, launch the process with nohup semantics (survives logout)
+     * option-type : runtime (available only for the current workspace instance)
+     *
+     * @since 1.2.0
+     */
+    private Boolean nohup;
+
     /**
      * option-type : runtime (available only for the current workspace instance)
      *
@@ -702,6 +719,38 @@ public final class NBootOptionsInfo {
 
     public NBootOptionsInfo executionType(String executionType) {
         this.executionType = executionType;
+        return this;
+    }
+
+    public Boolean detach() {
+        return detach;
+    }
+
+    /**
+     * set detach flag
+     *
+     * @param detach new value
+     * @return {@code this} instance
+     * @since 1.2.0
+     */
+    public NBootOptionsInfo detach(Boolean detach) {
+        this.detach = detach;
+        return this;
+    }
+
+    public Boolean nohup() {
+        return nohup;
+    }
+
+    /**
+     * set nohup flag
+     *
+     * @param nohup new value
+     * @return {@code this} instance
+     * @since 1.2.0
+     */
+    public NBootOptionsInfo nohup(Boolean nohup) {
+        this.nohup = nohup;
         return this;
     }
 
@@ -1547,6 +1596,8 @@ public final class NBootOptionsInfo {
         this.debug(other.debug());
         this.inherited(other.inherited());
         this.executionType(other.executionType());
+        this.detach(other.detach());
+        this.nohup(other.nohup());
         this.runAs(other.runAs());
         this.archetype(other.archetype());
         this.storeStrategy(other.storeStrategy());
@@ -1709,6 +1760,12 @@ public final class NBootOptionsInfo {
             }
             if (o.executionType() != null) {
                 this.executionType(o.executionType());
+            }
+            if (o.detach() != null) {
+                this.detach(o.detach());
+            }
+            if (o.nohup() != null) {
+                this.nohup(o.nohup());
             }
             if (o.runAs() != null) {
                 this.runAs(o.runAs());
@@ -1994,6 +2051,8 @@ public final class NBootOptionsInfo {
         commandVersion(null);
         openMode(null);
         executionType(null);
+        detach(null);
+        nohup(null);
         runAs(null);
         reset(null);
         resetHard(null);
@@ -2171,6 +2230,8 @@ public final class NBootOptionsInfo {
         debug = null;
         inherited = null;
         executionType = null;
+        detach = null;
+        nohup = null;
         runAs = null;
         archetype = null;
         switchWorkspace = null;

@@ -65,7 +65,8 @@ class JavaProcessExecHelper extends AbstractSyncIProcessExecHelper {
                     executionContext.isDry(),xargs
             ).exec();
         }
-        return preExec().detach(executionContext.isDetach() || autoDetach).exec();
+        return preExec().detach(executionContext.isDetach() || autoDetach)
+                .nohup(executionContext.isNohup()).exec();
     }
 
     private ProcessExecHelper preExec() {

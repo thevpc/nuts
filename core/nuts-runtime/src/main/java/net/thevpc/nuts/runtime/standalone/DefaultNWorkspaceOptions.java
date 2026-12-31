@@ -68,7 +68,7 @@ public class DefaultNWorkspaceOptions implements Serializable, NWorkspaceOptions
             null, null,
             null,
             null, null, null,
-            null, null, null, null, null,null, null,null);
+            null, null, null, null, null,null, null,null, null, null);
 
     private static final long serialVersionUID = 1;
     /**
@@ -303,6 +303,8 @@ public class DefaultNWorkspaceOptions implements Serializable, NWorkspaceOptions
      * option-type : runtime (available only for the current workspace instance)
      */
     private final NExecutionType executionType;
+    private final Boolean detach;
+    private final Boolean nohup;
     /**
      * option-type : runtime (available only for the current workspace instance)
      *
@@ -456,7 +458,9 @@ public class DefaultNWorkspaceOptions implements Serializable, NWorkspaceOptions
                                     Map<NHomeLocation, String> homeLocations, NSupportMode desktopLauncher, NSupportMode menuLauncher,
                                     NSupportMode userLauncher,
                                     Boolean previewRepo,
-                                    Boolean sharedInstance
+                                    Boolean sharedInstance,
+                                    Boolean detach,
+                                    Boolean nohup
     ) {
         this.outputFormatOptions = NReservedLangUtils.unmodifiableOrNullList(outputFormatOptions);
         this.customOptions = NReservedLangUtils.unmodifiableOrNullList(customOptions);
@@ -507,6 +511,8 @@ public class DefaultNWorkspaceOptions implements Serializable, NWorkspaceOptions
         this.debug = debug;
         this.inherited = inherited;
         this.executionType = executionType;
+        this.detach = detach;
+        this.nohup = nohup;
         this.runAs = runAs;
         this.archetype = archetype;
         this.switchWorkspace = switchWorkspace;
@@ -592,6 +598,8 @@ public class DefaultNWorkspaceOptions implements Serializable, NWorkspaceOptions
         r.debug(this.debug().orNull());
         r.inherited(this.inherited().orNull());
         r.executionType(this.executionType().map(x -> x.id()).orNull());
+        r.detach(this.detach().orNull());
+        r.nohup(this.nohup().orNull());
         r.runAs(this.runAs().map(x -> x.toString()).orNull());
         r.archetype(this.archetype().orNull());
         r.storeStrategy(this.storeStrategy().map(x -> x.id()).orNull());
@@ -766,6 +774,16 @@ public class DefaultNWorkspaceOptions implements Serializable, NWorkspaceOptions
     @Override
     public NOptional<NExecutionType> executionType() {
         return NOptional.ofNamed(executionType, "executionType");
+    }
+
+    @Override
+    public NOptional<Boolean> detach() {
+        return NOptional.ofNamed(detach, "detach");
+    }
+
+    @Override
+    public NOptional<Boolean> nohup() {
+        return NOptional.ofNamed(nohup, "nohup");
     }
 
     @Override

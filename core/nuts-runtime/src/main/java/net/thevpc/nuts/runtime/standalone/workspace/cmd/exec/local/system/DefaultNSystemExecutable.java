@@ -80,7 +80,8 @@ public class DefaultNSystemExecutable extends AbstractNExecutableInformationExt 
         if(completeRequest!=null){
             return 0;
         }
-        return resolveExecHelper().detach(getExecCommand().isDetach()).exec();
+        return resolveExecHelper().detach(getExecCommand().isDetach())
+                .nohup(getExecCommand().isNohup()).exec();
     }
 
 

@@ -632,6 +632,19 @@ Boot Runtime Version: ###${nuts.workspace-runtime.version}###
  ```sh --external  or --spawn or -x``` (defaults to ```bool true```)
       when invoking a nuts artifact, it will always be executed in a newly created process (this is the default)
 
+ ```sh --detach``` (defaults to ```bool false```)
+ ```sh --!detach``` or ```sh --detach=false```
+      start the command detached from ```sh nuts``` so ```sh nuts``` returns immediately and may exit while the
+      command keeps running. The child is independent from the caller process but remains in the current
+      terminal/session: it is not shielded from SIGHUP and normally dies on terminal close or logout.
+      Not compatible with embedded execution or grabbed/redirected streams.
+
+ ```sh --nohup``` (defaults to ```bool false```)
+ ```sh --!nohup``` or ```sh --nohup=false```
+      start the command with ```kw nohup``` semantics: like ```sh --detach```, plus stdio is redirected away from
+      the caller and SIGHUP is ignored so the command survives terminal close and logout. On Windows there is no
+      SIGHUP and it behaves like ```sh --detach```. Not compatible with embedded execution or grabbed/redirected streams.
+
  ```sh --system``` (defaults to ```bool false```)
  ```sh --user-cmd``` (deprecated, replaced by --system)
       the command is considered as a native command (not a nuts) and will be passed to the os as is.

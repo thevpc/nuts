@@ -128,6 +128,8 @@ public class NBootOptionRegistry {
         l.add(NBootOptionSpec.flag("--embedded", "-b"));
         l.add(NBootOptionSpec.flag("--open-file"));
         l.add(NBootOptionSpec.flag("--external", "--spawn", "-x"));
+        l.add(NBootOptionSpec.flag("--detach"));
+        l.add(NBootOptionSpec.flag("--nohup"));
         l.add(NBootOptionSpec.flag("--user-cmd", "--system"));
         l.add(NBootOptionSpec.flag("--root-cmd", "--as-root"));
         l.add(NBootOptionSpec.flag("--current-user"));

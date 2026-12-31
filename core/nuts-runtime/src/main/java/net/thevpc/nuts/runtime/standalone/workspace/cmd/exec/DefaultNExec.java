@@ -985,6 +985,7 @@ public class DefaultNExec extends AbstractNExec {
                     .directory(dir)
                     .failFast(failFast)
                     .detach(isDetach())
+                    .nohup(isNohup())
                     .temporary(temporary)
                     .executionType(executionType)
                     .runAs(runAs)

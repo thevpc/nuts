@@ -194,6 +194,44 @@ public interface NExec extends NWorkspaceCmd, NConnectionStringAware {
     }
 
     /**
+     * Returns true when the process must be started disconnected like {@code nohup}: detached from this
+     * process, with stdio redirected away and ignoring SIGHUP so it keeps running after the caller and
+     * its terminal/logout session are gone. This implies {@link #isDetach()}.
+     *
+     * @return true if nohup mode is enabled
+     * @since 1.2.0
+     */
+    @NGetter
+    default boolean isNohup() {
+        return false;
+    }
+
+    /**
+     * Starts the command completely detached from the caller like POSIX {@code nohup ... &}:
+     * <ul>
+     *     <li>returns immediately (implies {@link #detach(boolean)}),</li>
+     *     <li>redirects stdin/stdout/stderr away from the caller (so the caller can die),</li>
+     *     <li>ignores SIGHUP so the child survives terminal close/logout.</li>
+     * </ul>
+     * Unlike {@code detach(true)} (which only disconnects the child's lifetime from the caller so the
+     * caller can exit while the child stays attached to the terminal/session), {@code nohup(true)}
+     * additionally survives logout. On Windows there is no SIGHUP; nohup behaves as detached launch.
+     * Cannot be combined with grabbed/redirected/piped streams or embedded execution.
+     *
+     * @param nohup true to enable nohup mode
+     * @return {@code this} instance
+     * @since 1.2.0
+     */
+    @NSetter
+    default NExec nohup(boolean nohup) {
+        if (nohup) {
+            throw new net.thevpc.nuts.util.NUnsupportedOperationException(
+                    net.thevpc.nuts.text.NMsg.ofC("%s does not support nohup", getClass().getSimpleName()));
+        }
+        return this;
+    }
+
+    /**
      * Enables or disables "bot mode" for this command.
      * When bot mode is enabled, all user-oriented printing, interactive prompts,
      * traces, and logging are suppressed to make the command output clean

@@ -1091,6 +1091,28 @@ public final class NBootWorkspaceCmdLineParser {
                             return (Collections.singletonList(a));
                         }
                     }
+                    case "--detach": {
+                        a = cmdLine.nextFlag();
+                        if (active) {
+                            if (options != null) {
+                                options.detach(a.booleanValue());
+                            }
+                            return (Collections.singletonList(a));
+                        } else {
+                            return (Collections.singletonList(a));
+                        }
+                    }
+                    case "--nohup": {
+                        a = cmdLine.nextFlag();
+                        if (active) {
+                            if (options != null) {
+                                options.nohup(a.booleanValue());
+                            }
+                            return (Collections.singletonList(a));
+                        } else {
+                            return (Collections.singletonList(a));
+                        }
+                    }
                     case "--user-cmd"://deprecated since 0.8.1
                     case "--system": {
                         a = cmdLine.nextFlag();

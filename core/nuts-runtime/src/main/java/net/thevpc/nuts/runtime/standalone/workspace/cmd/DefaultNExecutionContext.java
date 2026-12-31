@@ -57,6 +57,7 @@ public class DefaultNExecutionContext implements NExecutionContext {
     private final String commandName;
     private final boolean failFast;
     private boolean detach;
+    private boolean nohup;
     private final boolean temporary;
     private final NDuration sleepDuration;
     private final NExecutionType executionType;
@@ -119,6 +120,7 @@ public class DefaultNExecutionContext implements NExecutionContext {
         this.env = other.env();
         this.failFast = other.isFailFast();
         this.detach = other.isDetach();
+        this.nohup = other.isNohup();
         this.temporary = other.isTemporary();
         this.executionType = other.executionType();
         this.executorDescriptor = other.executorDescriptor();
@@ -239,6 +241,16 @@ public class DefaultNExecutionContext implements NExecutionContext {
 
     public DefaultNExecutionContext detach(boolean detach) {
         this.detach = detach;
+        return this;
+    }
+
+    @Override
+    public boolean isNohup() {
+        return nohup;
+    }
+
+    public DefaultNExecutionContext nohup(boolean nohup) {
+        this.nohup = nohup;
         return this;
     }
 

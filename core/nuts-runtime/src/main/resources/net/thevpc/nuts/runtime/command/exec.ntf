@@ -17,6 +17,15 @@ execute a command
         when invoking a nuts artifact, it will always be executed in a newly created
         process (this is the default)
 
+    ```sh --detach | --detach=false | --!detach```
+        start the command detached from nuts and return immediately. Nuts may exit while the
+        command keeps running in the current terminal/session; it is not shielded from logout.
+
+    ```sh --nohup | --nohup=false | --!nohup```
+        like ```sh --detach```, and additionally disconnect stdin/stdout/stderr and ignore SIGHUP
+        (POSIX ```kw nohup```), so the command survives terminal close or logout. On Windows there
+        is no SIGHUP and it behaves like ```sh --detach```.
+
     ```sh --system```
         the command is considered as a native command (not a nuts) and will be passed
         to the os as is.

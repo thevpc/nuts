@@ -254,6 +254,26 @@ public interface NWorkspaceOptionsBuilder extends Serializable, NComponent {
     NWorkspaceOptionsBuilder executionType(NExecutionType executionType);
 
     /**
+     * Detached launch flag: start the process disconnected from the caller so the caller may exit.
+     * The child stays in the current terminal/session and is not shielded from SIGHUP/logout.
+     *
+     * @param detach detach flag
+     * @return detach flag result
+     * @since 1.2.0
+     */
+    NWorkspaceOptionsBuilder detach(Boolean detach);
+
+    /**
+     * NoHup launch flag: detached plus stdio disconnected and SIGHUP ignored so the child
+     * survives terminal close/logout.
+     *
+     * @param nohup nohup flag
+     * @return nohup flag result
+     * @since 1.2.0
+     */
+    NWorkspaceOptionsBuilder nohup(Boolean nohup);
+
+    /**
      * Shared instance.
      *
      * @param sharedInstance shared instance
@@ -1023,6 +1043,22 @@ public interface NWorkspaceOptionsBuilder extends Serializable, NComponent {
      * @return execution type.
      */
     NOptional<NExecutionType> executionType();
+
+    /**
+     * Detached launch flag.
+     *
+     * @return detach flag
+     * @since 1.2.0
+     */
+    NOptional<Boolean> detach();
+
+    /**
+     * NoHup launch flag.
+     *
+     * @return nohup flag
+     * @since 1.2.0
+     */
+    NOptional<Boolean> nohup();
 
     /**
      * Run as.

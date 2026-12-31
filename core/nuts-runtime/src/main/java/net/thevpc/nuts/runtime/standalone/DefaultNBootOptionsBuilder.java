@@ -110,7 +110,8 @@ public final class DefaultNBootOptionsBuilder implements NBootOptionsBuilder, Se
                 executionState.executorService().orNull(), executionState.expireTime().orNull(), executionState.errors().orNull(), executionState.skipErrors().orNull(), identityState.locale().orNull(),
                 identityState.theme().orNull(), identityState.uuid().orNull(), workspaceState.bootRepositories().orNull(), classworldState.runtimeBootDependencyNode().orNull(),
                 classworldState.classWorldURLs().orNull(), classworldState.bootWorkspaceFactory().orNull(), classworldState.runtimeBootDescriptor().orNull(), classworldState.classWorldLoader().orNull(),
-                executionState.desktopLauncher().orNull(), executionState.menuLauncher().orNull(), executionState.userLauncher().orNull(), executionState.previewRepo().orNull(), identityState.sharedInstance().orNull());
+                executionState.desktopLauncher().orNull(), executionState.menuLauncher().orNull(), executionState.userLauncher().orNull(), executionState.previewRepo().orNull(), identityState.sharedInstance().orNull(),
+                executionState.detach().orNull(), executionState.nohup().orNull());
     }
     public NBootOptionsBuilder copyFrom(NWorkspaceOptions other) {
         if (other == null) {
@@ -153,6 +154,8 @@ public final class DefaultNBootOptionsBuilder implements NBootOptionsBuilder, Se
         identityState.debug(other.debug().orNull());
         identityState.inherited(other.inherited().orNull());
         executionState.executionType(other.executionType().orNull());
+        executionState.detach(other.detach().orNull());
+        executionState.nohup(other.nohup().orNull());
         executionState.runAs(other.runAs().orNull());
         workspaceState.archetype(other.archetype().orNull());
         workspaceState.storeStrategy(other.storeStrategy().orNull());
@@ -238,6 +241,8 @@ public final class DefaultNBootOptionsBuilder implements NBootOptionsBuilder, Se
         identityState.debug(other.debug().orNull());
         identityState.inherited(other.inherited().orNull());
         executionState.executionType(other.executionType().orNull());
+        executionState.detach(other.detach().orNull());
+        executionState.nohup(other.nohup().orNull());
         executionState.runAs(other.runAs().orNull());
         workspaceState.archetype(other.archetype().orNull());
         workspaceState.storeStrategy(other.storeStrategy().orNull());
@@ -330,6 +335,8 @@ public final class DefaultNBootOptionsBuilder implements NBootOptionsBuilder, Se
         identityState.debug(other.debug().orNull());
         identityState.inherited(other.inherited().orNull());
         executionState.executionType(other.executionType().orNull());
+        executionState.detach(other.detach().orNull());
+        executionState.nohup(other.nohup().orNull());
         executionState.runAs(other.runAs().orNull());
         workspaceState.archetype(other.archetype().orNull());
         workspaceState.storeStrategy(other.storeStrategy().orNull());
@@ -525,6 +532,12 @@ public final class DefaultNBootOptionsBuilder implements NBootOptionsBuilder, Se
         }
         if (other.executionType().isPresent()) {
             executionState.executionType(other.executionType().orNull());
+        }
+        if (other.detach().isPresent()) {
+            executionState.detach(other.detach().orNull());
+        }
+        if (other.nohup().isPresent()) {
+            executionState.nohup(other.nohup().orNull());
         }
         if (other.runAs().isPresent()) {
             executionState.runAs(other.runAs().orNull());
@@ -756,6 +769,12 @@ public final class DefaultNBootOptionsBuilder implements NBootOptionsBuilder, Se
         if (other.executionType().isPresent()) {
             executionState.executionType(other.executionType().orNull());
         }
+        if (other.detach().isPresent()) {
+            executionState.detach(other.detach().orNull());
+        }
+        if (other.nohup().isPresent()) {
+            executionState.nohup(other.nohup().orNull());
+        }
         if (other.runAs().isPresent()) {
             executionState.runAs(other.runAs().orNull());
         }
@@ -945,6 +964,8 @@ public final class DefaultNBootOptionsBuilder implements NBootOptionsBuilder, Se
         r.debug(identityState.debug().orNull());
         r.inherited(identityState.inherited().orNull());
         r.executionType(executionState.executionType().map(x -> x.id()).orNull());
+        r.detach(executionState.detach().orNull());
+        r.nohup(executionState.nohup().orNull());
         r.runAs(executionState.runAs().map(x -> x.toString()).orNull());
         r.archetype(workspaceState.archetype().orNull());
         r.storeStrategy(workspaceState.storeStrategy().map(x -> x.id()).orNull());
@@ -1111,6 +1132,18 @@ public final class DefaultNBootOptionsBuilder implements NBootOptionsBuilder, Se
     }
     public NBootOptionsBuilder executionType(NExecutionType executionType) {
         return executionState.executionType(executionType);
+    }
+    public NOptional<Boolean> detach() {
+        return executionState.detach();
+    }
+    public NBootOptionsBuilder detach(Boolean detach) {
+        return executionState.detach(detach);
+    }
+    public NOptional<Boolean> nohup() {
+        return executionState.nohup();
+    }
+    public NBootOptionsBuilder nohup(Boolean nohup) {
+        return executionState.nohup(nohup);
     }
     public NOptional<NRunAs> runAs() {
         return executionState.runAs();
@@ -1508,6 +1541,8 @@ public final class DefaultNBootOptionsBuilder implements NBootOptionsBuilder, Se
         identityState.debug(other.debug());
         identityState.inherited(other.inherited());
         executionState.executionType(NExecutionType.parse(other.executionType()).orNull());
+        executionState.detach(other.detach());
+        executionState.nohup(other.nohup());
         executionState.runAs(NRunAs.parse(other.runAs()).orNull());
         workspaceState.archetype(other.archetype());
         workspaceState.storeStrategy(NStoreStrategy.parse(other.storeStrategy()).orNull());

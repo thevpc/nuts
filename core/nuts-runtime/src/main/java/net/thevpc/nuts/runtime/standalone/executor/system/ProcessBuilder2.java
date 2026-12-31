@@ -63,6 +63,8 @@ public class ProcessBuilder2 {
     private Map<String, String> env;
     private File directory;
     private boolean failFast;
+    private boolean detach;
+    private boolean nohup;
     private NDuration sleepDuration = NDuration.ofSeconds(1);
 
     private final NExecInput2 in = new NExecInput2(NExecInput.ofInherit());
@@ -79,6 +81,59 @@ public class ProcessBuilder2 {
     private Long pid;
 
     public ProcessBuilder2() {
+    }
+
+    /**
+     * Start detached: launch the process through an OS background wrapper
+     * ({@code nohup ... &} on POSIX, {@code cmd /c start /B} on Windows) with its
+     * input/output/error redirected away from this process, then return immediately.
+     */
+    public ProcessBuilder2 setDetach(boolean detach) {
+        this.detach = detach;
+        return this;
+    }
+
+    /**
+     * True detached launch: the child process is completely independent from this one (this process may
+     * exit immediately) but keeps the inherited stdio/session so it can still use the terminal; no
+     * {@code nohup} / SIGHUP shielding is applied.
+     */
+    public ProcessBuilder2 setNohup(boolean nohup) {
+        this.nohup = nohup;
+        return this;
+    }
+
+    private Process startNohupProcess() throws IOException {
+        List<String> original = new ArrayList<>(base.command());
+        ProcessBuilder dpb;
+        String os = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT);
+        if (os.contains("win")) {
+            List<String> cmd = new ArrayList<>();
+            cmd.add("cmd");
+            cmd.add("/c");
+            cmd.add("start");
+            cmd.add("");
+            cmd.add("/B");
+            cmd.addAll(original);
+            dpb = new ProcessBuilder(cmd);
+        } else {
+            List<String> cmd = new ArrayList<>();
+            cmd.add("/bin/sh");
+            cmd.add("-c");
+            // "$@" preserves the exact argv; nohup + & + /dev/null fully disconnects the child.
+            cmd.add("nohup \"$@\" </dev/null >/dev/null 2>&1 &");
+            cmd.add("sh");
+            cmd.addAll(original);
+            dpb = new ProcessBuilder(cmd);
+        }
+        if (base.directory() != null) {
+            dpb.directory(base.directory());
+        }
+        dpb.environment().putAll(base.environment());
+        dpb.redirectInput(ProcessBuilder.Redirect.INHERIT);
+        dpb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+        dpb.redirectError(ProcessBuilder.Redirect.INHERIT);
+        return dpb.start();
     }
 
     private static String formatArg(String s) {
@@ -430,7 +485,8 @@ public class ProcessBuilder2 {
             }
         }
         applyExecDepth(environment);
-        proc = base.start();
+        // detach: plain independent background process; nohup: shell background wrapper with SIGHUP ignored
+        proc = nohup ? startNohupProcess() : base.start();
         return this;
     }
 

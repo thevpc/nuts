@@ -1014,6 +1014,28 @@ public final class NWorkspaceCmdLineParser {
                             return NOptional.of(Collections.singletonList(a));
                         }
                     }
+                    case "--detach": {
+                        a = cmdLine.nextFlag().get();
+                        if (active) {
+                            if (options != null) {
+                                options.detach(a.getBooleanValue().get());
+                            }
+                            return NOptional.of(Collections.singletonList(a));
+                        } else {
+                            return NOptional.of(Collections.singletonList(a));
+                        }
+                    }
+                    case "--nohup": {
+                        a = cmdLine.nextFlag().get();
+                        if (active) {
+                            if (options != null) {
+                                options.nohup(a.getBooleanValue().get());
+                            }
+                            return NOptional.of(Collections.singletonList(a));
+                        } else {
+                            return NOptional.of(Collections.singletonList(a));
+                        }
+                    }
                     case "--user-cmd"://deprecated since 0.8.1
                     case "--system": {
                         a = cmdLine.nextFlag().get();

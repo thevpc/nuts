@@ -20,6 +20,7 @@ public class NBootWorkspaceCmdLineFormatter {
     private static final String V087 = "0.8.7";
     private static final String V089 = "0.8.9";
     private static final String V100 = "1.0.0";
+    private static final String V120 = "1.2.0";
     private final NBootWorkspaceOptionsConfig config;
     private final NBootOptionsInfo options;
 
@@ -520,6 +521,18 @@ public class NBootWorkspaceCmdLineFormatter {
             fillOptionEnum(options.openMode(), "NOpenMode", arguments, false);
         }
         fillOptionEnum(options.executionType(), "NExecutionType", arguments, false);
+        if (isApiVersionOrAfter(V120)) {
+            if (Boolean.TRUE.equals(options.detach())) {
+                arguments.add("--detach");
+            } else if (Boolean.FALSE.equals(options.detach())) {
+                arguments.add("--!detach");
+            }
+            if (Boolean.TRUE.equals(options.nohup())) {
+                arguments.add("--nohup");
+            } else if (Boolean.FALSE.equals(options.nohup())) {
+                arguments.add("--!nohup");
+            }
+        }
         fillOptionEnumRunAs(options.runAs(), arguments);
         fillOption("--reset", "-Z", options.reset(), false, arguments, false);
         fillOption("--recover", "-z", options.recover(), false, arguments, false);

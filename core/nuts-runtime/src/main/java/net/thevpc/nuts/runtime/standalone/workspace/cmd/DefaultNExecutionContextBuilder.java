@@ -55,6 +55,7 @@ public class DefaultNExecutionContextBuilder implements NExecutionContextBuilder
     private String commandName;
     private boolean failFast;
     private boolean detach;
+    private boolean nohup;
     private boolean temporary;
     private NDuration sleepDuration = NDuration.ofSeconds(1);
     private NExecutionType executionType;
@@ -117,6 +118,7 @@ public class DefaultNExecutionContextBuilder implements NExecutionContextBuilder
         this.env = other.env();
         this.failFast = other.isFailFast();
         this.detach = other.isDetach();
+        this.nohup = other.isNohup();
         this.temporary = other.isTemporary();
         this.executionType = other.executionType();
         this.executorDescriptor = other.executorDescriptor();
@@ -211,6 +213,17 @@ public class DefaultNExecutionContextBuilder implements NExecutionContextBuilder
     @Override
     public NExecutionContextBuilder detach(boolean detach) {
         this.detach = detach;
+        return this;
+    }
+
+    @Override
+    public boolean isNohup() {
+        return nohup;
+    }
+
+    @Override
+    public NExecutionContextBuilder nohup(boolean nohup) {
+        this.nohup = nohup;
         return this;
     }
 
@@ -354,7 +367,7 @@ public class DefaultNExecutionContextBuilder implements NExecutionContextBuilder
                 definition, arguments, executorOptions, workspaceOptions, env, cwd,
                 failFast, temporary, executionType,
                 commandName, sleepDuration, in, out, err,dry,bot,runner,runAs, session
-        ).detach(detach);
+        ).detach(detach).nohup(nohup);
     }
 
     public NExecutionContextBuilder copyFrom(NExecutionContext other) {
@@ -369,6 +382,7 @@ public class DefaultNExecutionContextBuilder implements NExecutionContextBuilder
         this.env = other.env();
         this.failFast = other.isFailFast();
         this.detach = other.isDetach();
+        this.nohup = other.isNohup();
         this.temporary = other.isTemporary();
         this.executionType = other.executionType();
         this.executorDescriptor = other.executorDescriptor();

@@ -287,6 +287,28 @@ public interface NBootOptions {
     NOptional<NExecutionType> executionType();
 
     /**
+     * when true, the launched process is detached from the caller: nuts returns immediately and
+     * may exit while the child keeps running in the current terminal/session.
+     * <br>
+     * <strong>option-type :</strong> runtime (available only for the current workspace instance)
+     *
+     * @return detached launch flag
+     * @since 1.2.0
+     */
+    NOptional<Boolean> detach();
+
+    /**
+     * when true, the launched process uses nohup semantics: detached, stdio disconnected and
+     * SIGHUP ignored so it survives terminal close/logout.
+     * <br>
+     * <strong>option-type :</strong> runtime (available only for the current workspace instance)
+     *
+     * @return nohup launch flag
+     * @since 1.2.0
+     */
+    NOptional<Boolean> nohup();
+
+    /**
      * Run as.
      *
      * @return run as result

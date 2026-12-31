@@ -30,6 +30,7 @@ public class NReservedWorkspaceOptionsToCmdLineBuilder {
     private static final String V085 = "0.8.5";
     private static final String V086 = "0.8.6";
     private static final String V087 = "0.8.7";
+    private static final String V120 = "1.2.0";
     private NWorkspaceOptionsConfig config;
     private NWorkspaceOptions options;
 
@@ -672,6 +673,20 @@ public class NReservedWorkspaceOptionsToCmdLineBuilder {
             fillOption(options.openMode().orNull(), arguments, false);
         }
         fillOption(options.executionType().orNull(), arguments, false);
+        if (isApiVersionOrAfter(V120)) {
+            Boolean detach = options.detach().orNull();
+            if (Boolean.TRUE.equals(detach)) {
+                arguments.add("--detach");
+            } else if (Boolean.FALSE.equals(detach)) {
+                arguments.add("--!detach");
+            }
+            Boolean nohup = options.nohup().orNull();
+            if (Boolean.TRUE.equals(nohup)) {
+                arguments.add("--nohup");
+            } else if (Boolean.FALSE.equals(nohup)) {
+                arguments.add("--!nohup");
+            }
+        }
         fillOption(options.runAs().orNull(), arguments);
         fillOption("--reset", "-Z", options.reset().orNull(), false, arguments, false);
         fillOption("--recover", "-z", options.recover().orNull(), false, arguments, false);

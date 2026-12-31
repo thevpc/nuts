@@ -51,6 +51,8 @@ final class DefaultNWorkspaceOptionsBuilderExecutionState {
     Boolean commandVersion;
     Boolean commandHelp;
     NExecutionType executionType;
+    Boolean detach;
+    Boolean nohup;
     NRunAs runAs;
     NFetchStrategy fetchStrategy;
     Boolean cached;
@@ -192,6 +194,24 @@ final class DefaultNWorkspaceOptionsBuilderExecutionState {
 
     public NWorkspaceOptionsBuilder executionType(NExecutionType executionType) {
         this.executionType = executionType;
+        return owner;
+    }
+
+    public NOptional<Boolean> detach() {
+        return NOptional.ofNamed(detach, "detach");
+    }
+
+    public NWorkspaceOptionsBuilder detach(Boolean detach) {
+        this.detach = detach;
+        return owner;
+    }
+
+    public NOptional<Boolean> nohup() {
+        return NOptional.ofNamed(nohup, "nohup");
+    }
+
+    public NWorkspaceOptionsBuilder nohup(Boolean nohup) {
+        this.nohup = nohup;
         return owner;
     }
 
@@ -464,6 +484,8 @@ final class DefaultNWorkspaceOptionsBuilderExecutionState {
         commandVersion(null);
         openMode(null);
         executionType(null);
+        detach(null);
+        nohup(null);
         runAs(null);
         reset(null);
         recover(null);

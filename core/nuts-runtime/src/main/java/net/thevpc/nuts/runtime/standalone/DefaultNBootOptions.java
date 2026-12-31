@@ -325,6 +325,8 @@ public class DefaultNBootOptions implements NBootOptions {
      * option-type : runtime (available only for the current workspace instance)
      */
     private final NExecutionType executionType;
+    private final Boolean detach;
+    private final Boolean nohup;
     /**
      * option-type : runtime (available only for the current workspace instance)
      *
@@ -477,7 +479,8 @@ public class DefaultNBootOptions implements NBootOptions {
                                Instant expireTime, List<NMsg> errors, Boolean skipErrors, String locale,
                                String theme, String uuid, List<String> bootRepositories, NClassLoaderNode runtimeBootDependencyNode,
                                List<URL> classWorldURLs, NBootWorkspaceFactory bootWorkspaceFactory, NBootDescriptor runtimeBootDescriptor, ClassLoader classWorldLoader,
-                               NSupportMode desktopLauncher, NSupportMode menuLauncher, NSupportMode userLauncher, Boolean previewRepo, Boolean sharedInstance) {
+                               NSupportMode desktopLauncher, NSupportMode menuLauncher, NSupportMode userLauncher, Boolean previewRepo, Boolean sharedInstance,
+                               Boolean detach, Boolean nohup) {
         ;
         this.outputFormatOptions = NReservedLangUtils.unmodifiableOrNullList(outputFormatOptions);
         this.customOptions = NReservedLangUtils.unmodifiableOrNullList(customOptions);
@@ -527,6 +530,8 @@ public class DefaultNBootOptions implements NBootOptions {
         this.debug = debug;
         this.inherited = inherited;
         this.executionType = executionType;
+        this.detach = detach;
+        this.nohup = nohup;
         this.runAs = runAs;
         this.archetype = archetype;
         this.switchWorkspace = switchWorkspace;
@@ -674,6 +679,16 @@ public class DefaultNBootOptions implements NBootOptions {
     @Override
     public NOptional<NExecutionType> executionType() {
         return NOptional.ofNamed(executionType, "executionType");
+    }
+
+    @Override
+    public NOptional<Boolean> detach() {
+        return NOptional.ofNamed(detach, "detach");
+    }
+
+    @Override
+    public NOptional<Boolean> nohup() {
+        return NOptional.ofNamed(nohup, "nohup");
     }
 
     @Override
@@ -1089,6 +1104,8 @@ public class DefaultNBootOptions implements NBootOptions {
         r.debug(this.debug().orNull());
         r.inherited(this.inherited().orNull());
         r.executionType(this.executionType().map(NExecutionType::id).orNull());
+        r.detach(this.detach().orNull());
+        r.nohup(this.nohup().orNull());
         r.runAs(this.runAs().map(NRunAs::toString).orNull());
         r.archetype(this.archetype().orNull());
         r.storeStrategy(this.storeStrategy().map(NStoreStrategy::id).orNull());
@@ -1218,6 +1235,8 @@ public class DefaultNBootOptions implements NBootOptions {
         b.debug(this.debug().orNull());
         b.inherited(this.inherited().orNull());
         b.executionType(this.executionType().orNull());
+        b.detach(this.detach().orNull());
+        b.nohup(this.nohup().orNull());
         b.runAs(this.runAs().orNull());
         b.archetype(this.archetype().orNull());
         b.storeStrategy(this.storeStrategy().orNull());

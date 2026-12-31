@@ -73,4 +73,43 @@ public class ExecDetachTest {
         Assertions.assertTrue(b.isDetach());
         Assertions.assertFalse(NExec.of("sh").isDetach());
     }
+
+    @Test
+    public void nohupDetachedCommandIsStartedAndNotWaitedFor() throws Exception {
+        File marker = File.createTempFile("nuts-nohup", ".txt");
+        Assertions.assertTrue(marker.delete());
+        long t0 = System.nanoTime();
+        int code = NExec.of("sh", "-c", "sleep 1.5; echo done > " + marker.getAbsolutePath())
+                .system().nohup(true).failFast(true).run().exitCode();
+        long ms = (System.nanoTime() - t0) / 1_000_000;
+        Assertions.assertEquals(0, code);
+        Assertions.assertTrue(ms < 1200, "nohup waited for the process: " + ms + " ms");
+        Assertions.assertFalse(marker.exists(), "the process had not run yet");
+        long end = System.currentTimeMillis() + 6000;
+        while (!marker.exists() && System.currentTimeMillis() < end) {
+            Thread.sleep(50);
+        }
+        Assertions.assertTrue(marker.exists(), "the nohup process never completed");
+        Assertions.assertEquals("done", new String(Files.readAllBytes(marker.toPath())).trim());
+        marker.delete();
+    }
+
+    @Test
+    public void nohupFlagIsKeptOnCopyAndAcceptedByConfigure() {
+        NExec a = NExec.of("sh", "-c", "true").nohup(true);
+        Assertions.assertTrue(a.isNohup());
+        Assertions.assertFalse(a.isDetach());
+        NExec b = NExec.of().copyFrom(a);
+        Assertions.assertTrue(b.isNohup());
+        Assertions.assertFalse(NExec.of("sh").isNohup());
+        NExec c = NExec.of().configure(false, "--nohup", "sh", "-c", "true");
+        Assertions.assertTrue(c.isNohup());
+    }
+
+    @Test
+    public void nohupCannotServeAGrabbedStream() {
+        NExecutionException ex = Assertions.assertThrows(NExecutionException.class, () ->
+                NExec.of("sh", "-c", "echo hi").system().nohup(true).failFast(true).grabOut().run());
+        Assertions.assertTrue(String.valueOf(ex.getMessage()).contains("detach"), ex.getMessage());
+    }
 }

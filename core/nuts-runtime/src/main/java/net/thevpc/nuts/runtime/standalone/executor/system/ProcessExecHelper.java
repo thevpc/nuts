@@ -237,6 +237,7 @@ public class ProcessExecHelper extends AbstractSyncIProcessExecHelper {
     }
 
     private boolean detach;
+    private boolean nohup;
 
     /**
      * Start the process and return at once instead of waiting for it (see {@code NExec.detach}).
@@ -246,6 +247,18 @@ public class ProcessExecHelper extends AbstractSyncIProcessExecHelper {
      */
     public ProcessExecHelper detach(boolean detach) {
         this.detach = detach;
+        return this;
+    }
+
+    /**
+     * Start like {@code nohup ... &}: detached, stdio discarded and ignoring SIGHUP so the child
+     * survives terminal close/logout. Implies detach.
+     *
+     * @param nohup true to enable nohup mode
+     * @return this
+     */
+    public ProcessExecHelper nohup(boolean nohup) {
+        this.nohup = nohup;
         return this;
     }
 
@@ -295,12 +308,15 @@ public class ProcessExecHelper extends AbstractSyncIProcessExecHelper {
                 if (trace != null) {
                     trace.flush();//.run(NutsTerminalCommand.MOVE_LINE_START);
                 }
-                if (detach) {
+                boolean background = detach || nohup;
+                if (background) {
                     requireDetachable();
                 }
+                pb.setDetach(detach);
+                pb.setNohup(nohup);
                 ProcessBuilder2 p = pb.start();
-                if (detach) {
-                    // all three streams are inherited, so nothing here has to stay alive for the process
+                if (background) {
+                    // detached: child no longer depends on this process; nohup: additionally ignores HUP
                     return NExecutionException.SUCCESS;
                 }
                 return waitResult(p);

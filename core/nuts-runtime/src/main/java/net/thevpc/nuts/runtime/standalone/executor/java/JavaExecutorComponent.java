@@ -209,10 +209,10 @@ public class JavaExecutorComponent implements NExecutorComponent {
         ));
         NExecutionType effectiveType = executionContext.executionType();
         boolean autoDetach = false;
-        if (executionContext.isDetach() && effectiveType == NExecutionType.EMBEDDED) {
-            throw new NExecutionException(NMsg.ofP("detach needs a separate process: it cannot be combined with embedded execution"), NExecutionException.ERROR_1);
+        if ((executionContext.isDetach() || executionContext.isNohup()) && effectiveType == NExecutionType.EMBEDDED) {
+            throw new NExecutionException(NMsg.ofP("detach/nohup need a separate process: they cannot be combined with embedded execution"), NExecutionException.ERROR_1);
         }
-        if (effectiveType == NExecutionType.SPAWN && !executionContext.isDetach()) {
+        if (effectiveType == NExecutionType.SPAWN && !executionContext.isDetach() && !executionContext.isNohup()) {
             EmbeddedExecPolicy.Mode mode = EmbeddedExecPolicy.consumeAndDecide(executionContext, joptions);
             if (mode == EmbeddedExecPolicy.Mode.EMBEDDED) {
                 effectiveType = NExecutionType.EMBEDDED;
