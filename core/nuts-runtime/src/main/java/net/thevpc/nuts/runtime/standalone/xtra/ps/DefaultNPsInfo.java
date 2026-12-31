@@ -11,26 +11,51 @@ import java.util.Objects;
 import java.util.Set;
 
 public class DefaultNPsInfo implements NPsInfo {
-    private String id;
-    private String name;
-    private String user;
-    private String title;
-    private String cmdLine;
-    private NpsStatus status;
-    private Set<String> statusFlags;
-    private double percentCpu;
-    private double percentMem;
-    private long virtualMemorySize;
-    private long residentSetSize;
-    private String terminal;
-    private String[] cmdLineArgs;
-    private Instant startTime;
-    private long time;
-    private NpsType type;
+    private final String id;
+    private final String parentPid;
+    private final String name;
+    private final String user;
+    private final String title;
+    private final String cmdLine;
+    private final NpsStatus status;
+    private final Set<String> statusFlags;
+    private final double percentCpu;
+    private final double percentMem;
+    private final long virtualMemorySize;
+    private final long residentSetSize;
+    private final String terminal;
+    private final String[] cmdLineArgs;
+    private final Instant startTime;
+    private final long time;
+    private final NpsType type;
+    private final long networkReceivedBytes;
+    private final long networkSentBytes;
+    private final long gpuMemoryBytes;
 
     public DefaultNPsInfo(String id, String name, String user, String title, String cmdLine, String[] cmdLineArgs,
-                          NpsStatus status, NpsType type,Set<String> statusFlags, double percentCpu, double percentMem, long virtualMemorySize, long residentSetSize, String terminal, Instant startTime, long time) {
+                          NpsStatus status, NpsType type, Set<String> statusFlags, double percentCpu, double percentMem,
+                          long virtualMemorySize, long residentSetSize, String terminal, Instant startTime, long time) {
+        this(id, "", name, user, title, cmdLine, cmdLineArgs, status, type, statusFlags, percentCpu, percentMem,
+                virtualMemorySize, residentSetSize, terminal, startTime, time, -1, -1, -1);
+    }
+
+    public DefaultNPsInfo(String id, String parentPid, String name, String user, String title, String cmdLine,
+                          String[] cmdLineArgs, NpsStatus status, NpsType type, Set<String> statusFlags,
+                          double percentCpu, double percentMem, long virtualMemorySize, long residentSetSize,
+                          String terminal, Instant startTime, long time, long networkReceivedBytes,
+                          long networkSentBytes) {
+        this(id, parentPid, name, user, title, cmdLine, cmdLineArgs, status, type, statusFlags, percentCpu, percentMem,
+                virtualMemorySize, residentSetSize, terminal, startTime, time, networkReceivedBytes,
+                networkSentBytes, -1);
+    }
+
+    public DefaultNPsInfo(String id, String parentPid, String name, String user, String title, String cmdLine,
+                          String[] cmdLineArgs, NpsStatus status, NpsType type, Set<String> statusFlags,
+                          double percentCpu, double percentMem, long virtualMemorySize, long residentSetSize,
+                          String terminal, Instant startTime, long time, long networkReceivedBytes,
+                          long networkSentBytes, long gpuMemoryBytes) {
         this.id = id;
+        this.parentPid = parentPid == null ? "" : parentPid;
         this.name = name;
         this.user = user;
         this.title = title;
@@ -46,6 +71,9 @@ public class DefaultNPsInfo implements NPsInfo {
         this.status = status;
         this.statusFlags = statusFlags;
         this.type = type;
+        this.networkReceivedBytes = networkReceivedBytes;
+        this.networkSentBytes = networkSentBytes;
+        this.gpuMemoryBytes = gpuMemoryBytes;
     }
 
     public NpsType type() {
@@ -65,6 +93,11 @@ public class DefaultNPsInfo implements NPsInfo {
     @Override
     public String pid() {
         return id;
+    }
+
+    @Override
+    public String parentPid() {
+        return parentPid;
     }
 
     @Override
@@ -128,13 +161,29 @@ public class DefaultNPsInfo implements NPsInfo {
     }
 
     @Override
+    public long networkReceivedBytes() {
+        return networkReceivedBytes;
+    }
+
+    @Override
+    public long networkSentBytes() {
+        return networkSentBytes;
+    }
+
+    @Override
+    public long gpuMemoryBytes() {
+        return gpuMemoryBytes;
+    }
+
+    @Override
     public String toString() {
         return "NPsInfo{" +
-                "id=" + NLiteral.of(id).toStringLiteral()  +
-                ", name=" + NLiteral.of(name).toStringLiteral()  +
-                ", user=" + NLiteral.of(user).toStringLiteral()  +
-                ", title=" + NLiteral.of(title).toStringLiteral()  +
-                ", cmdLine=" + NLiteral.of(cmdLine).toStringLiteral()  +
+                "id=" + NLiteral.of(id).toStringLiteral() +
+                ", parentPid=" + NLiteral.of(parentPid).toStringLiteral() +
+                ", name=" + NLiteral.of(name).toStringLiteral() +
+                ", user=" + NLiteral.of(user).toStringLiteral() +
+                ", title=" + NLiteral.of(title).toStringLiteral() +
+                ", cmdLine=" + NLiteral.of(cmdLine).toStringLiteral() +
                 ", type=" + type +
                 ", status=" + status +
                 ", flags=" + statusFlags +
@@ -142,10 +191,13 @@ public class DefaultNPsInfo implements NPsInfo {
                 ", percentMem=" + percentMem +
                 ", virtualMemorySize=" + virtualMemorySize +
                 ", residentSetSize=" + residentSetSize +
-                ", terminal=" + NLiteral.of(terminal).toStringLiteral()  +
+                ", terminal=" + NLiteral.of(terminal).toStringLiteral() +
                 ", cmdLineArgs=" + Arrays.toString(cmdLineArgs) +
                 ", startTime=" + startTime +
                 ", time=" + time +
+                ", networkReceivedBytes=" + networkReceivedBytes +
+                ", networkSentBytes=" + networkSentBytes +
+                ", gpuMemoryBytes=" + gpuMemoryBytes +
                 '}';
     }
 
@@ -153,11 +205,32 @@ public class DefaultNPsInfo implements NPsInfo {
     public boolean equals(Object o) {
         if (o == null || getClass() != o.getClass()) return false;
         DefaultNPsInfo that = (DefaultNPsInfo) o;
-        return Double.compare(percentCpu, that.percentCpu) == 0 && Double.compare(percentMem, that.percentMem) == 0 && virtualMemorySize == that.virtualMemorySize && residentSetSize == that.residentSetSize && time == that.time && Objects.equals(id, that.id) && Objects.equals(name, that.name) && Objects.equals(user, that.user) && Objects.equals(title, that.title) && Objects.equals(cmdLine, that.cmdLine) && status == that.status && Objects.equals(statusFlags, that.statusFlags) && Objects.equals(terminal, that.terminal) && Objects.deepEquals(cmdLineArgs, that.cmdLineArgs) && Objects.equals(startTime, that.startTime);
+        return Double.compare(percentCpu, that.percentCpu) == 0
+                && Double.compare(percentMem, that.percentMem) == 0
+                && virtualMemorySize == that.virtualMemorySize
+                && residentSetSize == that.residentSetSize
+                && time == that.time
+                && networkReceivedBytes == that.networkReceivedBytes
+                && networkSentBytes == that.networkSentBytes
+                && gpuMemoryBytes == that.gpuMemoryBytes
+                && Objects.equals(id, that.id)
+                && Objects.equals(parentPid, that.parentPid)
+                && Objects.equals(name, that.name)
+                && Objects.equals(user, that.user)
+                && Objects.equals(title, that.title)
+                && Objects.equals(cmdLine, that.cmdLine)
+                && status == that.status
+                && type == that.type
+                && Objects.equals(statusFlags, that.statusFlags)
+                && Objects.equals(terminal, that.terminal)
+                && Objects.deepEquals(cmdLineArgs, that.cmdLineArgs)
+                && Objects.equals(startTime, that.startTime);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(id, name, user, title, cmdLine, status, statusFlags, percentCpu, percentMem, virtualMemorySize, residentSetSize, terminal, Arrays.hashCode(cmdLineArgs), startTime, time);
+        return Objects.hash(id, parentPid, name, user, title, cmdLine, status, type, statusFlags, percentCpu,
+                percentMem, virtualMemorySize, residentSetSize, terminal, Arrays.hashCode(cmdLineArgs), startTime,
+                time, networkReceivedBytes, networkSentBytes, gpuMemoryBytes);
     }
 }

@@ -12,6 +12,10 @@ import java.util.stream.Collectors;
 
 public class DefaultNPsInfoBuilder implements NBlankable {
     private String id;
+    private String parentPid;
+    private long networkReceivedBytes = -1;
+    private long networkSentBytes = -1;
+    private long gpuMemoryBytes = -1;
     private String name;
     private String user;
     private String title;
@@ -32,6 +36,12 @@ public class DefaultNPsInfoBuilder implements NBlankable {
     @Override
     public boolean isBlank() {
         if(!NBlankable.isBlank(id)){
+            return false;
+        }
+        if(!NBlankable.isBlank(parentPid)){
+            return false;
+        }
+        if(networkReceivedBytes >= 0 || networkSentBytes >= 0 || gpuMemoryBytes >= 0){
             return false;
         }
         if(!NBlankable.isBlank(name)){
@@ -84,6 +94,42 @@ public class DefaultNPsInfoBuilder implements NBlankable {
 
     public String getPid() {
         return id;
+    }
+
+    public String getParentPid() {
+        return parentPid;
+    }
+
+    public DefaultNPsInfoBuilder setParentPid(String parentPid) {
+        this.parentPid = parentPid;
+        return this;
+    }
+
+    public long getNetworkReceivedBytes() {
+        return networkReceivedBytes;
+    }
+
+    public DefaultNPsInfoBuilder setNetworkReceivedBytes(long networkReceivedBytes) {
+        this.networkReceivedBytes = networkReceivedBytes;
+        return this;
+    }
+
+    public long getNetworkSentBytes() {
+        return networkSentBytes;
+    }
+
+    public DefaultNPsInfoBuilder setNetworkSentBytes(long networkSentBytes) {
+        this.networkSentBytes = networkSentBytes;
+        return this;
+    }
+
+    public long getGpuMemoryBytes() {
+        return gpuMemoryBytes;
+    }
+
+    public DefaultNPsInfoBuilder setGpuMemoryBytes(long gpuMemoryBytes) {
+        this.gpuMemoryBytes = gpuMemoryBytes;
+        return this;
     }
 
     public NpsType getType() {
@@ -231,11 +277,12 @@ public class DefaultNPsInfoBuilder implements NBlankable {
     }
 
     public NPsInfo build() {
-        return new DefaultNPsInfo(id, NStringUtils.stripToNull(name), user, title, cmdLine, cmdLineArgs,
+        return new DefaultNPsInfo(id, parentPid, NStringUtils.stripToNull(name), user, title, cmdLine, cmdLineArgs,
                 status == null ? NpsStatus.UNKNOWN : status,
                 type == null ? NpsType.UNKNOWN : type,
                 statusFlags == null ? Collections.emptySet() : Collections.unmodifiableSet(new TreeSet<>(statusFlags.stream().filter(Objects::nonNull).map(NStringUtils::strip).collect(Collectors.toSet()))),
-                percentCpu, percentMem, virtualMemorySize, residentSetSize, terminal, startTime, time);
+                percentCpu, percentMem, virtualMemorySize, residentSetSize, terminal, startTime, time,
+                networkReceivedBytes, networkSentBytes, gpuMemoryBytes);
     }
 
     @Override

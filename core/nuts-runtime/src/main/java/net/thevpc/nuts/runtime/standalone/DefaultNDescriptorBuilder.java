@@ -347,7 +347,7 @@ public class DefaultNDescriptorBuilder implements NDescriptorBuilder {
         if (value == null) {
             _propertiesBuilder.remove(pp);
         } else {
-            properties.add(pp);
+            _propertiesBuilder.add(pp);
         }
         _updateProperties();
         return this;

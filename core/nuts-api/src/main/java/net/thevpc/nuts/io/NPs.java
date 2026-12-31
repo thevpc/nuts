@@ -66,6 +66,50 @@ public interface NPs extends NComponent, NConnectionStringAware {
     NPs platformFamily(NRuntimeDistributionFamily processType);
 
     /**
+     * Enables best-effort per-process network byte accounting. Supported
+     * platforms populate {@link NPsInfo#networkReceivedBytes()} and
+     * {@link NPsInfo#networkSentBytes()}; others leave them {@code -1}.
+     * Disabled by default because collecting socket counters may spawn a
+     * platform helper.
+     *
+     * @param includeNetwork whether to collect socket byte counters
+     * @return this instance
+     */
+    default NPs includeNetwork(boolean includeNetwork) {
+        return this;
+    }
+
+    /**
+     * Whether per-process network accounting was requested.
+     *
+     * @return true when enabled
+     */
+    default boolean isIncludeNetwork() {
+        return false;
+    }
+
+    /**
+     * Enables best-effort per-process GPU memory accounting. Supported
+     * platforms populate {@link NPsInfo#gpuMemoryBytes()}; others leave it
+     * {@code -1}. Disabled by default because it may query a vendor tool.
+     *
+     * @param includeGpuMemory whether to collect per-process GPU memory
+     * @return this instance
+     */
+    default NPs includeGpuMemory(boolean includeGpuMemory) {
+        return this;
+    }
+
+    /**
+     * Whether per-process GPU memory accounting was requested.
+     *
+     * @return true when enabled
+     */
+    default boolean isIncludeGpuMemory() {
+        return false;
+    }
+
+    /**
      * list all processes of type {@link #platformFamily()}
      *
      * @return list all processes of type {@link #platformFamily()}

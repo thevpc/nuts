@@ -78,7 +78,7 @@ public class LinuxPsParser {
                     pi.setTime(PosixPsParser.parseTime(sb.readUntil(spaces)));
                     sb.readWhile(spaces);
 
-                    String cmd = sb.readUntil(spaces);
+                    String cmd = sb.readUntil(c -> false);
                     sb.readWhile(spaces);
                     if (cmd == null) {
                         pi.setType(NpsType.UNKNOWN);

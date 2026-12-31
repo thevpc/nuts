@@ -45,6 +45,51 @@ public interface NPsInfo {
     String pid();
 
     /**
+     * Parent process id, when reported by the platform.
+     *
+     * @return parent process id, or an empty string when unknown
+     */
+    @NGetter
+    default String parentPid() {
+        return "";
+    }
+
+    /**
+     * Cumulative bytes received on sockets currently attributed to this
+     * process, when per-process network accounting is enabled and supported.
+     * Negative means unavailable.
+     *
+     * @return received bytes, or {@code -1} when unavailable
+     */
+    @NGetter
+    default long networkReceivedBytes() {
+        return -1;
+    }
+
+    /**
+     * Cumulative bytes sent on sockets currently attributed to this process,
+     * when per-process network accounting is enabled and supported. Negative
+     * means unavailable.
+     *
+     * @return sent bytes, or {@code -1} when unavailable
+     */
+    @NGetter
+    default long networkSentBytes() {
+        return -1;
+    }
+
+    /**
+     * GPU memory currently attributed to this process, when GPU process
+     * accounting is enabled and supported. Negative means unavailable.
+     *
+     * @return GPU memory in bytes, or {@code -1} when unavailable
+     */
+    @NGetter
+    default long gpuMemoryBytes() {
+        return -1;
+    }
+
+    /**
      * Process Name.
      * This should represent Fully Qualified Java Main Class Name for java processes.
      *

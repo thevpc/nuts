@@ -21,6 +21,18 @@ import java.util.regex.Pattern;
 
 public class PosixPsParser {
 
+    private final boolean hasPpid;
+    private final boolean lstartFull;
+
+    public PosixPsParser() {
+        this(false, false);
+    }
+
+    public PosixPsParser(boolean hasPpid, boolean lstartFull) {
+        this.hasPpid = hasPpid;
+        this.lstartFull = lstartFull;
+    }
+
     // PERF-08: immutable parsers shared across all ps rows
     private static final Pattern HHMM_PATTERN = Pattern.compile("[0-9]+:[0-9]+");
     private static final Pattern YEAR_PATTERN = Pattern.compile("[0-9]{4}");
@@ -64,6 +76,11 @@ public class PosixPsParser {
                     pi.setId(sb.readUntil(spaces));
                     sb.readWhile(spaces);
 
+                    if (hasPpid) {
+                        pi.setParentPid(sb.readUntil(spaces));
+                        sb.readWhile(spaces);
+                    }
+
                     pi.setPercentCpu(NLiteral.of(sb.readUntil(spaces)).asDouble().orElse(0.0));
                     sb.readWhile(spaces);
 
@@ -86,13 +103,17 @@ public class PosixPsParser {
                     pi.setStatus(parseStat(stat, s));
                     pi.setStatusFlags(s);
 
-                    pi.setStartTime(parseStartDateAux(sb.readUntil(spaces)));
+                    if (lstartFull) {
+                        pi.setStartTime(parseStartDateLong(sb.readCount(24)));
+                    } else {
+                        pi.setStartTime(parseStartDateAux(sb.readUntil(spaces)));
+                    }
                     sb.readWhile(spaces);
 
                     pi.setTime(parseTime(sb.readUntil(spaces)));
                     sb.readWhile(spaces);
 
-                    String cmd = sb.readUntil(spaces);
+                    String cmd = sb.readUntil(c -> false);
                     sb.readWhile(spaces);
                     if (cmd == null) {
                         pi.setType(NpsType.UNKNOWN);

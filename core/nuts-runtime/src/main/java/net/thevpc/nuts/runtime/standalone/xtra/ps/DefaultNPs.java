@@ -36,6 +36,8 @@ public class DefaultNPs implements NPs {
     private NRuntimeDistributionFamily platformFamily;
     private NConnectionString connectionString;
     private boolean failFast;
+    private boolean includeNetwork;
+    private boolean includeGpuMemory;
 
     public DefaultNPs() {
     }
@@ -43,6 +45,28 @@ public class DefaultNPs implements NPs {
     @Override
     public boolean isFailFast() {
         return failFast;
+    }
+
+    @Override
+    public NPs includeNetwork(boolean includeNetwork) {
+        this.includeNetwork = includeNetwork;
+        return this;
+    }
+
+    @Override
+    public boolean isIncludeNetwork() {
+        return includeNetwork;
+    }
+
+    @Override
+    public NPs includeGpuMemory(boolean includeGpuMemory) {
+        this.includeGpuMemory = includeGpuMemory;
+        return this;
+    }
+
+    @Override
+    public boolean isIncludeGpuMemory() {
+        return includeGpuMemory;
     }
 
     @Override
@@ -197,6 +221,16 @@ public class DefaultNPs implements NPs {
     private NStream<NPsInfo> getResultListOS(NEnv target, NOsFamily cmdOsFamily) {
         switch (cmdOsFamily) {
             case LINUX: {
+                if (NBlankable.isBlank(connectionString)) {
+                    try {
+                        List<NPsInfo> local = new LinuxProcPsCollector().collect(isIncludeNetwork(), isIncludeGpuMemory());
+                        if (!local.isEmpty()) {
+                            return NStream.ofIterable(local);
+                        }
+                    } catch (Throwable ignored) {
+                        // fall back to ps below
+                    }
+                }
                 NExec u = NExec.of()
                         .in(NExecInput.ofNull())
                         .at(connectionString)
@@ -212,11 +246,11 @@ public class DefaultNPs implements NPs {
                 NExec u = NExec.of()
                         .in(NExecInput.ofNull())
                         .at(connectionString)
-                        .command("ps", "aux")
+                        .command("ps", "-axo", "user,pid,ppid,%cpu,%mem,vsz,rss,tty,stat,lstart,time,command")
                         .grabErr()
                         .failFast(isFailFast())
                         .grabOut();
-                return new PosixPsParser().parse(new StringReader(u.grabbedOut()));
+                return new PosixPsParser(true, true).parse(new StringReader(u.grabbedOut()));
             }
             case WINDOWS: {
                 final int IMPL_WmiObject_Win32_Process_Csv = 1;

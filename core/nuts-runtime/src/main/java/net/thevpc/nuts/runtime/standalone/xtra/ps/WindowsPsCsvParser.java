@@ -125,6 +125,11 @@ public class WindowsPsCsvParser {
                     empty = false;
                     break;
                 }
+                case "PPID": {
+                    v.setParentPid(value);
+                    empty = false;
+                    break;
+                }
                 case "TIME": {
                     String normalized = value.replace(',', '.');
                     BigDecimal seconds = new BigDecimal(normalized);

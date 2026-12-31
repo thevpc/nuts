@@ -83,6 +83,9 @@ public final class JavaExecutorOptions {
         Path path = def.content().flatMap(NPath::toPath).orNull();
         this.dir = dir;
         this.execArgs = executorOptions;
+        // Application-declared JVM defaults from the artifact descriptor/POM (nuts.jvmOptions).
+        // Added before user executor options so explicit --jvm-* / -D flags still come last and win.
+        getJvmArgs().addAll(descriptorJvmOptions(def));
 
         NCmdLine cmdLine = NCmdLine.of(getExecArgs()).expandSimpleOptions(false);
         NArg a;
@@ -366,6 +369,56 @@ public final class JavaExecutorOptions {
                 }
             }
         }
+    }
+
+    /**
+     * Reads JVM options declared by the application descriptor. Maven projects
+     * set the {@code nuts.jvmOptions} property (aliases: {@code nuts.jvm-options},
+     * {@code nuts.jvm.options}, {@code nuts.javaOptions}); a whitespace-separated
+     * option list is parsed with shell-like quoting. Conditional profile
+     * properties are ignored.
+     */
+    static List<String> descriptorJvmOptions(NDefinition def) {
+        List<String> result = new ArrayList<String>();
+        if (def == null) {
+            return result;
+        }
+        NDescriptor desc = def.descriptor();
+        if (desc == null) {
+            return result;
+        }
+        List<NDescriptorProperty> props = desc.properties();
+        if (props == null) {
+            return result;
+        }
+        for (NDescriptorProperty p : props) {
+            if (p == null) {
+                continue;
+            }
+            String n = p.name();
+            if (!("nuts.jvmOptions".equals(n)
+                    || "nuts.jvm-options".equals(n)
+                    || "nuts.jvm.options".equals(n)
+                    || "nuts.javaOptions".equals(n))) {
+                continue;
+            }
+            if (p.condition() != null && !p.condition().isBlank()) {
+                continue;
+            }
+            if (p.value() == null) {
+                continue;
+            }
+            String v = p.value().asString().orNull();
+            if (NBlankable.isBlank(v)) {
+                continue;
+            }
+            for (String token : NCmdLine.ofDefault(v.trim()).toStringArray()) {
+                if (!NBlankable.isBlank(token)) {
+                    result.add(token);
+                }
+            }
+        }
+        return result;
     }
 
     private boolean isJvmOption(NArg extraMayBeJvmOption, NVersion nVersion) {

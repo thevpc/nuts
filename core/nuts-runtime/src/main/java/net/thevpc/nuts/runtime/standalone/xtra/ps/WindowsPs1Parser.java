@@ -106,6 +106,11 @@ public class WindowsPs1Parser {
                             empty = false;
                             break;
                         }
+                        case "PPID": {
+                            v.setParentPid(value);
+                            empty = false;
+                            break;
+                        }
                         case "TIME": {
                             String normalized = value.replace(',', '.');
                             BigDecimal seconds = new BigDecimal(normalized);
