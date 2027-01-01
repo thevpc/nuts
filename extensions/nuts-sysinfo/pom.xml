@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>net.thevpc.nuts</groupId>
+        <artifactId>nuts-parent</artifactId>
+        <version>1.2.0.0</version>
+        <relativePath>../../parent/pom.xml</relativePath>
+    </parent>
+    <artifactId>nuts-sysinfo</artifactId>
+    <version>1.2.0.0</version>
+    <packaging>jar</packaging>
+    <name>Nuts System Info Extension</name>
+    <description>Reusable low-level system metric samplers and parsers (Linux /proc, Windows CIM, macOS BSD, JVM MXBean)</description>
+    <properties>
+        <nuts.java>17</nuts.java>
+        <nuts.extension>true</nuts.extension>
+        <maven.compiler.release>17</maven.compiler.release>
+        <maven.compiler.source>17</maven.compiler.source>
+        <maven.compiler.target>17</maven.compiler.target>
+    </properties>
+    <dependencies>
+        <dependency>
+            <groupId>net.thevpc.nuts</groupId>
+            <artifactId>nuts</artifactId>
+            <version>${nuts.api.version}</version>
+        </dependency>
+    </dependencies>
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <release>17</release>
+                    <source>17</source>
+                    <target>17</target>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <configuration>
+                    <archive>
+                        <manifestEntries>
+                            <Automatic-Module-Name>net.thevpc.nuts.ext.sysinfo</Automatic-Module-Name>
+                        </manifestEntries>
+                    </archive>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

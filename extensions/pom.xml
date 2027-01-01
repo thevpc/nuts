@@ -11,5 +11,6 @@
         <module>nuts-term</module>
         <module>nuts-ssh</module>
         <module>nuts-compression</module>
+        <module>nuts-sysinfo</module>
     </modules>
 </project>
