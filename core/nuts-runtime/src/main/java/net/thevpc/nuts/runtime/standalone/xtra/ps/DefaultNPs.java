@@ -19,6 +19,7 @@ import net.thevpc.nuts.runtime.standalone.util.stream.NStreamBase;
 import net.thevpc.nuts.text.NMsg;
 import net.thevpc.nuts.util.NBlankable;
 import net.thevpc.nuts.io.NProcessDetails;
+import net.thevpc.nuts.io.NProcessSocket;
 import net.thevpc.nuts.io.NPsInfo;
 import net.thevpc.nuts.io.NPs;
 
@@ -245,6 +246,20 @@ public class DefaultNPs implements NPs {
                     .exitCode() == 0;
         }
         return false;
+    }
+
+    @Override
+    public List<NProcessSocket> networkSockets() {
+        if (!NBlankable.isBlank(connectionString)) {
+            return Collections.emptyList();
+        }
+        try {
+            if (NEnv.of().osFamily() == NOsFamily.LINUX) {
+                return new LinuxNetworkSocketsCollector().collect();
+            }
+        } catch (Throwable ignored) {
+        }
+        return Collections.emptyList();
     }
 
     @Override

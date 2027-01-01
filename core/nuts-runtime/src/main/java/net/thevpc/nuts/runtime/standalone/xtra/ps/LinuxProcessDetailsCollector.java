@@ -51,7 +51,7 @@ public final class LinuxProcessDetailsCollector {
         List<NProcessOpenFile> openFiles = readOpenFiles(dir);
         List<NProcessMemoryMap> maps = readMemoryMaps(dir);
         Map<String, String> env = readEnvironment(dir);
-        List<NProcessSocket> sockets = readSockets(openFiles, dir);
+        List<NProcessSocket> sockets = readSockets(openFiles, dir, processId);
         boolean available = openFiles.size() > 0 || maps.size() > 0 || env.size() > 0
                 || Files.isReadable(dir.resolve("stat")) || Files.isReadable(dir.resolve("status"));
         return new NProcessDetails(processId, available, openFiles, maps, sockets, env);
@@ -130,7 +130,7 @@ public final class LinuxProcessDetailsCollector {
         return out;
     }
 
-    private List<NProcessSocket> readSockets(List<NProcessOpenFile> openFiles, Path dir) {
+    private List<NProcessSocket> readSockets(List<NProcessOpenFile> openFiles, Path dir, String processId) {
         Set<String> inodes = new HashSet<String>();
         for (NProcessOpenFile f : openFiles) {
             String t = f.target();
@@ -142,11 +142,12 @@ public final class LinuxProcessDetailsCollector {
             return Collections.emptyList();
         }
         Path net = dir.resolve("net");
+        String comm = readComm(dir, processId);
         List<NProcessSocket> out = new ArrayList<NProcessSocket>();
-        readSocketTable(net.resolve("tcp"), "TCP", inodes, out);
-        readSocketTable(net.resolve("tcp6"), "TCP6", inodes, out);
-        readSocketTable(net.resolve("udp"), "UDP", inodes, out);
-        readSocketTable(net.resolve("udp6"), "UDP6", inodes, out);
+        readSocketTable(net.resolve("tcp"), "TCP", inodes, out, processId, comm);
+        readSocketTable(net.resolve("tcp6"), "TCP6", inodes, out, processId, comm);
+        readSocketTable(net.resolve("udp"), "UDP", inodes, out, processId, comm);
+        readSocketTable(net.resolve("udp6"), "UDP6", inodes, out, processId, comm);
         Collections.sort(out, new Comparator<NProcessSocket>() {
             @Override
             public int compare(NProcessSocket a, NProcessSocket b) {
@@ -160,7 +161,8 @@ public final class LinuxProcessDetailsCollector {
         return out;
     }
 
-    private void readSocketTable(Path file, String protocol, Set<String> inodes, List<NProcessSocket> out) {
+    private void readSocketTable(Path file, String protocol, Set<String> inodes, List<NProcessSocket> out,
+                                 String processId, String processName) {
         List<String> lines = readLines(file);
         for (String line : lines) {
             String trimmed = line.trim();
@@ -178,8 +180,22 @@ public final class LinuxProcessDetailsCollector {
             String local = decodeEndpoint(p[1], protocol.endsWith("6"));
             String remote = decodeEndpoint(p[2], protocol.endsWith("6"));
             String state = decodeState(p[3]);
-            out.add(new NProcessSocket(protocol, local, remote, state, inode));
+            out.add(new NProcessSocket(protocol, local, remote, state, inode, processId, processName));
         }
+    }
+
+    static String readComm(Path dir, String processId) {
+        try {
+            Path comm = dir.resolve("comm");
+            if (Files.isReadable(comm)) {
+                String s = new String(Files.readAllBytes(comm), StandardCharsets.UTF_8).trim();
+                if (!s.isEmpty()) {
+                    return s;
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return processId == null ? "" : processId;
     }
 
     /** Decodes Linux {@code /proc/net/*} hex address:port into a printable endpoint. */

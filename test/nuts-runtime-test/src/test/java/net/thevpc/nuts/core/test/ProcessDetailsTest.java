@@ -6,6 +6,7 @@ import net.thevpc.nuts.io.NProcessMemoryMap;
 import net.thevpc.nuts.io.NProcessOpenFile;
 import net.thevpc.nuts.io.NProcessSocket;
 import net.thevpc.nuts.runtime.standalone.xtra.ps.DefaultNPs;
+import net.thevpc.nuts.runtime.standalone.xtra.ps.LinuxNetworkSocketsCollector;
 import net.thevpc.nuts.runtime.standalone.xtra.ps.LinuxProcessDetailsCollector;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
@@ -115,5 +116,44 @@ public class ProcessDetailsTest {
         assertFalse(d.environment().isEmpty(), "environment variables are listed");
         assertNotNull(new NProcessOpenFile("1", "/tmp/x").toString());
         assertNotNull(new NProcessSocket("TCP", "127.0.0.1:1", "127.0.0.1:2", "ESTABLISHED", "1").toString());
+    }
+
+    @Test
+    public void systemNetworkSocketsMapsOwnersAndDecodesEndpoints(@TempDir Path tmp) throws Exception {
+        Path proc = tmp.resolve("proc");
+        Path net = proc.resolve("net");
+        Files.createDirectories(net);
+        Files.write(net.resolve("tcp"),
+                ("  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n"
+                        + "   0: 0100007F:1F90 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 12345 1 0 100 0 0 10 0\n"
+                        + "   1: 0100007F:9999 0200007F:01BB 01 00000000:00000000 00:00000000 00000000  1000        0 99999 1 0 100 0 0 10 0\n")
+                        .getBytes(StandardCharsets.UTF_8));
+        Path pidDir = proc.resolve("123");
+        Path fd = pidDir.resolve("fd");
+        Files.createDirectories(fd);
+        Files.write(pidDir.resolve("comm"), "worker\n".getBytes(StandardCharsets.UTF_8));
+        Files.createSymbolicLink(fd.resolve("4"), Paths.get("socket:[12345]"));
+
+        List<NProcessSocket> sockets = new LinuxNetworkSocketsCollector(proc).collect();
+        assertEquals(2, sockets.size());
+        NProcessSocket first = sockets.get(0);
+        assertTrue(first.listening(), "listening sockets sort first");
+        assertEquals("TCP", first.protocol());
+        assertEquals("127.0.0.1:8080", first.localAddress());
+        assertEquals("0.0.0.0:0", first.remoteAddress());
+        assertEquals("LISTEN", first.state());
+        assertEquals("12345", first.inode());
+        assertEquals("123", first.processId());
+        assertEquals("worker", first.processName());
+        assertEquals("123", "123".equals(first.processId()) ? "123" : first.processId());
+
+        NProcessSocket second = sockets.get(1);
+        assertFalse(second.listening());
+        assertEquals("127.0.0.1:39321", second.localAddress());
+        assertEquals("127.0.0.2:443", second.remoteAddress());
+        assertEquals("ESTABLISHED", second.state());
+        assertEquals("", second.processId(), "unowned socket is still listed");
+        assertEquals("", second.processName());
+        assertTrue(new LinuxNetworkSocketsCollector(proc.resolve("missing")).collect().isEmpty());
     }
 }

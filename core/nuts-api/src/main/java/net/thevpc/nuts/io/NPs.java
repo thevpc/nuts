@@ -187,6 +187,17 @@ public interface NPs extends NComponent, NConnectionStringAware {
     }
 
     /**
+     * System-wide socket inventory (TCP/UDP listening ports and connections)
+     * with owning process ids/names where resolvable. Intended for on-demand
+     * network inspector views; unsupported/remote targets return an empty list.
+     *
+     * @return sockets, never null
+     */
+    default java.util.List<NProcessSocket> networkSockets() {
+        return java.util.Collections.emptyList();
+    }
+
+    /**
      * update fail fast flag
      *
      * @param failFast value
