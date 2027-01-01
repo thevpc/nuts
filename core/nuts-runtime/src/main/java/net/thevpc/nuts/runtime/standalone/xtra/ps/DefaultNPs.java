@@ -240,7 +240,8 @@ public class DefaultNPs implements NPs {
                         .failFast(isFailFast())
                         .grabOut();
                 String grabbedOutString = u.grabbedOut();
-                return new LinuxPsParser().parse(new StringReader(grabbedOutString));
+                return new LinuxPsParser(NBlankable.isBlank(connectionString))
+                        .parse(new StringReader(grabbedOutString));
             }
             case UNIX:
             case MACOS: {
@@ -252,7 +253,8 @@ public class DefaultNPs implements NPs {
                         .grabErr()
                         .failFast(isFailFast())
                         .grabOut();
-                return new PosixPsParser(true, true).parse(new StringReader(u.grabbedOut()));
+                return new PosixPsParser(true, true, NBlankable.isBlank(connectionString))
+                        .parse(new StringReader(u.grabbedOut()));
             }
             case WINDOWS: {
                 final int IMPL_WmiObject_Win32_Process_Csv = 1;
@@ -332,6 +334,7 @@ public class DefaultNPs implements NPs {
                                 parsedCmdLine = NCmdLine.of(cmdLineString, null).toStringArray();
                             }
                             p.setId(pid)
+                                    .setLocalProcess(!remote)
                                     .setName(cls)
                                     .setCmdLine(cmdLineString)
                                     .setCmdLineArgs(parsedCmdLine);

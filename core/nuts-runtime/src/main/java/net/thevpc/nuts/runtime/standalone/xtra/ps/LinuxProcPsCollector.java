@@ -214,6 +214,10 @@ public class LinuxProcPsCollector {
         b.setNetworkReceivedBytes(netReceived);
         b.setNetworkSentBytes(netSent);
         b.setGpuMemoryBytes(gpuMemoryBytes);
+        b.setCgroupPath(cached.cgroup.cgroupPath());
+        b.setSystemdUnit(cached.cgroup.systemdUnit());
+        b.setContainerRuntime(cached.cgroup.containerRuntime());
+        b.setContainerId(cached.cgroup.containerId());
         return b.build();
     }
 
@@ -279,7 +283,15 @@ public class LinuxProcPsCollector {
         if (user == null || user.isEmpty()) {
             user = uid >= 0 ? String.valueOf(uid) : "?";
         }
-        return new CachedProc(startTicks, user, comm, name, cmdLine, cmdArgs, type);
+        ProcessCgroup cg = ProcessCgroup.empty();
+        try {
+            Path cgFile = dir.resolve("cgroup");
+            if (Files.isRegularFile(cgFile)) {
+                cg = ProcessCgroup.parse(new String(Files.readAllBytes(cgFile), StandardCharsets.UTF_8));
+            }
+        } catch (Throwable ignored) {
+        }
+        return new CachedProc(startTicks, user, comm, name, cmdLine, cmdArgs, type, cg);
     }
 
     private static final class CachedProc {
@@ -290,8 +302,10 @@ public class LinuxProcPsCollector {
         final String cmdLine;
         final String[] cmdArgs;
         final NpsType type;
+        final ProcessCgroup cgroup;
 
-        CachedProc(long startTicks, String user, String comm, String name, String cmdLine, String[] cmdArgs, NpsType type) {
+        CachedProc(long startTicks, String user, String comm, String name, String cmdLine, String[] cmdArgs,
+                   NpsType type, ProcessCgroup cgroup) {
             this.startTicks = startTicks;
             this.user = user;
             this.comm = comm;
@@ -299,6 +313,7 @@ public class LinuxProcPsCollector {
             this.cmdLine = cmdLine;
             this.cmdArgs = cmdArgs;
             this.type = type;
+            this.cgroup = cgroup;
         }
     }
 

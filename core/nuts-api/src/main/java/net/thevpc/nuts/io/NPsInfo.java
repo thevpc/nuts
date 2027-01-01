@@ -90,6 +90,84 @@ public interface NPsInfo {
     }
 
     /**
+     * JVM launch details when this is a Java process and inspection is enabled.
+     *
+     * @return Java process info, or {@code null} for non-Java processes
+     */
+    @NGetter
+    default NJavaProcessInfo javaProcess() {
+        return null;
+    }
+
+    /**
+     * Linux cgroup path of the process, e.g.
+     * {@code /user.slice/user-1000.slice/session-2.scope}.
+     *
+     * @return cgroup path, or empty string when unavailable
+     */
+    @NGetter
+    default String cgroupPath() {
+        return "";
+    }
+
+    /**
+     * Systemd service/scope unit owning the process, when applicable.
+     *
+     * @return systemd unit, or empty string when unavailable
+     */
+    @NGetter
+    default String systemdUnit() {
+        return "";
+    }
+
+    /**
+     * Container runtime of the process ({@code docker}, {@code podman},
+     * {@code container}), when applicable.
+     *
+     * @return container runtime, or empty string
+     */
+    @NGetter
+    default String containerRuntime() {
+        return "";
+    }
+
+    /**
+     * Container id prefix when the process runs inside a container.
+     *
+     * @return container id, or empty string
+     */
+    @NGetter
+    default String containerId() {
+        return "";
+    }
+
+    /**
+     * Normalized service/container grouping label: {@code runtime:id} for
+     * containers, the systemd unit for services/scopes, the fallback cgroup
+     * leaf for other cgroups, or empty when cgroup information is unavailable.
+     *
+     * @return grouping label, or empty string
+     */
+    @NGetter
+    default String serviceGroup() {
+        String runtime = containerRuntime();
+        String id = containerId();
+        if (!runtime.isEmpty() && !id.isEmpty()) {
+            return runtime + ":" + id;
+        }
+        String unit = systemdUnit();
+        if (!unit.isEmpty()) {
+            return unit.replaceFirst("^app-", "").replaceFirst("\\.scope$", "");
+        }
+        String path = cgroupPath();
+        if (path.isEmpty() || "/".equals(path)) {
+            return "";
+        }
+        int slash = path.lastIndexOf('/');
+        return slash >= 0 && slash < path.length() - 1 ? path.substring(slash + 1) : path;
+    }
+
+    /**
      * Process Name.
      * This should represent Fully Qualified Java Main Class Name for java processes.
      *

@@ -31,6 +31,13 @@ public class DefaultNPsInfoBuilder implements NBlankable {
     private NpsStatus status;
     private NpsType type;
     private Set<String> statusFlags;
+    private String cgroupPath = "";
+    private String systemdUnit = "";
+    private String containerRuntime = "";
+    private String containerId = "";
+    private boolean localProcess = true;
+    private net.thevpc.nuts.io.NJavaProcessInfo javaProcess;
+    private boolean javaProcessResolved;
 
 
     @Override
@@ -90,6 +97,76 @@ public class DefaultNPsInfoBuilder implements NBlankable {
             return false;
         }
         return true;
+    }
+
+    public String getCgroupPath() {
+        return cgroupPath;
+    }
+
+    public DefaultNPsInfoBuilder setCgroupPath(String cgroupPath) {
+        this.cgroupPath = cgroupPath == null ? "" : cgroupPath;
+        return this;
+    }
+
+    public String getSystemdUnit() {
+        return systemdUnit;
+    }
+
+    public DefaultNPsInfoBuilder setSystemdUnit(String systemdUnit) {
+        this.systemdUnit = systemdUnit == null ? "" : systemdUnit;
+        return this;
+    }
+
+    public String getContainerRuntime() {
+        return containerRuntime;
+    }
+
+    public DefaultNPsInfoBuilder setContainerRuntime(String containerRuntime) {
+        this.containerRuntime = containerRuntime == null ? "" : containerRuntime;
+        return this;
+    }
+
+    public String getContainerId() {
+        return containerId;
+    }
+
+    public DefaultNPsInfoBuilder setContainerId(String containerId) {
+        this.containerId = containerId == null ? "" : containerId;
+        return this;
+    }
+
+    public boolean isLocalProcess() {
+        return localProcess;
+    }
+
+    public DefaultNPsInfoBuilder setLocalProcess(boolean localProcess) {
+        this.localProcess = localProcess;
+        return this;
+    }
+
+    public net.thevpc.nuts.io.NJavaProcessInfo getJavaProcess() {
+        if (!javaProcessResolved) {
+            javaProcessResolved = true;
+            try {
+                long pid = -1;
+                if (!NBlankable.isBlank(id)) {
+                    try {
+                        pid = Long.parseLong(id.trim());
+                    } catch (Exception ignored) {
+                    }
+                }
+                javaProcess = NPsiJavaProcessInspector.inspect(pid, name, cmdLine, cmdLineArgs, localProcess);
+            } catch (Throwable ignored) {
+                javaProcess = null;
+            }
+        }
+        return javaProcess;
+    }
+
+    public DefaultNPsInfoBuilder setJavaProcess(net.thevpc.nuts.io.NJavaProcessInfo javaProcess) {
+        this.javaProcess = javaProcess;
+        this.javaProcessResolved = true;
+        return this;
     }
 
     public String getPid() {
@@ -282,7 +359,8 @@ public class DefaultNPsInfoBuilder implements NBlankable {
                 type == null ? NpsType.UNKNOWN : type,
                 statusFlags == null ? Collections.emptySet() : Collections.unmodifiableSet(new TreeSet<>(statusFlags.stream().filter(Objects::nonNull).map(NStringUtils::strip).collect(Collectors.toSet()))),
                 percentCpu, percentMem, virtualMemorySize, residentSetSize, terminal, startTime, time,
-                networkReceivedBytes, networkSentBytes, gpuMemoryBytes);
+                networkReceivedBytes, networkSentBytes, gpuMemoryBytes, cgroupPath, systemdUnit,
+                containerRuntime, containerId, getJavaProcess());
     }
 
     @Override

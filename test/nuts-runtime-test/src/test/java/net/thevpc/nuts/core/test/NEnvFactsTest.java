@@ -27,5 +27,13 @@ class NEnvFactsTest {
         assertNotNull(env.hardwareModel());
         assertNotNull(env.boardName());
         assertNotNull(env.biosVersion());
+        assertFalse(env.osDistributionName().trim().isEmpty());
+        assertFalse(env.networkInterfaces().isEmpty());
+        assertFalse(env.fileSystems().isEmpty());
+        assertTrue(env.ram().total() > 0);
+        for (net.thevpc.nuts.platform.NFileSystemInfo fs : env.fileSystems()) {
+            assertFalse(fs.mountPoint().isEmpty());
+            assertTrue(fs.totalBytes() > 0);
+        }
     }
 }

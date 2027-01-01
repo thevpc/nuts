@@ -15,6 +15,16 @@ import java.util.Iterator;
 import java.util.Set;
 
 public class LinuxPsParser {
+    private final boolean localProcess;
+
+    public LinuxPsParser() {
+        this(true);
+    }
+
+    public LinuxPsParser(boolean localProcess) {
+        this.localProcess = localProcess;
+    }
+
     public NStream<NPsInfo> parse(Reader reader) {
         BufferedReader br = new BufferedReader(reader);
         try {
@@ -44,6 +54,7 @@ public class LinuxPsParser {
                     }
                     NStringBuilder sb = new NStringBuilderImpl(line);
                     DefaultNPsInfoBuilder pi = new DefaultNPsInfoBuilder();
+                    pi.setLocalProcess(localProcess);
                     pi.setUser(sb.readUntil(spaces));
                     sb.readWhile(spaces);
 

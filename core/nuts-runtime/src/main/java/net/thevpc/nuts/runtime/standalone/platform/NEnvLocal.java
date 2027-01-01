@@ -24,6 +24,16 @@ import java.lang.management.ManagementFactory;
 import java.lang.management.OperatingSystemMXBean;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
+import java.awt.DisplayMode;
+import java.awt.GraphicsDevice;
+import java.awt.GraphicsEnvironment;
+import java.net.Inet4Address;
+import java.net.Inet6Address;
+import java.net.InetAddress;
+import java.net.NetworkInterface;
+import java.nio.file.DirectoryStream;
+import java.nio.file.FileStore;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -408,10 +418,51 @@ public class NEnvLocal extends NEnvBase {
 
     @Override
     public NRam ram() {
+        if (osFamily() == NOsFamily.LINUX) {
+            try {
+                Path meminfo = Paths.get("/proc/meminfo");
+                if (Files.isReadable(meminfo)) {
+                    long total = -1, free = -1, avail = -1, cached = 0, buffers = 0, swapTotal = 0, swapFree = 0;
+                    for (String line : Files.readAllLines(meminfo)) {
+                        int idx = line.indexOf(':');
+                        if (idx <= 0) {
+                            continue;
+                        }
+                        String k = line.substring(0, idx).trim();
+                        String rest = line.substring(idx + 1).trim();
+                        int sp = rest.indexOf(' ');
+                        long kb;
+                        try {
+                            kb = Long.parseLong(sp >= 0 ? rest.substring(0, sp) : rest);
+                        } catch (Exception e) {
+                            continue;
+                        }
+                        long bytes = kb * 1024L;
+                        switch (k) {
+                            case "MemTotal": total = bytes; break;
+                            case "MemFree": free = bytes; break;
+                            case "MemAvailable": avail = bytes; break;
+                            case "Cached": cached = bytes; break;
+                            case "Buffers": buffers = bytes; break;
+                            case "SwapTotal": swapTotal = bytes; break;
+                            case "SwapFree": swapFree = bytes; break;
+                        }
+                    }
+                    if (total > 0) {
+                        if (free < 0) free = 0;
+                        if (avail < 0) avail = free + cached + buffers;
+                        long used = Math.max(0, total - avail);
+                        long swapUsed = Math.max(0, swapTotal - swapFree);
+                        return new NRam("RAM", total, used, free, avail, cached, buffers, swapTotal, swapUsed, swapFree);
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+        }
         long total = invoke(TOTAL_MEM_HANDLE);
         long free = invoke(FREE_MEM_HANDLE);
         long used = total - free;
-        return new NRam("RAM", total, used, free);
+        return new NRam("RAM", total, used, free, free, 0, 0, 0, 0, 0);
     }
 
     @Override
@@ -802,5 +853,396 @@ public class NEnvLocal extends NEnvBase {
         }
         return list;
     }
-}
 
+    private volatile List<NNetInterface> networkInterfacesCache;
+    private volatile List<NFileSystemInfo> fileSystemsCache;
+    private volatile List<NPowerSupply> powerSuppliesCache;
+    private volatile String desktopWindowManagerCache;
+
+    @Override
+    public List<NNetInterface> networkInterfaces() {
+        if (networkInterfacesCache == null) {
+            synchronized (this) {
+                if (networkInterfacesCache == null) {
+                    List<NNetInterface> result = new ArrayList<>();
+                    try {
+                        java.util.Enumeration<NetworkInterface> en = NetworkInterface.getNetworkInterfaces();
+                        if (en != null) {
+                            for (NetworkInterface ni : Collections.list(en)) {
+                                String mac = "";
+                                try {
+                                    byte[] hw = ni.getHardwareAddress();
+                                    if (hw != null && hw.length > 0) {
+                                        StringBuilder sb = new StringBuilder();
+                                        for (int i = 0; i < hw.length; i++) {
+                                            if (i > 0) sb.append(':');
+                                            sb.append(String.format("%02X", hw[i] & 0xff));
+                                        }
+                                        mac = sb.toString();
+                                    }
+                                } catch (Throwable ignored) {
+                                }
+                                String ipv4 = "";
+                                String ipv6 = "";
+                                String fallbackV6 = "";
+                                try {
+                                    for (InetAddress a : Collections.list(ni.getInetAddresses())) {
+                                        if (a.isLoopbackAddress() || a.isLinkLocalAddress()) {
+                                            if (a instanceof Inet6Address && fallbackV6.isEmpty()) {
+                                                fallbackV6 = a.getHostAddress();
+                                            }
+                                            continue;
+                                        }
+                                        String host = a.getHostAddress();
+                                        int pct = host.indexOf('%');
+                                        if (pct >= 0) host = host.substring(0, pct);
+                                        if (a instanceof Inet4Address && ipv4.isEmpty()) {
+                                            ipv4 = host;
+                                        } else if (a instanceof Inet6Address && ipv6.isEmpty()) {
+                                            ipv6 = host;
+                                        }
+                                    }
+                                } catch (Throwable ignored) {
+                                }
+                                if (ipv6.isEmpty()) {
+                                    ipv6 = fallbackV6;
+                                    int pct = ipv6.indexOf('%');
+                                    if (pct >= 0) ipv6 = ipv6.substring(0, pct);
+                                }
+                                long speed = 0;
+                                try {
+                                    java.lang.reflect.Method m = NetworkInterface.class.getMethod("getSpeed");
+                                    Object v = m.invoke(ni);
+                                    if (v instanceof Number) {
+                                        int sp = ((Number) v).intValue();
+                                        if (sp > 0) speed = Math.round(sp / 1_000_000.0);
+                                    }
+                                } catch (Throwable ignored) {
+                                }
+                                boolean up = true;
+                                boolean loopback = false;
+                                long mtu = 0;
+                                try { up = ni.isUp(); } catch (Throwable ignored) { }
+                                try { loopback = ni.isLoopback(); } catch (Throwable ignored) { }
+                                try { mtu = Math.max(0, ni.getMTU()); } catch (Throwable ignored) { }
+                                result.add(new NNetInterface(ni.getName(), ni.getDisplayName(), mac, ipv4, ipv6,
+                                        mtu, speed, up, loopback));
+                            }
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                    networkInterfacesCache = Collections.unmodifiableList(result);
+                }
+            }
+        }
+        return networkInterfacesCache;
+    }
+
+    private static String decodeMountPath(String s) {
+        if (s == null) return "";
+        return s.replace("\\040", " ").replace("\\011", "\t").replace("\\012", "\n").replace("\\134", "\\");
+    }
+
+    private static final Set<String> PSEUDO_FS = new HashSet<>(Arrays.asList(
+            "proc", "sysfs", "devtmpfs", "devpts", "cgroup", "cgroup2", "pstore", "bpf", "tracefs",
+            "debugfs", "securityfs", "configfs", "autofs", "mqueue", "hugetlbfs", "fusectl", "rpc_pipefs",
+            "nsfs", "efivarfs", "selinuxfs", "ramfs", "squashfs", "binfmt_misc", "fuse.portal",
+            "fuse.gvfsd-fuse", "tmpfs", "overlay", "zfs"));
+    private static final Set<String> REAL_FS = new HashSet<>(Arrays.asList(
+            "ext2", "ext3", "ext4", "xfs", "btrfs", "zfs", "vfat", "fat", "ntfs", "ntfs3", "exfat",
+            "fuseblk", "f2fs", "jfs", "reiserfs", "hfs", "hfsplus", "apfs", "ufs", "iso9660", "udf", "overlay"));
+
+    @Override
+    public List<NFileSystemInfo> fileSystems() {
+        if (fileSystemsCache == null) {
+            synchronized (this) {
+                if (fileSystemsCache == null) {
+                    List<NFileSystemInfo> result = new ArrayList<>();
+                    Set<String> seen = new LinkedHashSet<>();
+                    Path mounts = Paths.get("/proc/mounts");
+                    if (Files.isReadable(mounts)) {
+                        try {
+                            for (String line : Files.readAllLines(mounts)) {
+                                String[] p = line.trim().split("\\s+");
+                                if (p.length < 3) continue;
+                                String device = decodeMountPath(p[0]);
+                                String mountPoint = decodeMountPath(p[1]);
+                                String fsType = p[2].toLowerCase(Locale.ROOT);
+                                if (PSEUDO_FS.contains(fsType)) continue;
+                                boolean realDev = device.startsWith("/dev/");
+                                if (!realDev && !REAL_FS.contains(fsType)) continue;
+                                if (!seen.add(mountPoint)) continue;
+                                try {
+                                    FileStore fs = Files.getFileStore(Paths.get(mountPoint));
+                                    long total = fs.getTotalSpace();
+                                    if (total <= 0) continue;
+                                    long usable = fs.getUsableSpace();
+                                    long used = Math.max(0, total - usable);
+                                    boolean removable = mountPoint.startsWith("/media/")
+                                            || mountPoint.startsWith("/run/media/")
+                                            || mountPoint.startsWith("/mnt/");
+                                    result.add(new NFileSystemInfo(mountPoint, device, fsType, total, used,
+                                            Math.max(0, usable), fs.isReadOnly(), removable));
+                                } catch (Throwable ignored) {
+                                }
+                            }
+                        } catch (Throwable ignored) {
+                        }
+                    } else {
+                        try {
+                            for (FileStore fs : FileSystems.getDefault().getFileStores()) {
+                                long total = fs.getTotalSpace();
+                                if (total <= 0) continue;
+                                long usable = fs.getUsableSpace();
+                                String name = fs.name();
+                                if (!seen.add(name)) continue;
+                                result.add(new NFileSystemInfo(name, name, fs.type(), total,
+                                        Math.max(0, total - usable), Math.max(0, usable), fs.isReadOnly(), false));
+                            }
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                    result.sort(new java.util.Comparator<NFileSystemInfo>() {
+                        @Override
+                        public int compare(NFileSystemInfo a, NFileSystemInfo b) {
+                            if ("/".equals(a.mountPoint())) return -1;
+                            if ("/".equals(b.mountPoint())) return 1;
+                            return a.mountPoint().compareTo(b.mountPoint());
+                        }
+                    });
+                    fileSystemsCache = Collections.unmodifiableList(result);
+                }
+            }
+        }
+        return fileSystemsCache;
+    }
+
+    private static long longAttr(String v) {
+        if (NBlankable.isBlank(v)) return -1;
+        try {
+            return Long.parseLong(v.trim());
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
+    @Override
+    public List<NPowerSupply> powerSupplies() {
+        if (powerSuppliesCache == null) {
+            synchronized (this) {
+                if (powerSuppliesCache == null) {
+                    List<NPowerSupply> result = new ArrayList<>();
+                    Path dir = Paths.get("/sys/class/power_supply");
+                    if (Files.isDirectory(dir)) {
+                        try {
+                            List<Path> entries = new ArrayList<>();
+                            DirectoryStream<Path> ds = Files.newDirectoryStream(dir);
+                            try {
+                                for (Path p : ds) entries.add(p);
+                            } finally {
+                                ds.close();
+                            }
+                            Collections.sort(entries, new java.util.Comparator<Path>() {
+                                @Override
+                                public int compare(Path a, Path b) {
+                                    return a.getFileName().toString().compareToIgnoreCase(b.getFileName().toString());
+                                }
+                            });
+                            for (Path p : entries) {
+                                String name = p.getFileName().toString();
+                                String type = readSmallFile(p.resolve("type").toString());
+                                String status = readSmallFile(p.resolve("status").toString());
+                                int capacity = (int) longAttr(readSmallFile(p.resolve("capacity").toString()));
+                                boolean online = "1".equals(readSmallFile(p.resolve("online").toString()));
+                                long ef = longAttr(readSmallFile(p.resolve("energy_full").toString()));
+                                if (ef < 0) ef = longAttr(readSmallFile(p.resolve("charge_full").toString()));
+                                long en = longAttr(readSmallFile(p.resolve("energy_now").toString()));
+                                if (en < 0) en = longAttr(readSmallFile(p.resolve("charge_now").toString()));
+                                long ed = longAttr(readSmallFile(p.resolve("energy_full_design").toString()));
+                                if (ed < 0) ed = longAttr(readSmallFile(p.resolve("charge_full_design").toString()));
+                                long pn = longAttr(readSmallFile(p.resolve("power_now").toString()));
+                                long vn = longAttr(readSmallFile(p.resolve("voltage_now").toString()));
+                                long cc = longAttr(readSmallFile(p.resolve("cycle_count").toString()));
+                                String tech = readSmallFile(p.resolve("technology").toString());
+                                result.add(new NPowerSupply(name, type, status, capacity, online,
+                                        ef, en, ed, pn, vn, cc, tech));
+                            }
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                    powerSuppliesCache = Collections.unmodifiableList(result);
+                }
+            }
+        }
+        return powerSuppliesCache;
+    }
+
+    @Override
+    public List<String> displayModes() {
+        List<String> result = new ArrayList<>();
+        try {
+            if (GraphicsEnvironment.isHeadless()) {
+                return result;
+            }
+            GraphicsEnvironment ge = GraphicsEnvironment.getLocalGraphicsEnvironment();
+            for (GraphicsDevice d : ge.getScreenDevices()) {
+                DisplayMode m = d.getDisplayMode();
+                if (m == null) continue;
+                String v = m.getWidth() + "\u00d7" + m.getHeight();
+                if (m.getRefreshRate() > 0) v += " @ " + m.getRefreshRate() + " Hz";
+                result.add(v);
+            }
+        } catch (Throwable ignored) {
+        }
+        return result;
+    }
+
+    private static Map<String, String> readIni(Path file) {
+        Map<String, String> map = new LinkedHashMap<>();
+        try {
+            if (!Files.isRegularFile(file) || Files.size(file) > 256 * 1024) return map;
+            String section = "";
+            for (String line : Files.readAllLines(file)) {
+                String t = line.trim();
+                if (t.isEmpty() || t.startsWith("#") || t.startsWith(";")) continue;
+                if (t.startsWith("[") && t.endsWith("]")) {
+                    section = t.substring(1, t.length() - 1).trim();
+                    continue;
+                }
+                int eq = t.indexOf('=');
+                if (eq > 0) {
+                    String k = t.substring(0, eq).trim();
+                    String v = t.substring(eq + 1).trim();
+                    map.put(section.isEmpty() ? k : section + "." + k, v);
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return map;
+    }
+
+    private String gsettings(String key) {
+        try {
+            String out = NExec.ofSystem("sh", "-c", "gsettings get " + key + " 2>/dev/null").grabOutOnly().grabbedOut();
+            if (!NBlankable.isBlank(out)) {
+                String t = out.trim();
+                if (t.length() >= 2 && ((t.startsWith("'") && t.endsWith("'")) || (t.startsWith("\"") && t.endsWith("\"")))) {
+                    return t.substring(1, t.length() - 1);
+                }
+                return t;
+            }
+        } catch (Throwable ignored) {
+        }
+        return "";
+    }
+
+    private Path userConfig(String... parts) {
+        Path p = Paths.get(System.getProperty("user.home", "."));
+        for (String s : parts) p = p.resolve(s);
+        return p;
+    }
+
+    private String desktopConfigValue(String kdeKey, String gtk3Key, String gsettingsKey) {
+        Map<String, String> kde = readIni(userConfig(".config", "kdeglobals"));
+        Map<String, String> gtk3 = readIni(userConfig(".config", "gtk-3.0", "settings.ini"));
+        String v = kde.get(kdeKey);
+        if (NBlankable.isBlank(v)) v = gtk3.get(gtk3Key);
+        if (NBlankable.isBlank(v) && gsettingsKey != null) v = gsettings(gsettingsKey);
+        return v == null ? "" : v.trim();
+    }
+
+    @Override
+    public String desktopTheme() {
+        return desktopConfigValue("General.ColorScheme", "Settings.gtk-theme-name", "org.gnome.desktop.interface gtk-theme");
+    }
+
+    @Override
+    public String desktopIconTheme() {
+        return desktopConfigValue("Icons.Theme", "Settings.gtk-icon-theme-name", "org.gnome.desktop.interface icon-theme");
+    }
+
+    @Override
+    public String desktopFont() {
+        return desktopConfigValue("General.font", "Settings.gtk-font-name", "org.gnome.desktop.interface font-name");
+    }
+
+    @Override
+    public String desktopCursorTheme() {
+        return desktopConfigValue("General.cursorTheme", "Settings.gtk-cursor-theme-name", "org.gnome.desktop.interface cursor-theme");
+    }
+
+    @Override
+    public String desktopWindowManager() {
+        if (desktopWindowManagerCache == null) {
+            String found = "";
+            if (osFamily() == NOsFamily.LINUX || osFamily() == NOsFamily.UNIX) {
+                try {
+                    String[] known = {"kwin_wayland", "kwin_x11", "mutter", "gnome-shell", "xfwm4", "openbox",
+                            "sway", "Hyprland", "hyprland", "i3", "bspwm", "awesome", "fluxbox", "icewm",
+                            "labwc", "wayfire", "marco", "muffin", "weston", "river", "niri"};
+                    Set<String> comms = new HashSet<>();
+                    Path proc = Paths.get("/proc");
+                    if (Files.isDirectory(proc)) {
+                        DirectoryStream<Path> ds = Files.newDirectoryStream(proc);
+                        try {
+                            for (Path p : ds) {
+                                String n = p.getFileName().toString();
+                                boolean digits = !n.isEmpty();
+                                for (int i = 0; i < n.length(); i++) {
+                                    if (!Character.isDigit(n.charAt(i))) { digits = false; break; }
+                                }
+                                if (!digits) continue;
+                                String comm = readSmallFile(p.resolve("comm").toString());
+                                if (!comm.isEmpty()) comms.add(comm);
+                            }
+                        } finally {
+                            ds.close();
+                        }
+                    }
+                    String[][] map = {
+                            {"kwin_wayland", "KWin (Wayland)"}, {"kwin_x11", "KWin (X11)"},
+                            {"mutter", "Mutter"}, {"gnome-shell", "GNOME Shell"}, {"xfwm4", "Xfwm4"},
+                            {"openbox", "Openbox"}, {"sway", "Sway"}, {"Hyprland", "Hyprland"},
+                            {"hyprland", "Hyprland"}, {"i3", "i3"}, {"bspwm", "bspwm"},
+                            {"awesome", "Awesome"}, {"fluxbox", "Fluxbox"}, {"icewm", "IceWM"},
+                            {"labwc", "labwc"}, {"wayfire", "Wayfire"}, {"marco", "Marco"},
+                            {"muffin", "Muffin"}, {"weston", "Weston"}, {"river", "River"}, {"niri", "niri"}
+                    };
+                    for (String[] m : map) {
+                        if (comms.contains(m[0])) { found = m[1]; break; }
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+            if (found.isEmpty()) {
+                String de = firstEnvLocal("XDG_CURRENT_DESKTOP", "DESKTOP_SESSION");
+                found = de;
+            }
+            desktopWindowManagerCache = found;
+        }
+        return desktopWindowManagerCache;
+    }
+
+    private static String firstEnvLocal(String... names) {
+        Map<String, String> env = System.getenv();
+        for (String n : names) {
+            String v = env.get(n);
+            if (v != null && !v.trim().isEmpty()) return v.trim();
+        }
+        return "";
+    }
+
+    @Override
+    public String terminalName() {
+        Map<String, String> env = System.getenv();
+        String v = env.get("TERM_PROGRAM");
+        if (v == null || v.trim().isEmpty()) v = env.get("TERM");
+        return v == null ? "" : v.trim();
+    }
+
+    @Override
+    public String terminalVersion() {
+        String v = System.getenv("TERM_PROGRAM_VERSION");
+        return v == null ? "" : v.trim();
+    }
+}

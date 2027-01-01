@@ -31,12 +31,17 @@ public class DefaultNPsInfo implements NPsInfo {
     private final long networkReceivedBytes;
     private final long networkSentBytes;
     private final long gpuMemoryBytes;
+    private final String cgroupPath;
+    private final String systemdUnit;
+    private final String containerRuntime;
+    private final String containerId;
+    private final net.thevpc.nuts.io.NJavaProcessInfo javaProcess;
 
     public DefaultNPsInfo(String id, String name, String user, String title, String cmdLine, String[] cmdLineArgs,
                           NpsStatus status, NpsType type, Set<String> statusFlags, double percentCpu, double percentMem,
                           long virtualMemorySize, long residentSetSize, String terminal, Instant startTime, long time) {
         this(id, "", name, user, title, cmdLine, cmdLineArgs, status, type, statusFlags, percentCpu, percentMem,
-                virtualMemorySize, residentSetSize, terminal, startTime, time, -1, -1, -1);
+                virtualMemorySize, residentSetSize, terminal, startTime, time, -1, -1, -1, "", "", "", "", null);
     }
 
     public DefaultNPsInfo(String id, String parentPid, String name, String user, String title, String cmdLine,
@@ -46,7 +51,7 @@ public class DefaultNPsInfo implements NPsInfo {
                           long networkSentBytes) {
         this(id, parentPid, name, user, title, cmdLine, cmdLineArgs, status, type, statusFlags, percentCpu, percentMem,
                 virtualMemorySize, residentSetSize, terminal, startTime, time, networkReceivedBytes,
-                networkSentBytes, -1);
+                networkSentBytes, -1, "", "", "", "", null);
     }
 
     public DefaultNPsInfo(String id, String parentPid, String name, String user, String title, String cmdLine,
@@ -54,6 +59,18 @@ public class DefaultNPsInfo implements NPsInfo {
                           double percentCpu, double percentMem, long virtualMemorySize, long residentSetSize,
                           String terminal, Instant startTime, long time, long networkReceivedBytes,
                           long networkSentBytes, long gpuMemoryBytes) {
+        this(id, parentPid, name, user, title, cmdLine, cmdLineArgs, status, type, statusFlags, percentCpu,
+                percentMem, virtualMemorySize, residentSetSize, terminal, startTime, time, networkReceivedBytes,
+                networkSentBytes, gpuMemoryBytes, "", "", "", "", null);
+    }
+
+    public DefaultNPsInfo(String id, String parentPid, String name, String user, String title, String cmdLine,
+                          String[] cmdLineArgs, NpsStatus status, NpsType type, Set<String> statusFlags,
+                          double percentCpu, double percentMem, long virtualMemorySize, long residentSetSize,
+                          String terminal, Instant startTime, long time, long networkReceivedBytes,
+                          long networkSentBytes, long gpuMemoryBytes, String cgroupPath, String systemdUnit,
+                          String containerRuntime, String containerId,
+                          net.thevpc.nuts.io.NJavaProcessInfo javaProcess) {
         this.id = id;
         this.parentPid = parentPid == null ? "" : parentPid;
         this.name = name;
@@ -74,6 +91,11 @@ public class DefaultNPsInfo implements NPsInfo {
         this.networkReceivedBytes = networkReceivedBytes;
         this.networkSentBytes = networkSentBytes;
         this.gpuMemoryBytes = gpuMemoryBytes;
+        this.cgroupPath = cgroupPath == null ? "" : cgroupPath;
+        this.systemdUnit = systemdUnit == null ? "" : systemdUnit;
+        this.containerRuntime = containerRuntime == null ? "" : containerRuntime;
+        this.containerId = containerId == null ? "" : containerId;
+        this.javaProcess = javaProcess;
     }
 
     public NpsType type() {
@@ -232,5 +254,30 @@ public class DefaultNPsInfo implements NPsInfo {
         return Objects.hash(id, parentPid, name, user, title, cmdLine, status, type, statusFlags, percentCpu,
                 percentMem, virtualMemorySize, residentSetSize, terminal, Arrays.hashCode(cmdLineArgs), startTime,
                 time, networkReceivedBytes, networkSentBytes, gpuMemoryBytes);
+    }
+
+    @Override
+    public String cgroupPath() {
+        return cgroupPath;
+    }
+
+    @Override
+    public String systemdUnit() {
+        return systemdUnit;
+    }
+
+    @Override
+    public String containerRuntime() {
+        return containerRuntime;
+    }
+
+    @Override
+    public String containerId() {
+        return containerId;
+    }
+
+    @Override
+    public net.thevpc.nuts.io.NJavaProcessInfo javaProcess() {
+        return javaProcess;
     }
 }

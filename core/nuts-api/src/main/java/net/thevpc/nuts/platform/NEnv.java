@@ -336,6 +336,107 @@ public interface NEnv extends NComponent {
     }
 
     /**
+     * Network interface inventory.
+     *
+     * @return interfaces, empty when unavailable
+     * @since 1.2.0
+     */
+    default List<NNetInterface> networkInterfaces() {
+        return java.util.Collections.emptyList();
+    }
+
+    /**
+     * Mounted filesystem inventory.
+     *
+     * @return filesystems, empty when unavailable
+     * @since 1.2.0
+     */
+    default List<NFileSystemInfo> fileSystems() {
+        return java.util.Collections.emptyList();
+    }
+
+    /**
+     * Battery and power adapter state.
+     *
+     * @return power supplies, empty when unavailable
+     * @since 1.2.0
+     */
+    default List<NPowerSupply> powerSupplies() {
+        return java.util.Collections.emptyList();
+    }
+
+    /**
+     * Display modes (resolution, refresh rate when available).
+     *
+     * @return display mode descriptions, empty when headless/unavailable
+     * @since 1.2.0
+     */
+    default List<String> displayModes() {
+        return java.util.Collections.emptyList();
+    }
+
+    /**
+     * Desktop session type, read from the desktop environment {@code type}
+     * property (for example {@code wayland} or {@code x11}).
+     *
+     * @return session type, empty when unknown
+     * @since 1.2.0
+     */
+    default String desktopSessionType() {
+        NId de = desktopEnvironment();
+        String v = de == null ? null : de.properties().get("type");
+        return v == null ? "" : v.trim();
+    }
+
+    /**
+     * Desktop session class, read from the desktop environment {@code class}
+     * property.
+     *
+     * @return session class, empty when unknown
+     * @since 1.2.0
+     */
+    default String desktopSessionClass() {
+        NId de = desktopEnvironment();
+        String v = de == null ? null : de.properties().get("class");
+        return v == null ? "" : v.trim();
+    }
+
+    /** Desktop/UI theme name, empty when unknown. */
+    default String desktopTheme() {
+        return "";
+    }
+
+    /** Desktop icon theme name, empty when unknown. */
+    default String desktopIconTheme() {
+        return "";
+    }
+
+    /** Desktop UI font description, empty when unknown. */
+    default String desktopFont() {
+        return "";
+    }
+
+    /** Desktop cursor theme name, empty when unknown. */
+    default String desktopCursorTheme() {
+        return "";
+    }
+
+    /** Window manager name, empty when unknown. */
+    default String desktopWindowManager() {
+        return "";
+    }
+
+    /** Terminal program name selected in the environment, empty when unknown. */
+    default String terminalName() {
+        return "";
+    }
+
+    /** Terminal program version, empty when unknown. */
+    default String terminalVersion() {
+        return "";
+    }
+
+    /**
      * CPU RAM
      * @return CPU RAM
      * @since 1.0.0

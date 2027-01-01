@@ -23,14 +23,20 @@ public class PosixPsParser {
 
     private final boolean hasPpid;
     private final boolean lstartFull;
+    private final boolean localProcess;
 
     public PosixPsParser() {
-        this(false, false);
+        this(false, false, true);
     }
 
     public PosixPsParser(boolean hasPpid, boolean lstartFull) {
+        this(hasPpid, lstartFull, true);
+    }
+
+    public PosixPsParser(boolean hasPpid, boolean lstartFull, boolean localProcess) {
         this.hasPpid = hasPpid;
         this.lstartFull = lstartFull;
+        this.localProcess = localProcess;
     }
 
     // PERF-08: immutable parsers shared across all ps rows
@@ -70,6 +76,7 @@ public class PosixPsParser {
                     }
                     NStringBuilder sb = new NStringBuilderImpl(line);
                     DefaultNPsInfoBuilder pi = new DefaultNPsInfoBuilder();
+                    pi.setLocalProcess(localProcess);
                     pi.setUser(sb.readUntil(spaces));
                     sb.readWhile(spaces);
 

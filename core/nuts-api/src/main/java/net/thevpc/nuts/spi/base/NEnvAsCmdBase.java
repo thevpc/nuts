@@ -132,6 +132,61 @@ public abstract class NEnvAsCmdBase implements NEnv {
     }
 
     @Override
+    public List<NNetInterface> networkInterfaces() {
+        return defEnv.networkInterfaces();
+    }
+
+    @Override
+    public List<NFileSystemInfo> fileSystems() {
+        return defEnv.fileSystems();
+    }
+
+    @Override
+    public List<NPowerSupply> powerSupplies() {
+        return defEnv.powerSupplies();
+    }
+
+    @Override
+    public List<String> displayModes() {
+        return defEnv.displayModes();
+    }
+
+    @Override
+    public String desktopTheme() {
+        return defEnv.desktopTheme();
+    }
+
+    @Override
+    public String desktopIconTheme() {
+        return defEnv.desktopIconTheme();
+    }
+
+    @Override
+    public String desktopFont() {
+        return defEnv.desktopFont();
+    }
+
+    @Override
+    public String desktopCursorTheme() {
+        return defEnv.desktopCursorTheme();
+    }
+
+    @Override
+    public String desktopWindowManager() {
+        return defEnv.desktopWindowManager();
+    }
+
+    @Override
+    public String terminalName() {
+        return defEnv.terminalName();
+    }
+
+    @Override
+    public String terminalVersion() {
+        return defEnv.terminalVersion();
+    }
+
+    @Override
     public NConnectionString connectionString() {
         return connectionString;
     }

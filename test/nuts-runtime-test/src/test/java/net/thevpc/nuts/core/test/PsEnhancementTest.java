@@ -80,6 +80,13 @@ public class PsEnhancementTest {
                 "network counters stay unavailable unless requested");
         assertTrue(list.stream().allMatch(p -> p.gpuMemoryBytes() == -1),
                 "GPU memory stays unavailable unless requested");
+        if (Files.isReadable(java.nio.file.Paths.get("/proc/self/cgroup"))) {
+            assertFalse(current.cgroupPath().isEmpty(), "local Linux processes expose cgroup path");
+            assertNotNull(current.javaProcess(), "local Java process is identified");
+            assertTrue(current.javaProcess().mainClass().contains("PsEnhancementTest")
+                            || current.javaProcess().jvmArgs().size() > 0,
+                    "Java process metadata is populated");
+        }
     }
 
     @Test
