@@ -33,6 +33,7 @@ net.thevpc.nuts.runtime.standalone.repository.impl.toolbox.ToolboxRepositoryFact
 net.thevpc.nuts.runtime.standalone.workspace.config.DefaultNIndexStoreFactory
 net.thevpc.nuts.runtime.standalone.security.DefaultNAuthenticationAgentV1
 net.thevpc.nuts.runtime.standalone.security.DefaultNAuthenticationAgentV2
+net.thevpc.nuts.runtime.standalone.security.OsKeychainAuthenticationAgent
 net.thevpc.nuts.runtime.standalone.workspace.list.DefaultNWorkspaceList
 net.thevpc.nuts.runtime.standalone.xtra.hashname.DefaultNDigestName
 net.thevpc.nuts.runtime.standalone.workspace.cmd.exec.DefaultNExec
