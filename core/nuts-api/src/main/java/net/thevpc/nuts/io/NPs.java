@@ -174,6 +174,19 @@ public interface NPs extends NComponent, NConnectionStringAware {
     }
 
     /**
+     * Reads on-demand details for one process: open file descriptors, memory
+     * maps, owned sockets and environment variables. Intended for inspector
+     * UI/tools rather than periodic process listing. Unsupported platforms or
+     * remote targets return {@link NProcessDetails#empty(String)}.
+     *
+     * @param processId positive process id
+     * @return process details, never null
+     */
+    default NProcessDetails processDetails(String processId) {
+        return NProcessDetails.empty(processId);
+    }
+
+    /**
      * update fail fast flag
      *
      * @param failFast value

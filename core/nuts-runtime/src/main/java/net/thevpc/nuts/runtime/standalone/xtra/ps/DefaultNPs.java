@@ -18,6 +18,7 @@ import net.thevpc.nuts.reflect.NScore;
 import net.thevpc.nuts.runtime.standalone.util.stream.NStreamBase;
 import net.thevpc.nuts.text.NMsg;
 import net.thevpc.nuts.util.NBlankable;
+import net.thevpc.nuts.io.NProcessDetails;
 import net.thevpc.nuts.io.NPsInfo;
 import net.thevpc.nuts.io.NPs;
 
@@ -244,6 +245,20 @@ public class DefaultNPs implements NPs {
                     .exitCode() == 0;
         }
         return false;
+    }
+
+    @Override
+    public NProcessDetails processDetails(String processId) {
+        if (!isValidPid(processId) || !NBlankable.isBlank(connectionString)) {
+            return NProcessDetails.empty(processId);
+        }
+        try {
+            if (NEnv.of().osFamily() == NOsFamily.LINUX) {
+                return new LinuxProcessDetailsCollector().collect(processId);
+            }
+        } catch (Throwable ignored) {
+        }
+        return NProcessDetails.empty(processId);
     }
 
     @Override
