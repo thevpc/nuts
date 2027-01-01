@@ -192,7 +192,7 @@ public class NExtensionTypeInfo<T> {
             if (f != Integer.MIN_VALUE) {
                 return createFixedNComponentScorer(f);
             } else {
-                Class<NScorable> c = y.custom();
+                Class<? extends NScorable> c = y.custom();
                 if (!c.equals(NScorable.class)) {
                     return NWorkspace.of().getOrComputeProperty("scorer::" + c.getName(), () -> {
                         try {

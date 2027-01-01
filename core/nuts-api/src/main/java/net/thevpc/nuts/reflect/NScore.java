@@ -30,5 +30,5 @@ public @interface NScore {
      *
      * @return the custom scoring implementation class
      */
-    Class<NScorable> custom() default NScorable.class;
+    Class<? extends NScorable> custom() default NScorable.class;
 }
