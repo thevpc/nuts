@@ -143,25 +143,31 @@ public class BinSshConnection extends SshConnectionBase {
                 throw new UncheckedIOException(e);
             }
         } else {
-            NExec exec = NExec.ofSystem();
-            exec.command("scp");
+            String user = connectionString.userName();
+            if (NBlankable.isBlank(user)) {
+                user = System.getProperty("user.name");
+            }
+            String host = connectionString.host();
+            List<String> args = new ArrayList<>();
+            args.add("ssh");
             if (port != 22) {
-                exec.command("-oPort", String.valueOf(port));
+                args.add("-p");
+                args.add(String.valueOf(port));
             }
             if (!NBlankable.isBlank(identityFile)) {
-                exec.command("-oIdentityFile", identityFile);
+                args.add("-i");
+                args.add(identityFile);
             }
-            exec.command("-q"); // quiet
-            exec.command(connectionString.builder().port(null).queryMap(null).toString());
-            exec.command("-"); // output to stdout
-                    exec
+            args.add((NBlankable.isBlank(user) ? "" : user + "@") + host);
+            args.add("cat");
+            args.add("'" + from.replace("'", "'\\''") + "'");
+            NExec exec = NExec.ofSystem(args.toArray(new String[0]))
                     .in(NExecInput.ofNull())
-                    .out(NExecOutput.ofPipe()) // capture remote file via stdout
-                    .err(NExecOutput.ofNull())
-                    .failFast(true)
-                    .run();
-
-            return exec.out().result().inputStream();
+                    .grabOut()
+                    .grabErr()
+                    .failFast(true);
+            exec.run();
+            return new ByteArrayInputStream(exec.grabbedOutBytes());
         }
     }
 
@@ -174,7 +180,7 @@ public class BinSshConnection extends SshConnectionBase {
     }
 
     private NConnectionStringBuilder getNConnectionStringBuilder(String path) {
-        return connectionString.builder().queryMap(null).path(path);
+        return connectionString.builder().path(path);
     }
 
     @Override

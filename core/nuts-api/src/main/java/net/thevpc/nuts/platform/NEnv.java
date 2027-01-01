@@ -236,6 +236,106 @@ public interface NEnv extends NComponent {
     String machineName();
 
     /**
+     * Kernel release version (for example {@code 6.8.0-45-generic}).
+     *
+     * @return kernel version, empty when unknown
+     * @since 1.2.0
+     */
+    default String kernelVersion() {
+        return "";
+    }
+
+    /**
+     * CPU model string (for example {@code 13th Gen Intel(R) Core(TM) i7-13620H}).
+     *
+     * @return CPU model, empty when unknown
+     * @since 1.2.0
+     */
+    default String cpuModel() {
+        return "";
+    }
+
+    /**
+     * Number of physical CPU cores, or 0 when unknown.
+     *
+     * @return physical core count
+     * @since 1.2.0
+     */
+    default int physicalCores() {
+        return 0;
+    }
+
+    /**
+     * Number of logical CPUs (hardware threads), or 0 when unknown.
+     *
+     * @return logical CPU count
+     * @since 1.2.0
+     */
+    default int logicalCores() {
+        return 0;
+    }
+
+    /**
+     * Hardware/board vendor (DMI system vendor).
+     *
+     * @return hardware vendor, empty when unknown
+     * @since 1.2.0
+     */
+    default String hardwareVendor() {
+        return "";
+    }
+
+    /**
+     * Hardware product/model name (DMI product name).
+     *
+     * @return hardware model, empty when unknown
+     * @since 1.2.0
+     */
+    default String hardwareModel() {
+        return "";
+    }
+
+    /**
+     * Hardware product version (DMI product version).
+     *
+     * @return hardware version, empty when unknown
+     * @since 1.2.0
+     */
+    default String hardwareVersion() {
+        return "";
+    }
+
+    /**
+     * Motherboard name (DMI board name).
+     *
+     * @return board name, empty when unknown
+     * @since 1.2.0
+     */
+    default String boardName() {
+        return "";
+    }
+
+    /**
+     * System firmware/BIOS version.
+     *
+     * @return BIOS version, empty when unknown
+     * @since 1.2.0
+     */
+    default String biosVersion() {
+        return "";
+    }
+
+    /**
+     * Distribution pretty name (for example {@code openSUSE Tumbleweed}).
+     *
+     * @return distribution display name, empty when unknown
+     * @since 1.2.0
+     */
+    default String osDistributionName() {
+        return "";
+    }
+
+    /**
      * CPU RAM
      * @return CPU RAM
      * @since 1.0.0

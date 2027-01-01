@@ -23,6 +23,7 @@ import java.lang.invoke.MethodHandles;
 import java.lang.management.ManagementFactory;
 import java.lang.management.OperatingSystemMXBean;
 import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -206,6 +207,203 @@ public class NEnvLocal extends NEnvBase {
                 shell=NId.BLANK;
             }
         }
+    }
+
+    private volatile String kernelVersion;
+    private volatile String cpuModel;
+    private volatile int physicalCores = -1;
+    private volatile int logicalCores = -1;
+    private volatile String hardwareVendor;
+    private volatile String hardwareModel;
+    private volatile String hardwareVersion;
+    private volatile String boardName;
+    private volatile String biosVersion;
+
+    private static String readSmallFile(String path) {
+        try {
+            Path p = Paths.get(path);
+            if (Files.isRegularFile(p) && Files.size(p) < 8192) {
+                String v = new String(Files.readAllBytes(p), StandardCharsets.UTF_8).trim();
+                return v;
+            }
+        } catch (Throwable ignored) {
+        }
+        return "";
+    }
+
+    @Override
+    public String kernelVersion() {
+        if (kernelVersion == null) {
+            String v = System.getProperty("os.version", "");
+            if (NBlankable.isBlank(v)) {
+                v = readSmallFile("/proc/sys/kernel/osrelease");
+            }
+            kernelVersion = v == null ? "" : v.trim();
+        }
+        return kernelVersion;
+    }
+
+    @Override
+    public String cpuModel() {
+        if (cpuModel == null) {
+            String model = "";
+            if (osFamily() == NOsFamily.LINUX || osFamily() == NOsFamily.UNIX) {
+                try {
+                    Path cpuinfo = Paths.get("/proc/cpuinfo");
+                    if (Files.isRegularFile(cpuinfo)) {
+                        for (String line : Files.readAllLines(cpuinfo)) {
+                            int idx = line.indexOf(':');
+                            if (idx <= 0) {
+                                continue;
+                            }
+                            String k = line.substring(0, idx).trim().toLowerCase(Locale.ROOT);
+                            if (k.equals("model name") || k.equals("hardware") || k.equals("processor")) {
+                                String v = line.substring(idx + 1).trim();
+                                if (!v.isEmpty() && !v.matches("\\d+")) {
+                                    model = v;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+            if (model.isEmpty()) {
+                String v = System.getenv("PROCESSOR_IDENTIFIER");
+                if (!NBlankable.isBlank(v)) {
+                    model = v;
+                }
+            }
+            cpuModel = model;
+        }
+        return cpuModel;
+    }
+
+    @Override
+    public int logicalCores() {
+        if (logicalCores < 0) {
+            logicalCores = Math.max(1, Runtime.getRuntime().availableProcessors());
+        }
+        return logicalCores;
+    }
+
+    @Override
+    public int physicalCores() {
+        if (physicalCores < 0) {
+            int physical = 0;
+            if (osFamily() == NOsFamily.LINUX || osFamily() == NOsFamily.UNIX) {
+                try {
+                    Path cpuinfo = Paths.get("/proc/cpuinfo");
+                    if (Files.isRegularFile(cpuinfo)) {
+                        Set<String> coreIds = new LinkedHashSet<>();
+                        int coresPerSocket = 0;
+                        int physicalIds = 0;
+                        Set<String> seenPhysical = new LinkedHashSet<>();
+                        int processors = 0;
+                        for (String line : Files.readAllLines(cpuinfo)) {
+                            int idx = line.indexOf(':');
+                            if (idx <= 0) {
+                                continue;
+                            }
+                            String k = line.substring(0, idx).trim().toLowerCase(Locale.ROOT);
+                            String v = line.substring(idx + 1).trim();
+                            if (k.equals("processor")) {
+                                processors++;
+                            } else if (k.equals("core id")) {
+                                coreIds.add(v);
+                            } else if (k.equals("cpu cores")) {
+                                try {
+                                    coresPerSocket = Math.max(coresPerSocket, Integer.parseInt(v));
+                                } catch (Exception ignored) {
+                                }
+                            } else if (k.equals("physical id")) {
+                                if (seenPhysical.add(v)) {
+                                    physicalIds++;
+                                }
+                            }
+                        }
+                        if (!coreIds.isEmpty()) {
+                            physical = coreIds.size() * Math.max(1, physicalIds);
+                        } else if (coresPerSocket > 0) {
+                            physical = coresPerSocket * Math.max(1, physicalIds);
+                        } else if (processors > 0) {
+                            physical = processors;
+                        }
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+            physicalCores = physical > 0 ? physical : logicalCores();
+        }
+        return physicalCores;
+    }
+
+    @Override
+    public String hardwareVendor() {
+        if (hardwareVendor == null) {
+            String v = readSmallFile("/sys/class/dmi/id/sys_vendor");
+            hardwareVendor = v == null ? "" : v;
+        }
+        return hardwareVendor;
+    }
+
+    @Override
+    public String hardwareModel() {
+        if (hardwareModel == null) {
+            String v = readSmallFile("/sys/class/dmi/id/product_name");
+            hardwareModel = v == null ? "" : v;
+        }
+        return hardwareModel;
+    }
+
+    @Override
+    public String hardwareVersion() {
+        if (hardwareVersion == null) {
+            String v = readSmallFile("/sys/class/dmi/id/product_version");
+            hardwareVersion = v == null ? "" : v;
+        }
+        return hardwareVersion;
+    }
+
+    @Override
+    public String boardName() {
+        if (boardName == null) {
+            String v = readSmallFile("/sys/class/dmi/id/board_name");
+            boardName = v == null ? "" : v;
+        }
+        return boardName;
+    }
+
+    @Override
+    public String biosVersion() {
+        if (biosVersion == null) {
+            String v = readSmallFile("/sys/class/dmi/id/bios_version");
+            biosVersion = v == null ? "" : v;
+        }
+        return biosVersion;
+    }
+
+    private volatile String osDistName;
+
+    @Override
+    public String osDistributionName() {
+        if (osDistName == null) {
+            String v = "";
+            try {
+                java.util.Map<String, String> m = CorePlatformUtils.getOsDistMap();
+                v = m.get("distName");
+                if (NBlankable.isBlank(v)) {
+                    v = m.get("distId");
+                }
+            } catch (Throwable ignored) {
+            }
+            if (NBlankable.isBlank(v)) {
+                v = System.getProperty("os.name", "");
+            }
+            osDistName = v == null ? "" : v.trim();
+        }
+        return osDistName;
     }
 
     @Override

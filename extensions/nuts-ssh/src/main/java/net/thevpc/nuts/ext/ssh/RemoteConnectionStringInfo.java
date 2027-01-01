@@ -84,9 +84,12 @@ public class RemoteConnectionStringInfo {
             remoteJar.set(remoteJarPath);
         }
         if (copy(apiLocalPath, remoteJarPath)) {
-            NDescriptorWriter.of().ntf(false).print(
-                    def.descriptor(), remoteRepo.resolve(id.getMavenPath("nuts")).mkParentDirs()
-            );
+            NPath descriptorPath = remoteRepo.resolve(id.getMavenPath("nuts")).mkParentDirs();
+            try (OutputStream out = descriptorPath.outputStream()) {
+                NDescriptorWriter.of().ntf(false).print(def.descriptor(), out);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
             return true;
         }
         return false;
@@ -150,11 +153,13 @@ public class RemoteConnectionStringInfo {
         if (isUpdatable(loadedNutsJar)) {
             loadedNutsJar = System.currentTimeMillis();
             LOG().log(NMsg.ofC("[%s] resolve remote jar", connectionString).asFiner().withIntent(NMsgIntent.START));
-            NRef<NPath> remoteApiJar = NRef.ofNull();
+            NRef<NPath> remoteAppJar = NRef.ofNull();
             NWorkspace workspace = NWorkspace.of();
-            copyId(workspace.apiId(), getStoreLocationLibRepo(commExec), remoteApiJar);
-            copyId(workspace.runtimeId(), getStoreLocationLibRepo(commExec), null);
-            nutsJar = remoteApiJar.get().location();
+            NPath libRepo = getStoreLocationLibRepo(commExec);
+            copyId(workspace.appId(), libRepo, remoteAppJar);
+            copyId(workspace.apiId(), libRepo, null);
+            copyId(workspace.runtimeId(), libRepo, null);
+            nutsJar = remoteAppJar.get().location();
         }
         return nutsJar;
     }
@@ -235,8 +240,9 @@ public class RemoteConnectionStringInfo {
     public NElement getWorkspaceJson(NExecTargetSPI commExec) {
         if (isUpdatable(loadedWorkspaceJson)) {
             loadedWorkspaceJson = System.currentTimeMillis();
+            // Keep connection query parameters (bin, portable, identity-file, ...)
+            // so NPath/SshNPath use the same transport as the NExec call.
             NConnectionStringBuilder targetConnection = connectionString.builder()
-                    .queryString(null)
                     .path(null);
             NPlatformHome pHome = NPlatformHome.ofPortable(getOsFamily(commExec), false, null, p -> {
                 switch (p) {

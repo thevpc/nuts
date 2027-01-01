@@ -74,19 +74,31 @@ public class BinSshFileOutputStreamScp extends OutputStream {
     private void uploadTempFile() throws IOException {
         NConnectionStringBuilder cbuilder = remotePath.builder();
         String identityFile = cbuilder.getQueryParam(SshConnection.IDENTITY_FILE).orNull();
-        NExec scp = NExec.ofSystem("scp", "-q", temp.toString(),
-                cbuilder.port(null).queryMap(null).toString());
         int port = NLiteral.of(remotePath.port()).asInt().orElse(-1);
-        if(port<=0){
-            port=22;
+        if (port <= 0) {
+            port = 22;
         }
-        if(port!=22){
-            scp.command("-oPort",String.valueOf(port));
+        String user = remotePath.userName();
+        if (NBlankable.isBlank(user)) {
+            user = System.getProperty("user.name");
         }
-        if(!NBlankable.isBlank(identityFile)){
-            scp.command("-oIdentityFile",identityFile);
+        String host = remotePath.host();
+        String path = remotePath.path();
+        String target = (NBlankable.isBlank(user) ? "" : user + "@") + host + ":" + path;
+        java.util.List<String> args = new java.util.ArrayList<>();
+        args.add("scp");
+        args.add("-q");
+        if (port != 22) {
+            args.add("-P");
+            args.add(String.valueOf(port));
         }
-        scp
+        if (!NBlankable.isBlank(identityFile)) {
+            args.add("-i");
+            args.add(identityFile);
+        }
+        args.add(temp.toString());
+        args.add(target);
+        NExec.ofSystem(args.toArray(new String[0]))
                 .in(NExecInput.ofNull())
                 .out(NExecOutput.ofNull())
                 .err(NExecOutput.ofNull())

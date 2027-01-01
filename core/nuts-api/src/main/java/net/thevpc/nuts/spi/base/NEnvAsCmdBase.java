@@ -82,6 +82,56 @@ public abstract class NEnvAsCmdBase implements NEnv {
     }
 
     @Override
+    public String kernelVersion() {
+        return defEnv.kernelVersion();
+    }
+
+    @Override
+    public String cpuModel() {
+        return defEnv.cpuModel();
+    }
+
+    @Override
+    public int physicalCores() {
+        return defEnv.physicalCores();
+    }
+
+    @Override
+    public int logicalCores() {
+        return defEnv.logicalCores();
+    }
+
+    @Override
+    public String hardwareVendor() {
+        return defEnv.hardwareVendor();
+    }
+
+    @Override
+    public String hardwareModel() {
+        return defEnv.hardwareModel();
+    }
+
+    @Override
+    public String hardwareVersion() {
+        return defEnv.hardwareVersion();
+    }
+
+    @Override
+    public String boardName() {
+        return defEnv.boardName();
+    }
+
+    @Override
+    public String biosVersion() {
+        return defEnv.biosVersion();
+    }
+
+    @Override
+    public String osDistributionName() {
+        return defEnv.osDistributionName();
+    }
+
+    @Override
     public NConnectionString connectionString() {
         return connectionString;
     }

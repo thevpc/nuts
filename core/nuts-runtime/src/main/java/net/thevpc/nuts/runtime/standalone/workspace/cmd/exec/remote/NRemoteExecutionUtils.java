@@ -19,7 +19,7 @@ public class NRemoteExecutionUtils {
 
     public static String ensureRemoteJava(NConnectionString connectionString, String requiredVersion) {
         NExec e = NExec.ofSystem();
-        if (connectionString != null && !isLocalhost(connectionString)) {
+        if (connectionString != null && !NBlankable.isBlank(connectionString)) {
             e.at(connectionString);
         }
         e.command("java", "-version");
@@ -59,7 +59,7 @@ public class NRemoteExecutionUtils {
             }
 
             String remotePathStr = remoteCacheDir + "/" + uniqueName;
-            NPath to = (connectionString != null && !isLocalhost(connectionString))
+            NPath to = (connectionString != null && !NBlankable.isBlank(connectionString))
                     ? NPath.of(connectionString.withPath(remotePathStr))
                     : NPath.of(remotePathStr);
 

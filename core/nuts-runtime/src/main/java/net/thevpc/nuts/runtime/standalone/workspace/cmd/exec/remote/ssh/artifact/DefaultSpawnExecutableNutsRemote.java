@@ -14,6 +14,7 @@ import net.thevpc.nuts.command.NExec;
 import net.thevpc.nuts.platform.NEnv;
 import net.thevpc.nuts.spi.NExecTargetSPI;
 import net.thevpc.nuts.command.NExecutableType;
+import net.thevpc.nuts.command.NExecutionType;
 import net.thevpc.nuts.command.NExecutionException;
 import net.thevpc.nuts.io.NExecInput;
 import net.thevpc.nuts.io.NExecOutput;
@@ -33,6 +34,7 @@ import java.util.List;
 
 import net.thevpc.nuts.runtime.standalone.executor.java.JavaExecutorOptions;
 import net.thevpc.nuts.runtime.standalone.workspace.cmd.exec.remote.NRemoteExecutionUtils;
+import net.thevpc.nuts.log.NLog;
 
 /**
  * @author thevpc
@@ -102,7 +104,14 @@ public class DefaultSpawnExecutableNutsRemote extends AbstractNExecutableInforma
                                 cs == null ? null : net.thevpc.nuts.platform.NEnv.of(cs)
                         );
                         String remoteJava = NRemoteExecutionUtils.ensureRemoteJava(cs, jopts.getJavaVersion());
-                        String remoteCacheDir = "~/.cache/nuts/exec/jars";
+                        String remoteHome = "";
+                        try {
+                            remoteHome = NEnv.of(cs).userHome();
+                        } catch (Throwable ignored) {
+                        }
+                        String remoteCacheDir = (remoteHome == null || remoteHome.trim().isEmpty()
+                                ? "/tmp" : remoteHome.replaceAll("/+$", ""))
+                                + "/.cache/nuts/exec/jars";
                         List<String> remoteCP = NRemoteExecutionUtils.transferClasspaths(cs, jopts.getResolvedCP(), remoteCacheDir);
 
                         List<String> rcmd = new ArrayList<>();
@@ -127,6 +136,8 @@ public class DefaultSpawnExecutableNutsRemote extends AbstractNExecutableInforma
                         rcmd.addAll(jopts.getAppArgs());
                         remoteCmdArgs = rcmd.toArray(new String[0]);
                     } catch (Exception ex) {
+                        NLog.of(DefaultSpawnExecutableNutsRemote.class).error(
+                                NMsg.ofC("remote java execution fallback: %s", ex));
                         remoteCmdArgs = ecmd;
                     }
                 }
@@ -137,13 +148,18 @@ public class DefaultSpawnExecutableNutsRemote extends AbstractNExecutableInforma
 
 
     private int runOnce(String[] cmd) {
+        // The command array is already resolved for the remote host (absolute
+        // remote java path + remote classpath/args). Execute it as a system
+        // command so the SSH target SPI does not try to wrap it in a remote
+        // Nuts launcher a second time.
+        NExec sysExec = getExecCommand().executionType(NExecutionType.SYSTEM);
         try (DefaultNExecTargetCommandContext d = new DefaultNExecTargetCommandContext(
-                getExecCommand().connectionString(),
+                sysExec.connectionString(),
                 cmd,
                 in,
                 out,
                 err,
-                getExecCommand()
+                sysExec
         )) {
             return commExec.exec(d);
         } catch (IOException ex) {

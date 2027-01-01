@@ -19,6 +19,16 @@ import java.util.*;
 
 @NComponentScope(NScopeType.PROTOTYPE)
 public class NEnvAsCmd extends NEnvBase {
+    private String kernelVersion;
+    private String cpuModel;
+    private int physicalCores;
+    private int logicalCores;
+    private String hardwareVendor;
+    private String hardwareModel;
+    private String hardwareVersion;
+    private String boardName;
+    private String biosVersion;
+    private String osDistName;
 
     private final NEnvCmdSPI envCmdSPI;
     private boolean valid;
@@ -78,7 +88,18 @@ public class NEnvAsCmd extends NEnvBase {
                     "sh -c 'shell_name=$(basename \"$SHELL\"); " +
                             "ver_raw=$($SHELL --version 2>/dev/null | head -n1 || $SHELL -version 2>/dev/null | head -n1 || $SHELL version 2>/dev/null | head -n1 || echo unknown); " +
                             "ver=$(printf \"%s\" \"$ver_raw\" | grep -oE \"[0-9]+(\\.[0-9]+)+\" | head -n1); " +
-                            "printf \"%s|%s|%s|%s|%s|%s|%s|%s\" \"$(uname -s)\" \"$(uname -r)\" \"$(uname -m)\" \"$(whoami)\" \"${HOME}\" \"$SHELL\" \"$shell_name\" \"${ver:-unknown}\"'";
+                            "printf \"%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s\" " +
+                            "\"$(uname -s)\" \"$(uname -r)\" \"$(uname -m)\" \"$(whoami)\" \"${HOME}\" " +
+                            "\"$SHELL\" \"$shell_name\" \"${ver:-unknown}\" " +
+                            "\"$(grep -m1 \"model name\" /proc/cpuinfo 2>/dev/null | cut -d: -f2- | sed \"s/^ *//\")\" " +
+                            "\"$(grep -c ^processor /proc/cpuinfo 2>/dev/null)\" " +
+                            "\"$(grep -m1 \"cpu cores\" /proc/cpuinfo 2>/dev/null | cut -d: -f2- | sed \"s/^ *//\")\" " +
+                            "\"$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null)\" " +
+                            "\"$(cat /sys/class/dmi/id/product_name 2>/dev/null)\" " +
+                            "\"$(cat /sys/class/dmi/id/product_version 2>/dev/null)\" " +
+                            "\"$(cat /sys/class/dmi/id/board_name 2>/dev/null)\" " +
+                            "\"$(cat /sys/class/dmi/id/bios_version 2>/dev/null)\" " +
+                            "\"$( (. /etc/os-release 2>/dev/null && echo \"$PRETTY_NAME\") )\"'";
             String result = runOnceSystemGrab(cmd);
             if (!NBlankable.isBlank(result)) {
                 List<String> cols = NStringUtils.split(result, "|", false, false);
@@ -104,6 +125,19 @@ public class NEnvAsCmd extends NEnvBase {
                     userHome = cols.get(4);
                     shellFamily = NShellFamily.parse(cols.get(5)).orElse(NShellFamily.SH);
                     shell = NId.of(null, NStringUtils.firstNonBlank(cols.get(6), shellFamily.id()), cols.get(7));
+                    kernelVersion = cols.size() > 1 ? NStringUtils.strip(cols.get(1)) : "";
+                    cpuModel = cols.size() > 8 ? NStringUtils.strip(cols.get(8)) : "";
+                    logicalCores = parsePositiveInt(cols.size() > 9 ? cols.get(9) : null);
+                    physicalCores = parsePositiveInt(cols.size() > 10 ? cols.get(10) : null);
+                    if (physicalCores <= 0) {
+                        physicalCores = logicalCores;
+                    }
+                    hardwareVendor = cols.size() > 11 ? NStringUtils.strip(cols.get(11)) : "";
+                    hardwareModel = cols.size() > 12 ? NStringUtils.strip(cols.get(12)) : "";
+                    hardwareVersion = cols.size() > 13 ? NStringUtils.strip(cols.get(13)) : "";
+                    boardName = cols.size() > 14 ? NStringUtils.strip(cols.get(14)) : "";
+                    biosVersion = cols.size() > 15 ? NStringUtils.strip(cols.get(15)) : "";
+                    osDistName = cols.size() > 16 ? NStringUtils.strip(cols.get(16)) : "";
                     rootUserName = "root";
                     ok = true;
                 }
@@ -485,6 +519,75 @@ public class NEnvAsCmd extends NEnvBase {
         return NEnvUtils.getHostName(this, strings -> envCmdSPI.exec(NCmdLine.of(strings).toString()), connectionString());
     }
 
+
+    private static int parsePositiveInt(String s) {
+        try {
+            int v = Integer.parseInt(s == null ? "" : s.trim());
+            return Math.max(0, v);
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    @Override
+    public String kernelVersion() {
+        update();
+        return kernelVersion == null ? "" : kernelVersion;
+    }
+
+    @Override
+    public String cpuModel() {
+        update();
+        return cpuModel == null ? "" : cpuModel;
+    }
+
+    @Override
+    public int physicalCores() {
+        update();
+        return physicalCores;
+    }
+
+    @Override
+    public int logicalCores() {
+        update();
+        return logicalCores;
+    }
+
+    @Override
+    public String hardwareVendor() {
+        update();
+        return hardwareVendor == null ? "" : hardwareVendor;
+    }
+
+    @Override
+    public String hardwareModel() {
+        update();
+        return hardwareModel == null ? "" : hardwareModel;
+    }
+
+    @Override
+    public String hardwareVersion() {
+        update();
+        return hardwareVersion == null ? "" : hardwareVersion;
+    }
+
+    @Override
+    public String boardName() {
+        update();
+        return boardName == null ? "" : boardName;
+    }
+
+    @Override
+    public String biosVersion() {
+        update();
+        return biosVersion == null ? "" : biosVersion;
+    }
+
+    @Override
+    public String osDistributionName() {
+        update();
+        return osDistName == null ? "" : osDistName;
+    }
 
     public NRam ram() {
         switch (osFamily()) {
