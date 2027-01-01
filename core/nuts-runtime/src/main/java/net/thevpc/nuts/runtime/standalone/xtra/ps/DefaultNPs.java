@@ -38,6 +38,7 @@ public class DefaultNPs implements NPs {
     private boolean failFast;
     private boolean includeNetwork;
     private boolean includeGpuMemory;
+    private boolean includeDiskIo;
 
     public DefaultNPs() {
     }
@@ -67,6 +68,17 @@ public class DefaultNPs implements NPs {
     @Override
     public boolean isIncludeGpuMemory() {
         return includeGpuMemory;
+    }
+
+    @Override
+    public NPs includeDiskIo(boolean includeDiskIo) {
+        this.includeDiskIo = includeDiskIo;
+        return this;
+    }
+
+    @Override
+    public boolean isIncludeDiskIo() {
+        return includeDiskIo;
     }
 
     @Override
@@ -106,8 +118,31 @@ public class DefaultNPs implements NPs {
         return f == NOsFamily.LINUX || f == NOsFamily.MACOS || f == NOsFamily.UNIX || f == NOsFamily.WINDOWS;
     }
 
+    /**
+     * Only strictly positive numeric pids are accepted. Values such as "-1" or "0"
+     * would make kill(1) signal every process of the user / the whole process group.
+     */
+    private static boolean isValidPid(String processId) {
+        if (processId == null || processId.isEmpty() || processId.length() > 10) {
+            return false;
+        }
+        for (int i = 0; i < processId.length(); i++) {
+            char c = processId.charAt(i);
+            if (c < '0' || c > '9') {
+                return false;
+            }
+        }
+        return Long.parseLong(processId) > 0;
+    }
+
     @Override
     public boolean killProcess(String processId) {
+        if (!isValidPid(processId)) {
+            if (isFailFast()) {
+                throw new NUnsupportedOperationException(NMsg.ofC("invalid process id : %s", processId));
+            }
+            return false;
+        }
         NEnv target = NEnv.of(connectionString);
         NOsFamily f = target.osFamily();
         switch (f) {
@@ -117,6 +152,7 @@ public class DefaultNPs implements NPs {
                 return NExec.ofSystem("kill", "-9", processId)
                         .at(connectionString)
                         .failFast(isFailFast())
+                        .grabOut().grabErr()
                         .exitCode() == 0;
             }
             case WINDOWS: {
@@ -126,6 +162,7 @@ public class DefaultNPs implements NPs {
                         return NExec.ofSystem(taskkill, "/PID", processId, "/F")
                                 .at(connectionString)
                                 .failFast(isFailFast())
+                                .grabOut().grabErr()
                                 .exitCode() == 0;
                     }
                     throw new NUnsupportedOperationException(NMsg.ofC("unsupported kill process in : %s", NEnv.of().osFamily().id()));
@@ -133,6 +170,7 @@ public class DefaultNPs implements NPs {
                     return NExec.ofSystem("taskkill", "/PID", processId, "/F")
                             .at(connectionString)
                             .failFast(isFailFast())
+                            .grabOut().grabErr()
                             .exitCode() == 0;
                 }
             }
@@ -142,6 +180,70 @@ public class DefaultNPs implements NPs {
         } else {
             return false;
         }
+    }
+
+    private boolean posixSignal(String processId, String signal) {
+        if (!isValidPid(processId)) {
+            return false;
+        }
+        NEnv target = NEnv.of(connectionString);
+        NOsFamily f = target.osFamily();
+        switch (f) {
+            case LINUX:
+            case MACOS:
+            case UNIX:
+                return NExec.ofSystem("kill", signal, processId)
+                        .at(connectionString)
+                        .failFast(false)
+                        .grabOut().grabErr()
+                        .exitCode() == 0;
+            default:
+                return false;
+        }
+    }
+
+    @Override
+    public boolean terminateProcess(String processId) {
+        if (!isValidPid(processId)) {
+            return false;
+        }
+        NEnv target = NEnv.of(connectionString);
+        NOsFamily f = target.osFamily();
+        if (f == NOsFamily.WINDOWS) {
+            return NExec.ofSystem("taskkill", "/PID", processId)
+                    .at(connectionString)
+                    .failFast(false)
+                    .grabOut().grabErr()
+                    .exitCode() == 0;
+        }
+        return posixSignal(processId, "-TERM");
+    }
+
+    @Override
+    public boolean suspendProcess(String processId) {
+        return posixSignal(processId, "-STOP");
+    }
+
+    @Override
+    public boolean resumeProcess(String processId) {
+        return posixSignal(processId, "-CONT");
+    }
+
+    @Override
+    public boolean setProcessPriority(String processId, int niceValue) {
+        if (!isValidPid(processId)) {
+            return false;
+        }
+        NEnv target = NEnv.of(connectionString);
+        NOsFamily f = target.osFamily();
+        if (f == NOsFamily.LINUX || f == NOsFamily.MACOS || f == NOsFamily.UNIX) {
+            return NExec.ofSystem("renice", "-n", Integer.toString(niceValue), "-p", processId)
+                    .at(connectionString)
+                    .failFast(false)
+                    .grabOut().grabErr()
+                    .exitCode() == 0;
+        }
+        return false;
     }
 
     @Override
@@ -223,7 +325,7 @@ public class DefaultNPs implements NPs {
             case LINUX: {
                 if (NBlankable.isBlank(connectionString)) {
                     try {
-                        List<NPsInfo> local = new LinuxProcPsCollector().collect(isIncludeNetwork(), isIncludeGpuMemory());
+                        List<NPsInfo> local = new LinuxProcPsCollector().collect(isIncludeNetwork(), isIncludeGpuMemory(), isIncludeDiskIo());
                         if (!local.isEmpty()) {
                             return NStream.ofIterable(local);
                         }

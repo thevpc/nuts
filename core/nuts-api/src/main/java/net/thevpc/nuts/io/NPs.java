@@ -140,6 +140,39 @@ public interface NPs extends NComponent, NConnectionStringAware {
      */
     boolean killProcess(String processId);
 
+    /** Terminate gracefully (SIGTERM / graceful taskkill). */
+    default boolean terminateProcess(String processId) {
+        return false;
+    }
+
+    /** Suspend the process (SIGSTOP); returns false when unsupported. */
+    default boolean suspendProcess(String processId) {
+        return false;
+    }
+
+    /** Resume a suspended process (SIGCONT); returns false when unsupported. */
+    default boolean resumeProcess(String processId) {
+        return false;
+    }
+
+    /** Change nice value (POSIX renice); returns false when unsupported. */
+    default boolean setProcessPriority(String processId, int niceValue) {
+        return false;
+    }
+
+    /**
+     * Enables best-effort per-process disk read/write byte counters
+     * ({@link NPsInfo#diskReadBytes()}/{@link NPsInfo#diskWriteBytes()}).
+     * Disabled by default because it reads an extra per-process file.
+     */
+    default NPs includeDiskIo(boolean includeDiskIo) {
+        return this;
+    }
+
+    default boolean isIncludeDiskIo() {
+        return false;
+    }
+
     /**
      * update fail fast flag
      *

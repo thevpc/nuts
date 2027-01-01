@@ -1,6 +1,7 @@
 package net.thevpc.nuts.core.test;
 
 import net.thevpc.nuts.core.test.utils.TestUtils;
+import net.thevpc.nuts.io.NPs;
 import net.thevpc.nuts.io.NPsInfo;
 import net.thevpc.nuts.runtime.standalone.xtra.ps.LinuxProcPsCollector;
 import net.thevpc.nuts.runtime.standalone.xtra.ps.LinuxProcessNetworkProbe;
@@ -10,6 +11,8 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
 import java.io.StringReader;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -86,6 +89,130 @@ public class PsEnhancementTest {
             assertTrue(current.javaProcess().mainClass().contains("PsEnhancementTest")
                             || current.javaProcess().jvmArgs().size() > 0,
                     "Java process metadata is populated");
+        }
+    }
+
+    @Test
+    public void linuxCollectorExposesSchedulingPathsAndDiskIo() {
+        Assumptions.assumeTrue(Files.isDirectory(java.nio.file.Paths.get("/proc")));
+        List<NPsInfo> list = new LinuxProcPsCollector().collect(false, false, true);
+        Assumptions.assumeFalse(list.isEmpty());
+        String selfPid = java.lang.management.ManagementFactory.getRuntimeMXBean().getName().split("@")[0];
+        NPsInfo current = null;
+        for (NPsInfo p : list) {
+            if (selfPid.equals(p.pid())) {
+                current = p;
+                break;
+            }
+        }
+        assertNotNull(current, "current process is reported");
+        assertTrue(current.priority() >= 0, "priority is reported");
+        assertTrue(current.niceValue() >= 0, "nice value is reported");
+        assertTrue(current.threadCount() > 0, "thread count is reported");
+        assertFalse(current.executablePath().isEmpty(), "executable path is reported");
+        assertFalse(current.workingDirectory().isEmpty(), "working directory is reported");
+        if (Files.isReadable(java.nio.file.Paths.get("/proc/self/io"))) {
+            assertTrue(current.diskReadBytes() >= 0, "disk read bytes are reported");
+            assertTrue(current.diskWriteBytes() >= 0, "disk write bytes are reported");
+        }
+        // Without includeDiskIo the extra per-process file is not read.
+        List<NPsInfo> withoutDisk = new LinuxProcPsCollector().collect(false, false, false);
+        for (NPsInfo p : withoutDisk) {
+            if (selfPid.equals(p.pid())) {
+                assertEquals(-1, p.diskReadBytes());
+                assertEquals(-1, p.diskWriteBytes());
+                break;
+            }
+        }
+    }
+
+    @Test
+    public void processControlActionsThroughNPs() throws Exception {
+        Assumptions.assumeTrue(Files.isDirectory(java.nio.file.Paths.get("/proc")));
+        Assumptions.assumeTrue(Files.isExecutable(java.nio.file.Paths.get("/bin/sh"))
+                || Files.isExecutable(java.nio.file.Paths.get("/usr/bin/sh")), "requires sh");
+        Process process = new ProcessBuilder("/bin/sh", "-c", "echo $$; exec sleep 30").start();
+        String pid = null;
+        try {
+            BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream(), "UTF-8"));
+            pid = reader.readLine();
+            assertNotNull(pid);
+            pid = pid.trim();
+            Thread.sleep(150);
+            assertTrue(process.isAlive());
+            NPs nps = NPs.of().failFast(false);
+            assertTrue(nps.suspendProcess(pid), "suspendProcess succeeds");
+            assertTrue(waitForProcState(pid, 'T', 3000), "process enters stopped state");
+            assertTrue(process.isAlive(), "suspended process stays alive");
+            assertTrue(nps.resumeProcess(pid), "resumeProcess succeeds");
+            assertTrue(waitForProcState(pid, 'S', 3000) || waitForProcState(pid, 'R', 3000),
+                    "process resumes running/sleeping");
+            if (Files.isExecutable(java.nio.file.Paths.get("/usr/bin/renice"))
+                    || Files.isExecutable(java.nio.file.Paths.get("/bin/renice"))) {
+                assertTrue(nps.setProcessPriority(pid, 10), "setProcessPriority succeeds");
+                long deadline = System.currentTimeMillis() + 3000;
+                boolean niceSet = false;
+                while (System.currentTimeMillis() < deadline) {
+                    if (readProcInt(pid, 16) == 10) {
+                        niceSet = true;
+                        break;
+                    }
+                    Thread.sleep(40);
+                }
+                assertTrue(niceSet, "nice value is updated");
+            }
+            assertTrue(nps.terminateProcess(pid), "terminateProcess succeeds");
+            long deadline = System.currentTimeMillis() + 4000;
+            while (process.isAlive() && System.currentTimeMillis() < deadline) {
+                Thread.sleep(40);
+            }
+            assertFalse(process.isAlive(), "terminated process exits");
+        } finally {
+            if (process.isAlive()) {
+                process.destroyForcibly();
+            }
+        }
+        NPs safe = NPs.of().failFast(false);
+        assertFalse(safe.terminateProcess(""));
+        assertFalse(safe.suspendProcess("not-a-pid"));
+        assertFalse(safe.resumeProcess("not-a-pid"));
+        assertFalse(safe.setProcessPriority("not-a-pid", 0));
+    }
+
+    private static boolean waitForProcState(String pid, char state, long timeoutMs) throws Exception {
+        long deadline = System.currentTimeMillis() + timeoutMs;
+        while (System.currentTimeMillis() < deadline) {
+            String[] tail = procStatTail(pid);
+            if (tail != null && tail.length > 0 && !tail[0].isEmpty() && tail[0].charAt(0) == state) {
+                return true;
+            }
+            Thread.sleep(40);
+        }
+        return false;
+    }
+
+    private static String[] procStatTail(String pid) {
+        try {
+            String stat = new String(Files.readAllBytes(java.nio.file.Paths.get("/proc/" + pid + "/stat")), "UTF-8");
+            int r = stat.lastIndexOf(')');
+            if (r < 0) {
+                return null;
+            }
+            return stat.substring(r + 1).trim().split("\\s+");
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static int readProcInt(String pid, int index) {
+        String[] tail = procStatTail(pid);
+        if (tail == null || tail.length <= index) {
+            return Integer.MIN_VALUE;
+        }
+        try {
+            return Integer.parseInt(tail[index]);
+        } catch (NumberFormatException e) {
+            return Integer.MIN_VALUE;
         }
     }
 

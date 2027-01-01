@@ -38,6 +38,13 @@ public class DefaultNPsInfoBuilder implements NBlankable {
     private boolean localProcess = true;
     private net.thevpc.nuts.io.NJavaProcessInfo javaProcess;
     private boolean javaProcessResolved;
+    private long diskReadBytes = -1;
+    private long diskWriteBytes = -1;
+    private int priority = -1;
+    private int niceValue = -1;
+    private int threadCount = -1;
+    private String executablePath = "";
+    private String workingDirectory = "";
 
 
     @Override
@@ -166,6 +173,69 @@ public class DefaultNPsInfoBuilder implements NBlankable {
     public DefaultNPsInfoBuilder setJavaProcess(net.thevpc.nuts.io.NJavaProcessInfo javaProcess) {
         this.javaProcess = javaProcess;
         this.javaProcessResolved = true;
+        return this;
+    }
+
+    public long getDiskReadBytes() {
+        return diskReadBytes;
+    }
+
+    public DefaultNPsInfoBuilder setDiskReadBytes(long diskReadBytes) {
+        this.diskReadBytes = diskReadBytes;
+        return this;
+    }
+
+    public long getDiskWriteBytes() {
+        return diskWriteBytes;
+    }
+
+    public DefaultNPsInfoBuilder setDiskWriteBytes(long diskWriteBytes) {
+        this.diskWriteBytes = diskWriteBytes;
+        return this;
+    }
+
+    public int getPriority() {
+        return priority;
+    }
+
+    public DefaultNPsInfoBuilder setPriority(int priority) {
+        this.priority = priority;
+        return this;
+    }
+
+    public int getNiceValue() {
+        return niceValue;
+    }
+
+    public DefaultNPsInfoBuilder setNiceValue(int niceValue) {
+        this.niceValue = niceValue;
+        return this;
+    }
+
+    public int getThreadCount() {
+        return threadCount;
+    }
+
+    public DefaultNPsInfoBuilder setThreadCount(int threadCount) {
+        this.threadCount = threadCount;
+        return this;
+    }
+
+    public String getExecutablePath() {
+        return executablePath;
+    }
+
+    public DefaultNPsInfoBuilder setExecutablePath(String executablePath) {
+        this.executablePath = executablePath == null ? "" : executablePath;
+        return this;
+    }
+
+    public String getWorkingDirectory() {
+        return workingDirectory;
+    }
+
+    public DefaultNPsInfoBuilder setWorkingDirectory(String workingDirectory) {
+        this.workingDirectory = workingDirectory == null ? "" : workingDirectory;
         return this;
     }
 
@@ -360,7 +430,8 @@ public class DefaultNPsInfoBuilder implements NBlankable {
                 statusFlags == null ? Collections.emptySet() : Collections.unmodifiableSet(new TreeSet<>(statusFlags.stream().filter(Objects::nonNull).map(NStringUtils::strip).collect(Collectors.toSet()))),
                 percentCpu, percentMem, virtualMemorySize, residentSetSize, terminal, startTime, time,
                 networkReceivedBytes, networkSentBytes, gpuMemoryBytes, cgroupPath, systemdUnit,
-                containerRuntime, containerId, getJavaProcess());
+                containerRuntime, containerId, getJavaProcess(),
+                diskReadBytes, diskWriteBytes, priority, niceValue, threadCount, executablePath, workingDirectory);
     }
 
     @Override

@@ -67,6 +67,10 @@ public class LinuxProcPsCollector {
     }
 
     public List<NPsInfo> collect(boolean includeNetwork, boolean includeGpuMemory) {
+        return collect(includeNetwork, includeGpuMemory, false);
+    }
+
+    public List<NPsInfo> collect(boolean includeNetwork, boolean includeGpuMemory, boolean includeDiskIo) {
         Map<String, long[]> network = includeNetwork ? LinuxProcessNetworkProbe.sample() : null;
         Map<String, Long> gpuMemory = includeGpuMemory ? NvidiaProcessGpuMemoryProbe.sample() : null;
         Map<String, String> users = canonicalRoot ? users() : readUsersNow();
@@ -86,7 +90,7 @@ public class LinuxProcPsCollector {
                 }
                 try {
                     NPsInfo info = readProcess(dir, pid, users, bootTimeSeconds, totalMemoryKb, nowMillis,
-                            network, gpuMemory, seen);
+                            network, gpuMemory, includeDiskIo, seen);
                     if (info != null) {
                         result.add(info);
                     }
@@ -116,7 +120,7 @@ public class LinuxProcPsCollector {
 
     private NPsInfo readProcess(Path dir, String pid, Map<String, String> users, long bootTimeSeconds,
                                 long totalMemoryKb, long nowMillis, Map<String, long[]> network,
-                                Map<String, Long> gpuMemory, Set<String> seen) {
+                                Map<String, Long> gpuMemory, boolean includeDiskIo, Set<String> seen) {
         String stat = readText(dir.resolve("stat"));
         if (stat == null) {
             return null;
@@ -157,6 +161,8 @@ public class LinuxProcPsCollector {
         long utime = parseLong(tail[11], 0);
         long stime = parseLong(tail[12], 0);
         long threads = parseLong(tail[17], 0);
+        int priority = (int) parseLong(tail[15], -1);
+        int niceValue = (int) parseLong(tail[16], -1);
         long vsizeBytes = parseLong(tail[20], 0);
         long rssPages = parseLong(tail[21], 0);
         long rssKb = rssPages * PAGE_KB;
@@ -218,6 +224,16 @@ public class LinuxProcPsCollector {
         b.setSystemdUnit(cached.cgroup.systemdUnit());
         b.setContainerRuntime(cached.cgroup.containerRuntime());
         b.setContainerId(cached.cgroup.containerId());
+        b.setPriority(priority);
+        b.setNiceValue(niceValue);
+        b.setThreadCount((int) Math.min(Integer.MAX_VALUE, Math.max(0, threads)));
+        b.setExecutablePath(cached.executablePath);
+        b.setWorkingDirectory(cached.workingDirectory);
+        if (includeDiskIo) {
+            long[] dio = readDiskIo(dir);
+            b.setDiskReadBytes(dio[0]);
+            b.setDiskWriteBytes(dio[1]);
+        }
         return b.build();
     }
 
@@ -291,7 +307,9 @@ public class LinuxProcPsCollector {
             }
         } catch (Throwable ignored) {
         }
-        return new CachedProc(startTicks, user, comm, name, cmdLine, cmdArgs, type, cg);
+        String exe = readLink(dir.resolve("exe"));
+        String cwd = readLink(dir.resolve("cwd"));
+        return new CachedProc(startTicks, user, comm, name, cmdLine, cmdArgs, type, cg, exe, cwd);
     }
 
     private static final class CachedProc {
@@ -303,9 +321,11 @@ public class LinuxProcPsCollector {
         final String[] cmdArgs;
         final NpsType type;
         final ProcessCgroup cgroup;
+        final String executablePath;
+        final String workingDirectory;
 
         CachedProc(long startTicks, String user, String comm, String name, String cmdLine, String[] cmdArgs,
-                   NpsType type, ProcessCgroup cgroup) {
+                   NpsType type, ProcessCgroup cgroup, String executablePath, String workingDirectory) {
             this.startTicks = startTicks;
             this.user = user;
             this.comm = comm;
@@ -314,7 +334,33 @@ public class LinuxProcPsCollector {
             this.cmdArgs = cmdArgs;
             this.type = type;
             this.cgroup = cgroup;
+            this.executablePath = executablePath;
+            this.workingDirectory = workingDirectory;
         }
+    }
+
+    private static String readLink(Path link) {
+        try {
+            return Files.readSymbolicLink(link).toString();
+        } catch (Throwable ignored) {
+            return "";
+        }
+    }
+
+    private static long[] readDiskIo(Path dir) {
+        long read = -1;
+        long write = -1;
+        String io = readText(dir.resolve("io"));
+        if (io != null) {
+            for (String line : io.split("\\R")) {
+                if (line.startsWith("read_bytes:")) {
+                    read = parseLong(line.substring("read_bytes:".length()).trim(), -1);
+                } else if (line.startsWith("write_bytes:")) {
+                    write = parseLong(line.substring("write_bytes:".length()).trim(), -1);
+                }
+            }
+        }
+        return new long[]{read, write};
     }
 
     private Map<String, String> users() {

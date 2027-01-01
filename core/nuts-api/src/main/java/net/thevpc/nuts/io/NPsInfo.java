@@ -99,6 +99,48 @@ public interface NPsInfo {
         return null;
     }
 
+    /** Cumulative bytes read from storage by this process, or -1 when unavailable. */
+    @NGetter
+    default long diskReadBytes() {
+        return -1;
+    }
+
+    /** Cumulative bytes written to storage by this process, or -1 when unavailable. */
+    @NGetter
+    default long diskWriteBytes() {
+        return -1;
+    }
+
+    /** OS scheduling priority (for example Linux stat priority), or -1 when unavailable. */
+    @NGetter
+    default int priority() {
+        return -1;
+    }
+
+    /** Nice value, or -1 when unavailable. */
+    @NGetter
+    default int niceValue() {
+        return -1;
+    }
+
+    /** Number of threads in this process, or -1 when unavailable. */
+    @NGetter
+    default int threadCount() {
+        return -1;
+    }
+
+    /** Executable path when known. */
+    @NGetter
+    default String executablePath() {
+        return "";
+    }
+
+    /** Current working directory when known. */
+    @NGetter
+    default String workingDirectory() {
+        return "";
+    }
+
     /**
      * Linux cgroup path of the process, e.g.
      * {@code /user.slice/user-1000.slice/session-2.scope}.
