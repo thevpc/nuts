@@ -28,4 +28,9 @@ public class DefaultNSystemInfoProvider implements NSystemInfoProvider {
     public PressureProbe createPressureProbe() {
         return new LinuxPressureProbe();
     }
+
+    @Override
+    public StorageHealthProbe createStorageHealthProbe() {
+        return new LinuxStorageHealthProbe();
+    }
 }

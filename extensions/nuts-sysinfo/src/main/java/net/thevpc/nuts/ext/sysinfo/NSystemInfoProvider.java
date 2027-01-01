@@ -23,4 +23,9 @@ public interface NSystemInfoProvider extends NComponent {
     default PressureProbe createPressureProbe() {
         return PressureProbe.empty();
     }
+
+    /** Local storage device identity and SMART health probe; empty when unsupported. */
+    default StorageHealthProbe createStorageHealthProbe() {
+        return StorageHealthProbe.empty();
+    }
 }
