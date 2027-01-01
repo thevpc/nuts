@@ -17,10 +17,31 @@
         <nuts.java>8</nuts.java>
         <nuts.extension>true</nuts.extension>
     </properties>
+    <profiles>
+        <!-- JLine version is selected from the current JDK: Nuts resolves the
+             conditional profile property against the running Java version. -->
+        <profile>
+            <id>jline-java8</id>
+            <activation>
+                <jdk>[1.8,11)</jdk>
+            </activation>
+            <properties>
+                <jline.version>3.21.0</jline.version>
+            </properties>
+        </profile>
+        <profile>
+            <id>jline-java11plus</id>
+            <activation>
+                <jdk>[11,)</jdk>
+            </activation>
+            <properties>
+                <jline.version>3.30.13</jline.version>
+            </properties>
+        </profile>
+    </profiles>
     <dependencies>
         <dependency><groupId>net.thevpc.nuts</groupId><artifactId>nuts</artifactId><version>${nuts.api.version}</version></dependency>
-<!--        <dependency><groupId>org.jline</groupId><artifactId>jline</artifactId><version>4.1.0</version></dependency>-->
-        <dependency><groupId>org.jline</groupId><artifactId>jline</artifactId><version>3.21.0</version></dependency>
+        <dependency><groupId>org.jline</groupId><artifactId>jline</artifactId><version>${jline.version}</version></dependency>
         <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter-api</artifactId><version>${junit-jupiter.version}</version><scope>test</scope></dependency>
     </dependencies>
     <build>

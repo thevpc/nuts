@@ -384,6 +384,31 @@ public class DefaultNWorkspaceExtensionModel {
         return new ArrayList<>(loadedExtensionIds);
     }
 
+    /**
+     * Returns true when the extension descriptor's environment condition
+     * (notably {@code java#<min-or-range>} derived from {@code nuts.java}) is
+     * satisfied by the current runtime. Extensions compiled for a newer JDK
+     * (for example a Java 17 extension loaded from a Java 8 workspace) are
+     * skipped instead of being wired into the classpath where they would fail
+     * with {@code UnsupportedClassVersionError}.
+     */
+    public boolean isExtensionRuntimeCompatible(NDefinition def) {
+        if (def == null) {
+            return true;
+        }
+        try {
+            if (def.descriptor() == null || def.descriptor().condition() == null
+                    || def.descriptor().condition().isBlank()) {
+                return true;
+            }
+            return CoreFilterUtils.acceptCondition(def.descriptor().condition(), true);
+        } catch (Throwable t) {
+            _LOG().log(NMsg.ofC("unable to evaluate environment condition for extension %s: %s",
+                    def.id(), t.getMessage()).withLevel(Level.WARNING));
+            return true;
+        }
+    }
+
     public void loadExtension(NId extension) {
         loadExtensions(extension);
     }
@@ -421,6 +446,12 @@ public class DefaultNWorkspaceExtensionModel {
                             .getResultDefinitions().findFirst().orNull();
                     if (def == null || def.content().isNotPresent()) {
                         throw new NIllegalArgumentException(NMsg.ofC("extension not found: %s", extension));
+                    }
+                    if (!isExtensionRuntimeCompatible(def)) {
+                        _LOG().log(NMsg.ofC("extension %s requires environment %s which is incompatible with the current JDK/runtime; skipping loading",
+                                def.id(), def.descriptor().condition())
+                                .withLevel(Level.WARNING).withIntent(NMsgIntent.FAIL));
+                        continue;
                     }
                     if (def.descriptor().idType() != NIdType.EXTENSION) {
                         _LOG()
@@ -550,6 +581,12 @@ public class DefaultNWorkspaceExtensionModel {
                     //
                     .latest(true)
                     .getResultDefinitions().findFirst().get();
+            if (!isExtensionRuntimeCompatible(nDefinitions)) {
+                _LOG().log(NMsg.ofC("extension %s requires environment %s which is incompatible with the current JDK/runtime; skipping installation",
+                        nDefinitions.id(), nDefinitions.descriptor().condition())
+                        .withLevel(Level.WARNING).withIntent(NMsgIntent.FAIL));
+                return null;
+            }
             ec = new ExtensionCacheNode();
             ecId = nDefinitions.id();
             ecPath = nDefinitions.content().orNull();
@@ -561,6 +598,12 @@ public class DefaultNWorkspaceExtensionModel {
                     .toArray(NId[]::new);
             NElementWriter.ofJson().write(ec, cacheFile);
         } else {
+            if (ec.definition != null && !isExtensionRuntimeCompatible(ec.definition)) {
+                _LOG().log(NMsg.ofC("cached extension %s requires environment %s which is incompatible with the current JDK/runtime; skipping installation",
+                        ec.id, ec.definition.descriptor() == null ? "" : ec.definition.descriptor().condition())
+                        .withLevel(Level.WARNING).withIntent(NMsgIntent.FAIL));
+                return null;
+            }
             ecId = NId.of(ec.id);
             ecPath = NPath.of(ec.path);
         }

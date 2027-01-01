@@ -246,4 +246,73 @@ class JavaPlatformSelectionTest {
         header.writeShort(major);
         jar.closeEntry();
     }
+
+    @Test
+    void mavenProfilePropertySelectsDependencyVersionForCurrentJava() {
+        String pom = "<project><modelVersion>4.0.0</modelVersion>"
+                + "<groupId>example</groupId><artifactId>term-demo</artifactId><version>1.0</version>"
+                + "<profiles>"
+                + "<profile><id>jline-java8</id><activation><jdk>[1.8,11)</jdk></activation>"
+                + "<properties><jline.version>3.21.0</jline.version></properties></profile>"
+                + "<profile><id>jline-java11plus</id><activation><jdk>[11,)</jdk></activation>"
+                + "<properties><jline.version>3.30.13</jline.version></properties></profile>"
+                + "</profiles>"
+                + "<dependencies><dependency><groupId>org.jline</groupId><artifactId>jline</artifactId>"
+                + "<version>${jline.version}</version></dependency></dependencies></project>";
+        NDescriptor parsed = importPomWithRaw(pom);
+        NDescriptor effective = NWorkspace.of().resolveEffectiveDescriptor(parsed);
+        assertEquals(1, effective.dependencies().size());
+        boolean java11 = CoreFilterUtils.acceptCondition(
+                new net.thevpc.nuts.runtime.standalone.DefaultNEnvConditionBuilder()
+                        .platform(Collections.singletonList("java#[11,)")).build(), true);
+        assertEquals(java11 ? "3.30.13" : "3.21.0",
+                effective.dependencies().get(0).version().toString());
+    }
+
+    @Test
+    void extensionRuntimeConditionRejectsUnsupportedJava() {
+        NEnvCondition tooNew = new net.thevpc.nuts.runtime.standalone.DefaultNEnvConditionBuilder()
+                .platform(Collections.singletonList("java#[99,[")).build();
+        assertFalse(CoreFilterUtils.acceptCondition(tooNew, true));
+        NEnvCondition allJava = new net.thevpc.nuts.runtime.standalone.DefaultNEnvConditionBuilder()
+                .platform(Collections.singletonList("java#8")).build();
+        assertTrue(CoreFilterUtils.acceptCondition(allJava, true));
+    }
+
+    private NDescriptor importPomWithRaw(String xml) {
+        return MavenUtils.of().parsePomXml(
+                new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)),
+                NFetchMode.LOCAL, "pom.xml", null);
+    }
+
+    @Test
+    void extensionRuntimeGateChecksDescriptorJavaCondition() {
+        NDescriptorBuilder futureBuilder = NDescriptorBuilder.of().id(NId.of("example:future-ext#1.0"));
+        futureBuilder.condition().addPlatform("java#[99,[");
+        NDescriptor future = futureBuilder.build();
+        NDescriptorBuilder legacyBuilder = NDescriptorBuilder.of().id(NId.of("example:legacy-ext#1.0"));
+        legacyBuilder.condition().addPlatform("java#1.8");
+        NDescriptor legacy = legacyBuilder.build();
+        net.thevpc.nuts.artifact.NDefinition futureDef = (net.thevpc.nuts.artifact.NDefinition)
+                java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+                        new Class[]{net.thevpc.nuts.artifact.NDefinition.class},
+                        (proxy, method, args) -> {
+                            if ("descriptor".equals(method.getName())) return future;
+                            if (method.getReturnType() == boolean.class) return false;
+                            return null;
+                        });
+        net.thevpc.nuts.artifact.NDefinition legacyDef = (net.thevpc.nuts.artifact.NDefinition)
+                java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+                        new Class[]{net.thevpc.nuts.artifact.NDefinition.class},
+                        (proxy, method, args) -> {
+                            if ("descriptor".equals(method.getName())) return legacy;
+                            if (method.getReturnType() == boolean.class) return false;
+                            return null;
+                        });
+        net.thevpc.nuts.runtime.standalone.extension.DefaultNWorkspaceExtensionModel model =
+                new net.thevpc.nuts.runtime.standalone.extension.DefaultNWorkspaceExtensionModel(
+                        NWorkspace.of(), Collections.emptyList());
+        assertFalse(model.isExtensionRuntimeCompatible(futureDef));
+        assertTrue(model.isExtensionRuntimeCompatible(legacyDef));
+    }
 }

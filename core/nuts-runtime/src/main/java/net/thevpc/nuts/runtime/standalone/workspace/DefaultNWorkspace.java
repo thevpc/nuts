@@ -1131,7 +1131,7 @@ public class DefaultNWorkspace extends AbstractNWorkspace implements NWorkspaceE
         NDescriptorBuilder descrWithParents = _applyParentDescriptors(descriptor).builder();
         //now apply conditions!
         List<NDescriptorProperty> properties = descrWithParents.properties().stream()
-                .filter(x -> effectiveNDescriptorConfig.isIgnoreCurrentEnvironment() || CoreFilterUtils.acceptCondition(x.condition(), false)
+                .filter(x -> effectiveNDescriptorConfig.isIgnoreCurrentEnvironment() || CoreFilterUtils.acceptCondition(x.condition(), true)
                 ).collect(Collectors.toList());
         if (!properties.isEmpty()) {
             NProperties pp = NProperties.of();

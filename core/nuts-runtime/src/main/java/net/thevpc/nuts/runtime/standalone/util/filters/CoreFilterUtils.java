@@ -160,7 +160,7 @@ public class CoreFilterUtils {
     }
 
     public static boolean acceptDependency(NDependency dep) {
-        if (CoreFilterUtils.acceptCondition(dep.condition(), false)) {
+        if (CoreFilterUtils.acceptCondition(dep.condition(), true)) {
             // fast reject jfx dependencies with different environment defined by classifier!
             if (dep.groupId().equals("org.openjfx") && dep.artifactId().startsWith("javafx")) {
                 String c = NStringUtils.strip(dep.classifier());
