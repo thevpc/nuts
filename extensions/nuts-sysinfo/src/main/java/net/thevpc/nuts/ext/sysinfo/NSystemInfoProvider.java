@@ -13,4 +13,14 @@ public interface NSystemInfoProvider extends NComponent {
     MonitorBackend createBackend();
 
     MonitorBackend createRemoteBackend(String connectionString);
+
+    /** Local hardware sensor probe (hwmon/thermal on Linux); empty when unsupported. */
+    default HardwareSensorProbe createHardwareSensorProbe() {
+        return HardwareSensorProbe.empty();
+    }
+
+    /** Local PSI pressure probe; empty when unsupported. */
+    default PressureProbe createPressureProbe() {
+        return PressureProbe.empty();
+    }
 }

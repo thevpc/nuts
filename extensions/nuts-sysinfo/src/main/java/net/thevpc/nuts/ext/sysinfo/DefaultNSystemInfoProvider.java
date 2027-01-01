@@ -18,4 +18,14 @@ public class DefaultNSystemInfoProvider implements NSystemInfoProvider {
     public MonitorBackend createRemoteBackend(String connectionString) {
         return new RemoteLinuxBackend(connectionString);
     }
+
+    @Override
+    public HardwareSensorProbe createHardwareSensorProbe() {
+        return new LinuxHardwareSensorProbe();
+    }
+
+    @Override
+    public PressureProbe createPressureProbe() {
+        return new LinuxPressureProbe();
+    }
 }
