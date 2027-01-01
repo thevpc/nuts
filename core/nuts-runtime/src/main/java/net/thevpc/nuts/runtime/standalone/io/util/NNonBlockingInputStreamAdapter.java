@@ -89,14 +89,17 @@ public class NNonBlockingInputStreamAdapter extends FilterInputStream implements
         if (doEnqueue) {
             new Thread(() -> {
                 byte[] b = new byte[256];
-                int x = 0;
                 try {
-                    x = read(b);
+                    int x = base.read(b);
                     if (x > 0) {
+                        lengthRead += x;
+                        lastReadTime = System.currentTimeMillis();
                         buffer.write(b, 0, x);
+                    } else if (x < 0) {
+                        hasMoreBytes = false;
                     }
                 } catch (IOException e) {
-                    throw NException.ofUncheckedException(e);
+                    hasMoreBytes = false;
                 } finally {
                     enqueing = false;
                 }
@@ -128,6 +131,10 @@ public class NNonBlockingInputStreamAdapter extends FilterInputStream implements
     @Override
     public int read() throws IOException {
         checkInterrupted();
+        if (buffer.canRead()) {
+            lastReadTime = System.currentTimeMillis();
+            return buffer.read() & 0xff;
+        }
         if (closed) {
             return -1;
         }
@@ -146,23 +153,16 @@ public class NNonBlockingInputStreamAdapter extends FilterInputStream implements
 
     @Override
     public int read(byte[] b) throws IOException {
-        checkInterrupted();
-        if (available() == 0 && !hasMoreBytes()) {
-            return -1;
-        }
-        int read = super.read(b);
-        if (read < 0) {
-            hasMoreBytes = false;
-        } else {
-            lengthRead+=read;
-            lastReadTime = System.currentTimeMillis();
-        }
-        return read;
+        return read(b, 0, b.length);
     }
 
     @Override
     public int read(byte[] b, int off, int len) throws IOException {
         checkInterrupted();
+        if (buffer.canRead()) {
+            lastReadTime = System.currentTimeMillis();
+            return buffer.read(b, off, len);
+        }
         if (available() == 0 && !hasMoreBytes()) {
             return -1;
         }
@@ -239,8 +239,11 @@ public class NNonBlockingInputStreamAdapter extends FilterInputStream implements
         long now = System.currentTimeMillis();
         long then = now + timeout;
         long tic = 100;
-//        int read=0;
         checkInterrupted();
+        if (buffer.canRead()) {
+            lastReadTime = System.currentTimeMillis();
+            return buffer.read(b, off, len);
+        }
         if (closed) {
             return -1;
         }
@@ -253,28 +256,23 @@ public class NNonBlockingInputStreamAdapter extends FilterInputStream implements
         } else if (!hasMoreBytes()) {
             return -1;
         } else {
-            if (buffer.canRead()) {
-                int bb = buffer.read(b, off, len);
-                return bb;
-            } else {
-                enqueue();
-                while (true) {
-                    if (!enqueing) {
-                        if (buffer.canRead()) {
-                            int bb = buffer.read(b, off, len);
-                            return bb;
-                        } else if (closed || !hasMoreBytes()) {
-                            return -1;
-                        }
-                        return 0;
-                    } else {
-                        now = System.currentTimeMillis();
-                        if (now > then) {
-                            break;
-                        }
-                        NWorkspaceProfilerImpl.sleep(tic, "NNonBlockingInputStreamAdapter::readNonBlocking");
-                    }
+            enqueue();
+            while (true) {
+                if (buffer.canRead()) {
+                    lastReadTime = System.currentTimeMillis();
+                    return buffer.read(b, off, len);
                 }
+                if (!enqueing) {
+                    if (closed || !hasMoreBytes()) {
+                        return -1;
+                    }
+                    return 0;
+                }
+                now = System.currentTimeMillis();
+                if (now > then) {
+                    break;
+                }
+                NWorkspaceProfilerImpl.sleep(tic, "NNonBlockingInputStreamAdapter::readNonBlocking");
             }
         }
         return 0;
@@ -288,6 +286,10 @@ public class NNonBlockingInputStreamAdapter extends FilterInputStream implements
     @Override
     public int readNonBlocking(byte[] b, int off, int len) throws IOException {
         checkInterrupted();
+        if (buffer.canRead()) {
+            lastReadTime = System.currentTimeMillis();
+            return buffer.read(b, off, len);
+        }
         int available = available();
         if (available < 0) {
             hasMoreBytes = false;
@@ -295,8 +297,6 @@ public class NNonBlockingInputStreamAdapter extends FilterInputStream implements
             return read(b, off, len);
         } else if (!hasMoreBytes()) {
             return -1;
-        } else if (buffer.canRead()) {
-            return buffer.read(b, off, len);
         }
         return 0;
     }
@@ -310,7 +310,7 @@ public class NNonBlockingInputStreamAdapter extends FilterInputStream implements
         if (!hasMoreBytes) {
             return false;
         }
-        if (expectedSize >= 0 && lengthRead >= 0) {
+        if (expectedSize >= 0 && lengthRead >= expectedSize) {
             return false;
         }
         return true;

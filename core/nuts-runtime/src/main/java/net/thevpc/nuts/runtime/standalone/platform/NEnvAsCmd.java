@@ -29,6 +29,7 @@ public class NEnvAsCmd extends NEnvBase {
     private String boardName;
     private String biosVersion;
     private String osDistName;
+    private RuntimeException probeError;
 
     private final NEnvCmdSPI envCmdSPI;
     private boolean valid;
@@ -143,7 +144,7 @@ public class NEnvAsCmd extends NEnvBase {
                 }
             }
         } catch (Exception ex) {
-            // not posix
+            rememberProbeError(ex);
         }
         if (!ok) {
             try {
@@ -174,7 +175,7 @@ public class NEnvAsCmd extends NEnvBase {
                     }
                 }
             } catch (Exception ex) {
-                // not posix
+                rememberProbeError(ex);
             }
         }
         if (!ok) {
@@ -198,10 +199,13 @@ public class NEnvAsCmd extends NEnvBase {
                     }
                 }
             } catch (Exception ex) {
-                // not posix
+                rememberProbeError(ex);
             }
         }
         if (!ok) {
+            if (probeError != null) {
+                throw probeError;
+            }
             osFamily = NOsFamily.UNKNOWN;
             os = NId.BLANK;
             shellFamily = NShellFamily.UNKNOWN;
@@ -211,6 +215,26 @@ public class NEnvAsCmd extends NEnvBase {
             rootUserName = "root";
         }
 
+    }
+
+    private void rememberProbeError(Exception ex) {
+        if (isTransportError(ex)) {
+            probeError = ex instanceof RuntimeException ? (RuntimeException) ex : new RuntimeException(ex);
+        }
+    }
+
+    /**
+     * Only connectivity/transport failures (SSH auth, refused connection, I/O)
+     * should abort environment probing. A command that merely exits non-zero or
+     * an unsupported platform probe must not hide an otherwise usable NEnv.
+     */
+    private static boolean isTransportError(Throwable ex) {
+        for (Throwable t = ex; t != null; t = t.getCause()) {
+            if (t instanceof java.io.IOException || t instanceof java.io.UncheckedIOException) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static String getWindowsAdminName(NShellFamily sf) {
@@ -844,7 +868,9 @@ public class NEnvAsCmd extends NEnvBase {
                         }
                     }
                 } catch (Exception ex) {
-                    // ignore
+                    if (isTransportError(ex)) {
+                        throw ex instanceof RuntimeException ? (RuntimeException) ex : new RuntimeException(ex);
+                    }
                 }
                 break;
             }
@@ -859,7 +885,9 @@ public class NEnvAsCmd extends NEnvBase {
                         }
                     }
                 } catch (Exception ex) {
-                    // ignore
+                    if (isTransportError(ex)) {
+                        throw ex instanceof RuntimeException ? (RuntimeException) ex : new RuntimeException(ex);
+                    }
                 }
                 break;
             }
